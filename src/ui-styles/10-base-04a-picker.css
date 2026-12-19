@@ -1,0 +1,227 @@
+select.mira-picker--mounted-native:where(:not(.mira-picker)) {
+  border:1px solid var(--mira-color-control-outline);
+  outline:0;
+  background:var(--mira-color-surface-inset);
+  box-shadow:none;
+  color:CanvasText;
+  font:var(--mira-type-control);
+  --tw-ring-color:transparent;
+}
+select.mira-picker--mounted-native:where(:not(.mira-picker)):hover {
+  background:var(--mira-color-surface-hover);
+}
+select.mira-picker--native:focus {
+  border-color:var(--ring);
+  outline:0;
+  box-shadow:var(--mira-picker-focus-shadow);
+}
+
+select.mira-picker--native:focus {
+  --mira-picker-focus-shadow: var(--mira-focus-ring-spread) var(--ring);
+}
+
+.mira-picker--prompt:disabled {
+  --mira-disabled-roundel-ink: color-mix(in srgb,var(--mira-control-foreground) var(--mira-disabled-picker-ink-weight),var(--mira-composer-roundel-surface));
+}
+
+.mira-action-menu .mira-action-menu__item.mira-picker__option {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 14px;
+  align-items:center;
+  column-gap:var(--mira-gap-form-actions);
+}
+.mira-picker__option::after {
+  content:"";
+  grid-column:2;
+  width:14px;
+  text-align:center;
+}
+.mira-picker__option:is([aria-selected="true"],[aria-checked="true"])::after {
+  content:"✓";
+}
+
+:where(.mira-picker__field,.mira-picker) {
+  width:var(--mira-picker-content-width,auto);
+}
+.mira-picker:where(:not(select)) {
+  outline:0;
+  font:var(--mira-type-control);
+  color:CanvasText;
+  --tw-ring-color:transparent;
+}
+.mira-picker,.mira-picker--mounted-native {
+  border-radius:var(--mira-button-radius);
+}
+.mira-picker {
+  display:grid;
+  grid-template-columns:7px minmax(0,1fr);
+  align-items:center;
+  column-gap:var(--mira-gap-action-group);
+  height:var(--mira-line-control-height);
+  box-sizing:border-box;
+  border:0;
+  padding:0 var(--mira-line-control-padding-inline);
+  background:var(--mira-dropdown-background,transparent);
+  box-shadow:none;
+  text-align:left;
+}
+.mira-picker:where(:not(select,.mira-picker--prompt)):is(:hover,[aria-expanded="true"]) {
+  background:var(--mira-color-surface-hover);
+}
+.mira-picker.mira-picker--aligned-label::before { transform:translateY(-1px) rotate(45deg); }
+.mira-picker.mira-picker--aligned-label {
+  padding-block-end:2px;
+  min-width:0;
+  --mira-text-action-end-margin:0px;
+  --mira-dropdown-background:transparent;
+  padding-inline-start:0;
+}
+.mira-picker:focus-visible {
+  border-color:CanvasText;
+}
+.mira-picker--prompt {
+  --mira-dropdown-background:var(--mira-composer-roundel-surface);
+  color:CanvasText;
+  font:var(--mira-weight-regular) var(--mira-button-font-size)/var(--mira-button-line-height) var(--mira-font-family-system);
+}
+.mira-picker::before,.mira-picker__chevron {
+  content:"";
+  display:inline-block;
+  flex:none;
+  width:5px;
+  height:var(--mira-height-compact-mark);
+  box-sizing:border-box;
+  border-right:1px solid currentColor;
+  border-bottom:1px solid currentColor;
+  transform:translateY(-2px) rotate(45deg);
+}
+.mira-button--disclosure[aria-expanded="false"] > .mira-picker__chevron,
+.mira-picker__chevron--right { transform:rotate(-45deg); }
+.mira-picker--prompt:enabled { cursor:pointer; }
+.mira-picker--prompt:enabled:is(:hover,:focus-visible,[aria-expanded="true"]) {
+  outline:0;
+  background:var(--mira-composer-roundel-hover-surface);
+  box-shadow:none;
+}
+.mira-picker--prompt:disabled {
+  color:var(--mira-disabled-roundel-ink);
+  cursor:default;
+}
+
+.mira-picker--prompt:disabled:empty[data-mira-picker-reserve]::after {
+  content:attr(data-mira-picker-reserve);
+  visibility:hidden;
+}
+
+.mira-picker__caption {
+  display:block;
+  min-width:0;
+  max-width:100%;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  text-align:start;
+}
+
+.mira-picker-group {
+  display:flex;
+  flex:none;
+  align-items:center;
+  min-width:0;
+  max-width:140px;
+  box-sizing:border-box;
+}
+.mira-picker-group--populated {
+  max-width:none;
+  border-radius:var(--mira-button-radius);
+  background:var(--mira-composer-roundel-surface);
+  padding-right:3px;
+}
+.mira-picker-group--populated > .mira-picker {
+  display:grid;
+  place-items:center;
+  grid-template-columns:1fr;
+  flex:none;
+  width:23px;
+  padding:0;
+  border-radius:var(--mira-button-radius) 0 0 var(--mira-button-radius);
+  border-right:1px solid var(--mira-color-toolbar-outline);
+  background:transparent;
+}
+.mira-dot-group {
+  display:flex;
+  align-items:center;
+  padding-left:6px;
+}
+.mira-dot-group:empty {
+  display:none;
+}
+.mira-dot-group--inset {
+  height:var(--mira-action-button-height);
+  padding:0 3px;
+  border-radius:var(--mira-button-radius);
+  background:var(--mira-composer-roundel-surface);
+}
+
+.mira-picker--swatch {
+  grid-template-columns:7px minmax(0,1fr) auto;
+  column-gap:var(--mira-gap-action-group);
+}
+.mira-picker__swatch-dot {
+  display:inline-block;
+  width:11px;
+  height:var(--mira-height-colour-mark);
+  border-radius:50%;
+  border:1px solid var(--mira-color-control-outline);
+  box-shadow:var(--mira-swatch-edge);
+}
+
+.mira-picker__option[data-connection-state=connected] {
+  font-weight:var(--mira-weight-selected);
+}
+
+.mira-picker__option[data-connection-state=disconnected] {
+  color:var(--muted-foreground);
+}
+
+
+.mira-picker--model[data-model-status] {
+  color:var(--foreground,CanvasText);
+}
+
+.mira-picker--model[data-model-status="unavailable"] {
+  color:var(--destructive,var(--mira-color-model-unavailable));
+}
+
+.mira-picker__field {
+  display:block;
+  min-width:0;
+}
+.mira-picker__field--bounded,
+.mira-picker__field--bounded > .mira-picker {
+  max-width:100%;
+}
+.mira-picker__field--bounded > .mira-picker:focus-visible {
+  outline:1px solid CanvasText;
+  outline-offset:2px;
+}
+
+.mira-picker[data-local-ui-settings-scalar-select="true"] {
+  appearance:none;
+  background-image:none;
+}
+.mira-form__actions--compact .mira-picker::before {
+  margin-inline:4px;
+}
+.mira-form__option select.mira-picker--native {
+  min-width:0;
+  max-width:170px;
+  border:1px solid var(--mira-color-control-outline);
+  border-radius:var(--mira-radius-action);
+  padding:4px 6px;
+  background:Canvas;
+  color:inherit;
+}
+.mira-picker__stock-value {
+  gap:0;
+}

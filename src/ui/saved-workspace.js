@@ -1,0 +1,94 @@
+import { buildWorkspaceNav, WORKSPACE_SECTIONS } from "./workspace-nav.js";
+import { workspaceReviewData, storageScope } from "./workspace-review-data.js";
+import { createWorkspaceVisit } from "./workspace-visit.js";
+import { renderWorkspaceThreads } from "./workspace-threads.js";
+
+const REVIEW = new Set(["notes","tags","reports"]);
+
+// Shared tabs, review hosts and scoped review for portfolios, shared sources and personas.
+export function createSavedWorkspace({api, ui, readThreadSnapshot, allThreadRecords, threadProjectIds, openConversation,
+  openProject, reportSession, showAppMessage, findProject, resolveThreadProject, currentProject}) {
+  const data = workspaceReviewData({api,readThreadSnapshot,allThreadRecords,threadProjectIds,findProject,resolveThreadProject,currentProject});
+  const mounted = new WeakMap();
+
+  function render({dialog, form, kind, record, panels = {}, onSelect, lookup}) {
+    mounted.get(dialog)?.dispose();
+    mounted.delete(dialog);
+    for (const stale of dialog.querySelectorAll("[data-workspace-nav],[data-workspace-host]")) stale.remove();
+    if (!record || !WORKSPACE_SECTIONS[kind]) return () => {};
+
+    const session = new AbortController();
+    let run;
+    const active = () => !session.signal.aborted;
+    const host = name => {
+      const element = document.createElement("section");
+      element.dataset.workspaceHost = name;
+      element.hidden = true;
+      return element;
+    };
+    const review = host("review"), threads = host("threads");
+    const nav = buildWorkspaceNav(kind,name => select(name));
+    form.before(nav.element);
+    form.after(threads,review);
+
+    const observer = typeof MutationObserver === "function" ? new MutationObserver(() => { if (dialog.hidden) dispose(); }) : null;
+    observer?.observe(dialog,{attributes:true,attributeFilter:["hidden"]});
+    function dispose() {
+      observer?.disconnect();
+      if (session.signal.aborted) return;
+      session.abort();
+      reportSession.cancel();
+    }
+    mounted.set(dialog,{dispose});
+
+    const visit = createWorkspaceVisit({kind,record,active,readThreadSnapshot,allThreadRecords,openConversation,openProject,
+      openProjectFor:data.openProjectFor,onBuildReport,
+      showHeading:() => dialog.querySelector("[data-heading-annotations] button:last-child")?.click()});
+
+    function onBuildReport(passages,thread,{title,branch} = {}) {
+      if (!active()) return;
+      const own = kind === "personas" ? passages.filter(p => p.personaId === record.id) : passages;
+      if (!own.length) return;
+      select("reports",{passages:own,title:title || thread.name,threadId:thread.id,branch});
+    }
+
+    async function showThreads(signal) {
+      try {
+        const own = await data.participation(record,signal);
+        if (signal.aborted) return;
+        const counts = new Map();
+        for (const p of own.passages) counts.set(p.threadId,(counts.get(p.threadId) || 0) + 1);
+        renderWorkspaceThreads(threads,{ui,threads:own.threads,counts,read:thread => visit.readThread(thread),open:visit.openThread});
+      } catch (error) { if (!signal.aborted) await showAppMessage(error.message); }
+    }
+
+    async function showReview(name,signal,selection) {
+      try {
+        const reviewItems = (request,section) => data.reviewItems(kind,record,request,section);
+        const items = name === "reports" ? [] : await reviewItems(signal,name);
+        if (signal.aborted) return;
+        await reportSession.startWorkspace({host:review,signal,kind,record,section:name,items,reviewItems,...selection,lookup,
+          storageScope:storageScope(kind,record.id),visitItem:visit.visitItem,selectSection:select});
+      } catch (error) { if (!signal.aborted && error.name !== "AbortError") await showAppMessage(error.message); }
+    }
+
+    function select(name,selection) {
+      if (!active() || !WORKSPACE_SECTIONS[kind].includes(name)) return;
+      run?.abort();
+      reportSession.cancel();
+      run = new AbortController();
+      const signal = AbortSignal.any([session.signal,run.signal]);
+      nav.activate(name);
+      for (const [key,elements] of Object.entries(panels)) for (const element of elements) element.hidden = key !== name;
+      threads.hidden = name !== "threads";
+      review.hidden = !REVIEW.has(name);
+      threads.replaceChildren();
+      review.replaceChildren();
+      onSelect?.(name);
+      if (name === "threads" && kind === "personas") void showThreads(signal);
+      else if (REVIEW.has(name)) void showReview(name,signal,selection);
+    }
+    return select;
+  }
+  return {render};
+}

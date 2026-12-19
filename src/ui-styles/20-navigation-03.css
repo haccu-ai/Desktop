@@ -1,0 +1,71 @@
+/* Fixed-provider identities use a shared name/status column, rather
+         than allowing status text to follow each label's natural width. */
+.local-ui-pane-item-meta.local-ui-provider-connection-status--active {
+  flex:1 1 auto;
+  min-width:0;
+  white-space:nowrap;
+}
+.local-ui-provider-connection-error {
+  width:min(100%,var(--mira-pane-item-max-width));
+  box-sizing:border-box;
+  text-align:right;
+}
+
+.local-ui-line-item-split {
+  grid-template-columns:minmax(0,1fr) auto;
+}
+.local-ui-card-controls>.mira-picker {
+  min-width:0;
+  max-width:100%;
+}
+
+.local-ui-card-action-column>[hidden] {
+  display:none;
+}
+
+
+.local-ui-tool-header-spacer {
+  min-width:0;
+}
+.local-ui-tool-header-choice {
+  min-width:0;
+  text-align:center;
+}
+
+.local-ui-settings-action-row>p {
+  display:none;
+}
+.local-ui-settings-action-row>button {
+  justify-self:end;
+  height:var(--mira-action-button-height);
+}
+.local-ui-settings-action-row>button svg {
+  display:none;
+}
+[data-local-ui-settings-subsection="true"]>[data-slot="label"] {
+  display:none;
+}
+
+.local-ui-source-list {
+  overflow:auto;
+  max-height:var(--mira-list-height-medium);
+}
+
+.local-ui-source-row>span {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.local-ui-source-menu {
+  position:fixed;
+  z-index:var(--mira-z-menu);
+  inset:auto;
+}
+.local-ui-mcp-page.local-ui-right-pane-shell {
+  height:100%;
+  min-height:0;
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  overflow:hidden;
+}

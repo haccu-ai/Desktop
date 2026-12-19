@@ -1,0 +1,56 @@
+# Invoked only after the fixed UTF-8 JSON decoder defines $miraRequest.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$miraDialog = $null
+try {
+    $miraKeys = ($miraRequest.PSObject.Properties.Name | Sort-Object) -join ','
+    if ($miraKeys -cne 'fileName,kind,operationId,version' -or
+        $miraRequest.version -isnot [int] -or $miraRequest.version -ne 1 -or
+        $miraRequest.operationId -isnot [string] -or
+        $miraRequest.operationId -cnotmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' -or
+        @('directory','save','open-model') -cnotcontains $miraRequest.kind) { throw 'Invalid dialog request' }
+    Add-Type -AssemblyName System.Windows.Forms
+    if ($miraRequest.kind -ceq 'directory') {
+        if ($null -ne $miraRequest.fileName) { throw 'Unexpected filename' }
+        $miraDialog = New-Object System.Windows.Forms.FolderBrowserDialog
+        $miraDialog.Description = 'Choose a location'
+    } elseif ($miraRequest.kind -ceq 'open-model') {
+        if ($null -ne $miraRequest.fileName) { throw 'Unexpected filename' }
+        $miraDialog = New-Object System.Windows.Forms.OpenFileDialog
+        $miraDialog.Title = 'Choose a GGUF model'
+        $miraDialog.Filter = 'GGUF models (*.gguf)|*.gguf'
+        $miraDialog.CheckFileExists = $true
+        $miraDialog.Multiselect = $false
+    } else {
+        if ($miraRequest.fileName -isnot [string] -or
+            $miraRequest.fileName.Length -lt 1 -or $miraRequest.fileName.Length -gt 255 -or
+            $miraRequest.fileName -match '[\x00-\x1f/\\<>:"|?*]' -or
+            $miraRequest.fileName -in @('.','..')) { throw 'Invalid filename' }
+        $miraDialog = New-Object System.Windows.Forms.SaveFileDialog
+        $miraDialog.FileName = $miraRequest.fileName
+        $miraExt = [IO.Path]::GetExtension($miraRequest.fileName).TrimStart('.')
+        $miraDialog.Filter = 'All files (*.*)|*.*'
+        if ($miraExt -cmatch '^[a-zA-Z0-9]{1,16}$') {
+            $miraDialog.Filter = $miraExt.ToUpperInvariant()+' (*.'+$miraExt+')|*.'+$miraExt+'|All files (*.*)|*.*'
+            $miraDialog.DefaultExt = $miraExt
+        }
+        $miraDialog.AddExtension = $true
+        $miraDialog.OverwritePrompt = $true
+    }
+    $miraSelected = $miraDialog.ShowDialog((Get-MiraWindowOwner)) -eq [System.Windows.Forms.DialogResult]::OK
+    $miraPath = $null
+    if ($miraSelected) {
+        if ($miraRequest.kind -ceq 'directory') { $miraPath = $miraDialog.SelectedPath }
+        else { $miraPath = $miraDialog.FileName }
+        if ([string]::IsNullOrEmpty($miraPath) -or -not [IO.Path]::IsPathRooted($miraPath)) { throw 'Invalid selection' }
+    }
+    $miraReply = @{version=1;operationId=$miraRequest.operationId;status=$(if($miraSelected){'selected'}else{'cancelled'});path=$miraPath;code=$null}
+    [Console]::Out.WriteLine(($miraReply | ConvertTo-Json -Compress))
+} catch {
+    $miraReply = @{version=1;operationId=$miraRequest.operationId;status='error';path=$null;code='MIRA_NATIVE_DIALOG_FAILED'}
+    [Console]::Out.WriteLine(($miraReply | ConvertTo-Json -Compress))
+    exit 1
+} finally {
+    if ($null -ne $miraDialog) { $miraDialog.Dispose() }
+}

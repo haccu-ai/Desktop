@@ -1,0 +1,337 @@
+/* Native choice controls and inline message selection. */
+.mira-choice--checkbox {
+  appearance:none;
+  width:var(--mira-choice-control-size);
+  height:var(--mira-choice-control-size);
+  box-sizing:border-box;
+  display:grid;
+  flex:none;
+  place-content:center;
+  border:1px solid var(--mira-color-border);
+  border-radius:var(--mira-radius-checkbox);
+  background:Canvas;
+  color:CanvasText;
+  cursor:pointer;
+}
+.mira-choice--checkbox::before {
+  content:"";
+  width:7px;
+  height:4px;
+  border:solid currentColor;
+  border-width:0 0 1.5px 1.5px;
+  transform:translateY(-1px) rotate(-45deg) scale(0);
+  transform-origin:center;
+}
+.mira-choice--checkbox:checked {
+  border-color:var(--mira-color-border-muted);
+  background:Canvas;
+  color:CanvasText;
+}
+.mira-choice--checkbox:checked::before {
+  transform:translateY(-1px) rotate(-45deg) scale(1);
+}
+.mira-choice--checkbox[hidden] {display:none}
+.mira-choice--checkbox:indeterminate::before {
+  border:none;
+  background:var(--mira-color-text-muted);
+  height:2px;
+  transform:none;
+}
+.mira-choice--checkbox:is(:focus,:focus-visible) {
+  border-color:var(--mira-color-border-muted);
+  outline:1px solid var(--mira-color-border-muted);
+  outline-offset:2px;
+  box-shadow:none;
+}
+.mira-choice--radio {
+  appearance:none;
+  width:var(--mira-choice-control-size);
+  height:var(--mira-choice-control-size);
+  box-sizing:border-box;
+  display:grid;
+  flex:none;
+  place-content:center;
+  border:1px solid var(--mira-color-border);
+  border-radius:50%;
+  background:Canvas;
+  color:CanvasText;
+  cursor:pointer;
+}
+.mira-choice--radio::before {
+  content:"";
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  transform:scale(0);
+  background:currentColor;
+}
+.mira-choice--radio:checked::before {
+  transform:scale(1);
+}
+:is(input.mira-choice--checkbox,input.mira-choice--radio,[role="checkbox"],[role="radio"]) {
+  align-self:center;
+  margin-block:0;
+  vertical-align:middle;
+}
+
+.mira-choice--export {
+  display:inline-grid;
+  flex:none;
+  order:1;
+  place-items:center;
+  width:1.5rem;
+  height:1.5rem;
+  border-radius:var(--mira-radius-small-control);
+  background:transparent;
+  cursor:pointer;
+}
+.mira-choice--export .mira-choice--checkbox {
+  width:.75rem;
+  height:.75rem;
+  margin:0;
+  color:inherit;
+  border-color:currentColor;
+  background:transparent;
+}
+.mira-choice--export .mira-choice--checkbox:focus:not(:focus-visible) { outline:none; }
+.mira-choice--export:hover {
+  background:var(--mira-color-surface-hover);
+}
+
+.mira-choice-row {
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-preference-group);
+  cursor:pointer;
+}
+.mira-choice-row > .mira-choice--native:where(:not(.mira-choice--mounted-checkbox,.mira-choice--mounted-radio)) {
+  width:15px;
+  height:var(--mira-height-setting-choice);
+  margin:0;
+  accent-color:CanvasText;
+}
+
+.mira-choice-row--option {
+  gap:var(--mira-gap-toolbar);
+  padding:var(--mira-option-padding);
+  overflow-wrap:anywhere;
+}
+.mira-choice-row--option > input { flex:none; margin:0; }
+
+.mira-choice-row--center {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:var(--mira-gap-action-group);
+  color:var(--mira-color-text);
+  font-size:var(--mira-type-size-secondary);
+}
+.mira-choice-row--center[hidden] {
+  display:none;
+}
+
+.mira-choice__sample {
+  width:1em;
+  height:1em;
+  border:1px solid currentColor;
+  border-radius:var(--mira-radius-compact-detail);
+}
+.mira-choice-palette {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,30px));
+  justify-content:space-between;
+  gap:var(--mira-gap-compact-toolbar);
+}
+.mira-choice-list {
+  display:grid;
+}
+.mira-choice-row--setting,:where(.mira-choice-list) label {
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-preference-group);
+  color:var(--mira-color-text-strong);
+  font:var(--mira-type-body);
+  line-height:var(--mira-leading-label);
+  cursor:pointer;
+}
+.mira-choice-list {
+  gap:0;
+}
+
+:where(.mira-choice-row--setting) input,:where(.mira-choice-list) input {
+  width:15px;
+  height:15px;
+  margin:0;
+  accent-color:CanvasText;
+}
+.mira-choice-list label:has(input:disabled) {
+  opacity:.45;
+  cursor:default;
+}
+
+.mira-choice-row>.mira-choice--mounted-checkbox {
+  order:2;
+  flex:none;
+  margin:0 0 0 auto;
+}
+
+.mira-choice-row>.mira-choice--mounted-radio {
+  order:2;
+  flex:none;
+  margin:0 0 0 auto;
+}
+
+.mira-choice--mounted-checkbox {
+  width:var(--mira-choice-control-size);
+  height:var(--mira-choice-control-size);
+  min-width:var(--mira-choice-control-size);
+  min-height:var(--mira-choice-control-size);
+  box-sizing:border-box;
+  border:1px solid var(--mira-color-border);
+  border-radius:var(--mira-radius-checkbox);
+  outline:0;
+  background:Canvas;
+  box-shadow:none;
+  color:CanvasText;
+}
+.mira-choice--mounted-checkbox[data-state="checked"] {
+  border-color:var(--mira-color-border-muted);
+  background:Canvas;
+  color:CanvasText;
+}
+.mira-choice--mounted-checkbox:focus-visible {
+  border-color:CanvasText;
+  outline:1px solid var(--mira-color-border-muted);
+  outline-offset:2px;
+  box-shadow:none;
+}
+
+.mira-choice-list {
+  gap:0;
+  margin-block:0;
+}
+
+.mira-choice--flush {
+  margin:0;
+}
+
+.mira-choice-row :where(.mira-choice--checkbox) {
+  flex:none;
+  margin:0 9px 0 auto;
+}
+
+.mira-choice--flush {
+  justify-self:center;
+  margin:0;
+}
+.mira-choice-list--formats {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  margin-top:12px;
+}
+.mira-choice-list--formats label {
+  display:inline-flex;
+  align-items:center;
+  gap:var(--mira-gap-field-stack);
+}
+.mira-card__actions--inline .mira-choice-row--trailing {
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-form-actions);
+  color:var(--mira-color-text-secondary);
+  font:var(--mira-type-control);
+}
+.mira-card__actions--inline .mira-choice--checkbox {
+  order:2;
+  margin:0;
+}
+.mira-choice-list--formats,.mira-choice-list--icons {
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-form-group);
+  flex-wrap:wrap;
+}
+.mira-choice--compact {
+  flex:none;
+  width:var(--mira-height-setting-choice);
+  height:var(--mira-height-setting-choice);
+  margin:0;
+  accent-color:var(--mira-report-accent);
+}
+.mira-choice-list--inline {
+  display:flex;
+  gap:var(--mira-gap-section-actions);
+  flex-wrap:wrap;
+}
+.mira-choice-list--apps {
+  display:grid;
+  grid-template-columns:repeat(4,max-content);
+  justify-content:start;
+  gap:calc(var(--mira-gap-preference-group) / 2) var(--mira-gap-preference-group);
+  margin-top:12px;
+}
+@media (max-width:465px) {
+  .mira-choice-list--apps { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:345px) {
+  .mira-choice-list--apps { grid-template-columns:minmax(0,1fr); }
+}
+.mira-choice-list--inline label,.mira-choice-list--apps label:not([hidden]) {
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-action-group);
+  border-radius:var(--mira-button-radius);
+  cursor:pointer;
+}
+.mira-choice-list--apps label:has([data-route="sheet"]) {
+  grid-column:1 / -1;
+}
+.mira-choice-list--apps label {
+  padding:4px 0;
+}
+.mira-choice-list--inline label:hover,.mira-choice-list--apps label:hover {
+  background:var(--mira-report-hover);
+}
+.mira-choice-list--apps label:has(input:disabled) {
+  opacity:.4;
+  cursor:default;
+}
+.mira-choice-row.mira-choice-row--mounted {
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-form-group);
+}
+.mira-choice--pane-radio {
+  width:var(--mira-choice-control-size);
+  height:var(--mira-choice-control-size);
+  min-width:var(--mira-choice-control-size);
+  min-height:var(--mira-choice-control-size);
+  box-sizing:border-box;
+  border-color:var(--mira-color-border);
+  padding:0;
+  outline:0;
+  background:var(--mira-control-canvas);
+  box-shadow:none;
+  color:var(--mira-control-foreground);
+}
+.mira-choice--pane-radio[data-state="checked"] {
+  border-color:var(--mira-color-border-muted);
+  background:var(--mira-control-canvas);
+  color:var(--mira-control-foreground);
+}
+.mira-choice__pane-indicator {
+  background:var(--mira-control-foreground);
+  color:var(--mira-control-foreground);
+}
+
+.mira-choice-row--field.mira-choice-row {
+  padding-inline-start:var(--mira-tree-inset);
+  gap:var(--mira-gap-toolbar);
+  flex-wrap:wrap;
+}
+.mira-choice-row--field>span { white-space:nowrap; }
+.mira-choice-row--field>input:not([type=radio]) {
+  flex:0 1 var(--mira-choice-field-width);
+  min-width:0;
+  max-width:100%;
+}

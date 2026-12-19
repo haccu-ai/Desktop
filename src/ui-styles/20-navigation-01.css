@@ -1,0 +1,36 @@
+.local-ui-sidebar-item {
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  align-items:center;
+}
+.local-ui-sidebar-group-menu-button {
+  position:relative;
+  z-index:var(--mira-z-raised);
+}
+.local-ui-sidebar-group-menu:not([popover]) {
+  position:absolute;
+  z-index:var(--mira-z-composer);
+  top:31px;
+  right:0;
+}
+.local-ui-sidebar-group-menu[hidden] {
+  display:none;
+}
+.mira-menu--text-only svg {
+  display:none;
+}
+.mira-list--recent[hidden],.mira-list--navigation[hidden] {
+  display:none;
+}
+aside[data-local-ui-expanded="false"] .mira-nav-collections :is(.local-ui-sidebar-link,.local-ui-sidebar-group-menu-button,.local-ui-sidebar-group-menu,.local-ui-sidebar-submenu) {
+  display:none;
+}
+aside[data-local-ui-expanded="false"] .local-ui-collection-toggle-button {
+  width:48px;
+  height:var(--mira-height-area-actions);
+  justify-self:center;
+}
+aside[data-local-ui-expanded="false"] .local-ui-collection-toggle-button .local-ui-collection-category-icon {
+  display:block;
+}

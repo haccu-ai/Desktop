@@ -1,0 +1,28 @@
+{
+  "schema": "mira-corresponding-source-v1",
+  "component": "ffmpeg",
+  "version": "7:6.1.1-3ubuntu5",
+  "baseUrl": "https://snapshot.ubuntu.com/ubuntu/20260908T000000Z/pool/universe/f/ffmpeg/",
+  "files": [
+    {
+      "file": "ffmpeg_6.1.1-3ubuntu5.dsc",
+      "sha256": "a10fbc05d525244502b2e66634ce1c0d8dd7e5d042a69ec4548dfa661f149774",
+      "bytes": 6459
+    },
+    {
+      "file": "ffmpeg_6.1.1.orig.tar.xz",
+      "sha256": "8684f4b00f94b85461884c3719382f1261f0d9eb3d59640a1f4ac0873616f968",
+      "bytes": 10458600
+    },
+    {
+      "file": "ffmpeg_6.1.1.orig.tar.xz.asc",
+      "sha256": "e1aa97244d6d61b508ae06a71c7b8362b3b1733459a3fc1f2efa5d85456135d3",
+      "bytes": 520
+    },
+    {
+      "file": "ffmpeg_6.1.1-3ubuntu5.debian.tar.xz",
+      "sha256": "874b7862a84e2afa89a74b9c736e988858becb8f17c0b0e8f339a71cb2ddbff1",
+      "bytes": 56008
+    }
+  ]
+}

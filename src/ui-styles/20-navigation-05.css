@@ -1,0 +1,5 @@
+.local-ui-management-title-menu .local-ui-sidebar-group-menu:not([popover]) {
+  top:calc(100% + 3px);
+  right:0;
+  left:auto;
+}

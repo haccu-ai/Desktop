@@ -1,0 +1,50 @@
+{
+  "schema": "mira-model-assets-v1",
+  "assets": [
+    {
+      "id": "embedding-model",
+      "repository": "leliuga/all-MiniLM-L6-v2-GGUF",
+      "revision": "ddf2e25d5b8530422e7b14aa39f33a657ff9aec0",
+      "file": "all-MiniLM-L6-v2.Q8_0.gguf",
+      "bytes": 25008064,
+      "sha256": "e5ec722e8c82dc4ffaf965175ca472f5da3f97b695590b5b0780bdbfa29bcaf3",
+      "url": "https://huggingface.co/leliuga/all-MiniLM-L6-v2-GGUF/resolve/ddf2e25d5b8530422e7b14aa39f33a657ff9aec0/all-MiniLM-L6-v2.Q8_0.gguf"
+    },
+    {
+      "id": "image-model",
+      "repository": "ggml-org/gemma-4-E2B-it-GGUF",
+      "revision": "b4243c156154b6dca9324415f8c7ccc098b4aed1",
+      "file": "gemma-4-E2B-it-Q4_0.gguf",
+      "bytes": 2841481184,
+      "sha256": "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52",
+      "url": "https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/b4243c156154b6dca9324415f8c7ccc098b4aed1/gemma-4-E2B-it-Q4_0.gguf"
+    },
+    {
+      "id": "image-projector",
+      "repository": "ggml-org/gemma-4-E2B-it-GGUF",
+      "revision": "b4243c156154b6dca9324415f8c7ccc098b4aed1",
+      "file": "mmproj-gemma-4-E2B-it-Q8_0.gguf",
+      "bytes": 557368064,
+      "sha256": "9406f99c16d68cda4f1f0552192dcc99021ea1fc6d2fd50b1dc3ccf30d04b292",
+      "url": "https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/b4243c156154b6dca9324415f8c7ccc098b4aed1/mmproj-gemma-4-E2B-it-Q8_0.gguf"
+    },
+    {
+      "id": "asr-model",
+      "repository": "ggml-org/Qwen3-ASR-0.6B-GGUF",
+      "revision": "928ab958557df9aa2ef1c93e0e83c7ad0933fae2",
+      "file": "Qwen3-ASR-0.6B-Q8_0.gguf",
+      "bytes": 804749248,
+      "sha256": "bca259818b50ca7c4c05e9bdb35a5dc04fa039653a6d6f3f0f331f96f6aa1971",
+      "url": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/928ab958557df9aa2ef1c93e0e83c7ad0933fae2/Qwen3-ASR-0.6B-Q8_0.gguf"
+    },
+    {
+      "id": "asr-projector",
+      "repository": "ggml-org/Qwen3-ASR-0.6B-GGUF",
+      "revision": "928ab958557df9aa2ef1c93e0e83c7ad0933fae2",
+      "file": "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf",
+      "bytes": 214392480,
+      "sha256": "41a342b5e4c514e968cb756de6cd1b7be39eff43c44c57a2ef5fc6522e36603d",
+      "url": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/928ab958557df9aa2ef1c93e0e83c7ad0933fae2/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf"
+    }
+  ]
+}

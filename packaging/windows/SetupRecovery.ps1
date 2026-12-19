@@ -1,0 +1,154 @@
+# Only the MSI marks a first install as removable. Never infer that from a
+# failed preflight or an absent installation.json (both also occur on repair).
+function Get-RecoveryProduct {
+    param([switch]$Current)
+    $key = 'HKCU:\Software\LocalAIDesktopRuntime'
+    $entry = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
+    if ($entry -and $entry.PSObject.Properties['CurrentProduct'] -and
+        ($Current -or ($entry.PSObject.Properties['FreshSetupProduct'] -and $entry.CurrentProduct -eq $entry.FreshSetupProduct)) -and
+        ($entry.CurrentProduct -as [string]) -match '^\{[A-Fa-f0-9-]{36}\}$' -and
+        $entry.InstallLocation.TrimEnd('\') -eq $PSScriptRoot.TrimEnd('\')) {
+        return $entry.CurrentProduct
+    }
+}
+
+function Get-RecoveryPaths {
+    $archive = (Get-DesktopRuntimeConfiguration).rootfs.file
+    @('logs\windows-setup-report.json','logs\windows-prerequisite-report.json',
+      'logs\windows-wsl-install-report.json','logs\windows-wsl-install-output.txt',
+      "cache\$archive", "cache\$archive.partial",'installation.json',
+      'logs','cache','edge-profile','web-browser','wsl')
+}
+
+function Start-RecoveryRecord {
+    # After confirmed reset the existing MSI may need to resume prerequisites
+    # in an empty root too. Its record must never grant uninstall rights.
+    $productCode = Get-RecoveryProduct -Current
+    $resumeOnly = $productCode -ne (Get-RecoveryProduct)
+    if (-not $productCode) { return }
+    [void](Get-DesktopRuntimeStorageRoot -InstallationRoot $InstallationRoot)
+    $file = Join-Path $InstallationRoot 'setup-attempt.json'
+    if (Test-Path -LiteralPath $file) {
+        $prior = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+        if (!$resumeOnly -and !$prior.PSObject.Properties['resumeOnly'] -and $prior.product -eq $productCode -and
+            !(Test-Path -LiteralPath (Join-Path $InstallationRoot 'installation.json'))) { return $prior }
+        return
+    }
+    if ((Test-Path -LiteralPath (Join-Path $InstallationRoot 'setup-import.json')) -or (Test-Path -LiteralPath (Join-Path $InstallationRoot 'installation.json'))) { return }
+    $existed = Test-Path -LiteralPath $InstallationRoot
+    # Never mint fresh rollback authority over preexisting files, including
+    # an interrupted update whose Windows installation record is absent.
+    if ($existed -and [IO.Directory]::GetFileSystemEntries($InstallationRoot).Length) { return }
+    $record = [ordered]@{ product=$productCode; id=[guid]::NewGuid().ToString('D')
+        rootExisted=$existed; priorPaths=@() }
+    if ($resumeOnly) { $record.resumeOnly = $true }
+    [void][IO.Directory]::CreateDirectory($InstallationRoot)
+    $stream = [IO.File]::Open($file,'CreateNew','Write','None')
+    try {
+        $bytes = [Text.Encoding]::UTF8.GetBytes(($record | ConvertTo-Json))
+        $stream.Write($bytes,0,$bytes.Length)
+    } finally { $stream.Dispose() }
+    if (!$resumeOnly) { return [pscustomobject]$record }
+}
+
+# Called only after successful package installation. A superseded receipt
+# confers no rollback authority. Retire only records for the verified guest.
+function Complete-SetupAttempt {
+    param($Attempt)
+    try {
+        [void](Get-DesktopRuntimeStorageRoot $InstallationRoot)
+        $receipt = Join-Path $InstallationRoot 'setup-attempt.json'
+        $import = Join-Path $InstallationRoot 'setup-import.json'
+        if (!(Test-Path -LiteralPath $receipt)) { return (!$Attempt -and !(Test-Path -LiteralPath $import)) }
+        $prior = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+        $current = Get-RecoveryProduct -Current
+        if (!$current) { return $false }
+        if ($Attempt -and ($prior.id -ne $Attempt.id -or $prior.product -ne $Attempt.product -or
+            $prior.product -ne $current)) { return $false }
+        $state = Get-Content -LiteralPath (Join-Path $InstallationRoot 'installation.json') -Raw | ConvertFrom-Json
+        $guest = (Get-DesktopRuntimeDistroStatus -SetupProbe).distro
+        if (!$guest.present -or !(Test-DesktopRuntimeOwnershipMarkerJson $guest.ownership_marker_json)) { return $false }
+        $marker = $guest.ownership_marker_json | ConvertFrom-Json
+        $path = Join-Path $InstallationRoot 'wsl'
+        if ($marker.installation_id -ne $state.installation_id -or
+            $marker.installation_root_hash -ne (Get-DesktopRuntimeInstallationRootHash $path)) { return $false }
+        if (Test-Path -LiteralPath $import) {
+            $owned = Get-Content -LiteralPath $import -Raw | ConvertFrom-Json
+            $reg = Get-RecoveryRegistration $state.distro_id
+            if (!$reg -or $owned.attempt -ne $prior.id -or $prior.id -ne $state.installation_id -or
+                $reg.PSChildName -ne $owned.registration -or
+                (([string]$reg.BasePath -replace '^\\\\\?\\','').TrimEnd('\') -ne $path)) { return $false }
+            [IO.File]::Delete($import)
+        }
+        [IO.File]::Delete($receipt)
+        return $true
+    } catch { return $false }
+}
+
+function Get-RecoveryRegistration {
+    param($Name)
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss'
+    if (Test-Path -LiteralPath $key) {
+        foreach ($child in Get-ChildItem -LiteralPath $key -ErrorAction Stop) {
+            $item = Get-ItemProperty -LiteralPath $child.PSPath
+            if ($item.DistributionName -eq $Name) { return $item }
+        }
+    }
+}
+
+function Remove-IncompleteSetup {
+    param($Record)
+    $ErrorActionPreference = 'Stop'
+    $receipt = Join-Path $InstallationRoot 'setup-attempt.json'
+    if (-not $Record -or $Record.PSObject.Properties['resumeOnly'] -or $Record.product -ne (Get-RecoveryProduct) -or
+        (Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json).id -ne $Record.id) {
+        throw 'This installation is no longer eligible for removal.'
+    }
+    [void](Get-DesktopRuntimeStorageRoot $InstallationRoot)
+    if (Test-Path -LiteralPath (Join-Path $InstallationRoot 'installation.json')) {
+        throw 'This installation is no longer eligible for removal.'
+    }
+    $allowed = @(Get-RecoveryPaths)
+    # Refuse redirected paths before touching their contents.
+    foreach ($rel in @('') + $allowed) {
+        $path = if ($rel) { Join-Path $InstallationRoot $rel } else { $InstallationRoot }
+        if ((Test-Path -LiteralPath $path) -and ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw 'Setup found a redirected path. Its contents have been left untouched.'
+        }
+    }
+    $ownedFile = Join-Path $InstallationRoot 'setup-import.json'
+    $config = Get-DesktopRuntimeConfiguration
+    if (Test-Path -LiteralPath $ownedFile) {
+        $owned = Get-Content -LiteralPath $ownedFile -Raw | ConvertFrom-Json
+        $reg = Get-RecoveryRegistration $config.distroId
+        if ($owned.attempt -ne $Record.id) { throw 'The runtime ownership record does not match this attempt.' }
+        if ($reg) {
+            $base = [string]$reg.BasePath -replace '^\\\\\?\\',''
+            if ($reg.PSChildName -ne $owned.registration -or $base.TrimEnd('\') -ne (Join-Path $InstallationRoot 'wsl')) {
+                throw 'The registered distribution has changed. It has not been removed.'
+            }
+            $removed = Invoke-DesktopRuntimeWslCommand -Arguments @('--unregister',$config.distroId)
+            if ($removed.exit_code -ne 0 -or (Get-RecoveryRegistration $config.distroId)) {
+                throw 'Windows did not remove the distribution created by this attempt.'
+            }
+        }
+        [IO.File]::Delete($ownedFile)
+    }
+    # Windows Installer removes its own components and shortcuts. No blanket
+    # removal of AppData, Downloads, WSL features or other distributions.
+    $msi = Invoke-DesktopRuntimeNativeCommand -FilePath 'msiexec.exe' -Arguments @('/x',$Record.product,'/quiet','/norestart')
+    if ($msi.exit_code -notin @(0,3010)) { throw "Windows Installer could not remove HACCU Desktop (error $($msi.exit_code))." }
+    Clear-DesktopRuntimeResume
+    foreach ($rel in $allowed) {
+        if ($rel -in $Record.priorPaths) { continue }
+        $path = Join-Path $InstallationRoot $rel
+        if ($rel -in @('logs','cache','edge-profile','web-browser','wsl')) {
+            if ([IO.Directory]::Exists($path) -and ![IO.Directory]::GetFileSystemEntries($path).Length) { [IO.Directory]::Delete($path) }
+        } elseif ([IO.File]::Exists($path)) {
+            [IO.File]::Delete($path)
+        }
+    }
+    [IO.File]::Delete($receipt)
+    if (!$Record.rootExisted -and ![IO.Directory]::GetFileSystemEntries($InstallationRoot).Length) { [IO.Directory]::Delete($InstallationRoot) }
+    if ([IO.Directory]::Exists($PSScriptRoot) -and ![IO.Directory]::GetFileSystemEntries($PSScriptRoot).Length) { [IO.Directory]::Delete($PSScriptRoot) }
+}

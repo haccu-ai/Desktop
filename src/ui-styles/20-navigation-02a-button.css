@@ -1,0 +1,496 @@
+/* Defaults yield to the control family that supplies a shape. */
+:where(.mira-button:not(.mira-tab__trigger)) {
+  border-radius:var(--mira-button-radius);
+}
+
+.mira-button--send:enabled {
+  background:var(--mira-send-background,var(--primary));
+  color:var(--mira-send-foreground,var(--primary-foreground));
+}
+.mira-button--send:enabled:hover {
+  background:var(--mira-send-hover,var(--primary));
+}
+.mira-button--add {
+  width:var(--mira-action-button-height);
+  height:var(--mira-action-button-height);
+  min-width:0;
+  flex:none;
+  border:0;
+  border-radius:50%;
+  padding:0;
+  display:inline-grid;
+  place-items:center;
+  background:var(--mira-composer-roundel-surface);
+}
+.mira-button--add:is(:hover,:focus-visible) {
+  background:var(--mira-composer-roundel-hover-surface);
+}
+.mira-button--add svg {
+  width:16px;
+  height:var(--mira-height-navigation-icon);
+}
+
+/* Ordinary action surfaces are shared by toolbars, notices and dialog footers. */
+.mira-button--action {
+  box-sizing:border-box;
+  min-height:var(--mira-action-button-height);
+  border:1px solid var(--mira-color-control-outline);
+  border-radius:var(--mira-button-radius);
+  padding:0 11px;
+  font:var(--mira-type-control);
+  font-size:var(--mira-button-font-size);
+  line-height:var(--mira-button-line-height);
+  background:transparent;
+  color:inherit;
+  cursor:pointer;
+}
+.mira-button--primary {
+  background:var(--mira-color-surface-primary);
+  color:CanvasText;
+}
+.mira-button--action:focus-visible {
+  outline:1px solid CanvasText;
+  outline-offset:2px;
+  box-shadow:none;
+}
+.mira-button--action:disabled {
+  cursor:default;
+  opacity:.5;
+}
+
+.mira-button--text {
+  justify-self:end;
+  appearance:none;
+  margin-inline-end:var(--mira-text-action-end-margin,8px);
+  border:0;
+  padding:0;
+  background:transparent;
+  box-shadow:none;
+  color:var(--mira-pane-item-color);
+  font:var(--mira-pane-item-font);
+  text-decoration:underline;
+  text-underline-offset:2px;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.mira-button--text:is(:hover,:focus-visible) {
+  outline:0;
+  background:transparent;
+  box-shadow:none;
+  color:CanvasText;
+}
+
+/* Composer add, export and access actions share a single icon treatment. */
+:is(.mira-button--add,.mira-button--roundel) {
+  opacity:1;
+  color:var(--mira-color-text-subtle);
+}
+/* Composer adopts the vendor Add class. */
+.mira-button--add[data-local-ui-access-mode="full"] {
+  background:var(--mira-full-access-surface);
+}
+.mira-button--roundel[data-local-ui-access-mode="full"] {
+  color:var(--mira-full-access-color);
+}
+
+:is(.mira-button--add,.mira-button--roundel):disabled {
+  opacity:.5;
+  cursor:default;
+}
+
+.mira-button--roundel {
+  display:inline-grid;
+  flex:none;
+  place-items:center;
+  width:32px;
+  height:var(--mira-height-prompt-action);
+  border:0;
+  border-radius:50%;
+  padding:0;
+  background:var(--mira-color-surface-action);
+  color:var(--mira-color-text-subtle);
+  cursor:pointer;
+}
+.mira-button--icon {
+  background:transparent;
+  color:inherit;
+  border:0;
+  padding:5px;
+  cursor:pointer;
+}
+.mira-button--icon > .mira-icon {
+  width:17px;
+  height:var(--mira-height-toolbar-icon);
+}
+.mira-button--destination {
+  display:grid;
+  place-items:center;
+  width:38px;
+  height:var(--mira-height-pane-header);
+  border:2px solid transparent;
+  border-radius:var(--mira-button-radius);
+  background:transparent;
+  color:var(--mira-destination-color);
+}
+.mira-action-row--segmented {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--mira-gap-field-stack);
+  padding:4px;
+  border:1px solid var(--mira-report-rule);
+  border-radius:var(--mira-segmented-radius);
+  background:var(--mira-segmented-surface);
+}
+.mira-button--segment,.mira-button--large {
+  font:inherit;
+  border-radius:var(--mira-segment-radius);
+}
+.mira-button--segment {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:var(--mira-gap-preference-group);
+  padding:9px 4px;
+  border-color:transparent;
+  color:var(--mira-segment-muted);
+}
+.mira-button--large {
+  padding:8px 16px;
+  border-color:var(--mira-segment-outline);
+}
+.mira-button--segment:hover,.mira-button--large:hover {
+  background:var(--mira-report-hover);
+}
+.mira-button--segment[aria-pressed="true"] {
+  background:var(--mira-segment-active);
+  color:CanvasText;
+  border-color:var(--mira-segment-outline);
+  font-weight:var(--mira-weight-emphasis);
+}
+.mira-button--large.mira-button--primary {
+  background:var(--mira-report-primary);
+  color:var(--mira-report-surface);
+  border-color:transparent;
+  font-weight:var(--mira-weight-emphasis);
+}
+.mira-button--large.mira-button--primary:enabled:hover {
+  background:CanvasText;
+}
+.mira-button--destination[hidden] {
+  display:none;
+}
+.mira-button--destination:disabled {
+  color:GrayText;
+  opacity:.45;
+}
+.mira-button--destination[aria-pressed="true"] {
+  border-color:currentColor;
+  background:var(--muted);
+}
+
+.mira-button--dot {
+  padding:0;
+  border:none;
+  border-radius:var(--mira-radius-small-control);
+  background:transparent;
+  cursor:pointer;
+}
+.mira-button--dot:is(:hover,:focus-visible) {
+  background:var(--mira-composer-roundel-hover-surface);
+}
+.mira-button--dot::before {
+  content:"";
+  border-radius:50%;
+  background:var(--mira-speaker-colour);
+}
+.mira-button--dot[aria-pressed="true"]::before {
+  outline:1.5px solid var(--mira-color-speaker-selected);
+  outline-offset:2px;
+}
+.mira-button--dot.mira-button--collective::before {
+  background:linear-gradient(90deg,var(--mira-color-everyone-dark) 50%,var(--mira-color-everyone-light) 50%);
+  box-shadow:var(--mira-shadow-everyone-dot);
+}
+
+.mira-button--swatch {
+  padding:0;
+  border:1px solid var(--mira-color-control-outline);
+  border-radius:var(--mira-button-radius);
+  cursor:pointer;
+}
+.mira-button--swatch[aria-pressed=true] {
+  outline:2px solid CanvasText;
+  outline-offset:1px;
+}
+
+.mira-button--commit {
+  justify-self:end;
+  background:var(--mira-color-surface-action);
+}
+.mira-action-row {
+  gap:var(--mira-gap-form-actions);
+}
+
+:where(.mira-button:not(.mira-button--action,.mira-tab__trigger,.mira-button--add,.mira-button--roundel,.mira-button--dot)) {
+  font-size:var(--mira-button-font-size);
+  line-height:var(--mira-button-line-height);
+}
+
+.mira-button--row {
+  border:0;
+  padding:var(--mira-pane-item-padding);
+  background:var(--mira-pane-item-background);
+  color:var(--mira-pane-item-color);
+  font:var(--mira-pane-item-font);
+  text-align:left;
+  cursor:pointer;
+}
+.mira-button--row:is(:hover,:focus-visible) {
+  outline:0;
+  background:var(--mira-pane-item-hover-background);
+  box-shadow:none;
+}
+.mira-button--row:disabled {
+  opacity:.45;
+  cursor:default;
+}
+
+.mira-button--field-icon {
+  border:0;
+  border-radius:var(--mira-button-radius);
+  padding:0;
+  background:transparent;
+  color:var(--mira-color-text-secondary);
+  cursor:pointer;
+}
+.mira-button--field-icon:is(:hover,:focus-visible) {
+  outline:0;
+  background:var(--mira-color-surface-hover);
+  color:CanvasText;
+  box-shadow:none;
+}
+
+.mira-button--field-icon {
+  transition:opacity .18s ease,color .18s ease;
+}
+.mira-button--field-icon[data-copied="true"] {
+  color:var(--mira-color-text-strong);
+}
+.mira-button--field-icon[data-copied="fading"] {
+  opacity:0;
+}
+
+.mira-button--direction {
+  padding:0;
+  color:var(--mira-color-text-subtle);
+  opacity:.6;
+  border:0;
+  background:transparent;
+  cursor:pointer;
+}
+.mira-button--direction:enabled:hover {
+  color:var(--mira-color-history-hover);
+  opacity:1;
+}
+.mira-button--direction:disabled { cursor:default; }
+.mira-button--direction:empty::before {
+  content:"";
+  border:solid currentColor; border-width:0 2px 2px 0;
+}
+.mira-button--direction:enabled:hover::before { border-width:0 3px 3px 0; }
+.mira-button--direction.mira-button--tab-scroll { opacity:1; border:1px solid var(--mira-color-card-outline); border-radius:0; background:var(--mira-color-tab-scroll-surface); }
+.mira-button--direction.mira-button--tab-scroll:empty::before { border-width:0 1px 1px 0; }
+.mira-button--tab-scroll:disabled::before { opacity:.25; }
+.mira-button--tab-scroll:enabled:hover { background:var(--mira-color-tab-scroll-hover); }
+
+.mira-button--menu-label {
+  height:var(--mira-height-line-control);
+  border:0;
+  border-radius:var(--mira-radius-field);
+  padding:0 9px;
+  background:transparent;
+  color:inherit;
+  font:var(--mira-type-control-medium);
+  cursor:pointer;
+}
+.mira-button--menu-label:is(:hover,[aria-expanded="true"]) {
+  background:var(--mira-color-surface-hover);
+}
+
+.mira-button--disclosure {
+  color:var(--muted-foreground);
+  background:transparent;
+  font:inherit;
+  font-size:var(--mira-type-size-details);
+  cursor:pointer;
+  margin-inline:12px;
+  display:inline-flex;
+  align-items:center;
+  gap:.4em;
+}
+
+.mira-button--dismiss {
+  --mira-button-font-size:var(--mira-type-size-notice-dismiss);
+  --mira-button-line-height:normal;
+  flex:none;
+  border:0;
+  padding:2px 5px;
+  background:transparent;
+  color:inherit;
+  cursor:pointer;
+}
+
+.mira-button--square {
+  border-radius:var(--mira-button-radius);
+}
+
+.mira-button--aligned-label { margin-inline-end:0; }
+.mira-button--text.mira-button--aligned-label { padding-block-end:2px; }
+.mira-button--aligned-label:not(.mira-picker) {
+  padding-inline-start:var(--mira-provider-action-label-inset);
+}
+
+.mira-button--card {
+  gap:var(--mira-gap-card-content);
+  border:0;
+  padding:10px 42px 10px 14px;
+  background:transparent;
+  color:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+
+.mira-button--card strong {
+  color:var(--mira-color-text-strong);
+  font:var(--mira-type-label-strong);
+}
+
+.mira-button--card small {
+  color:var(--mira-color-text-subtle);
+  font:var(--mira-type-caption);
+}
+
+.mira-button--entry strong {
+  color:inherit;
+  font:inherit;
+  font-weight:var(--mira-weight-regular);
+}
+
+.mira-button--entry small {
+  color:var(--mira-color-text-subtle);
+  font:var(--mira-type-caption);
+}
+
+.mira-button--entry {
+  border:0;
+  border-radius:var(--mira-button-radius);
+  padding:0;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+.mira-button--expand {
+  border:0;
+  border-radius:var(--mira-button-radius);
+  padding:6px;
+  background:transparent;
+  color:inherit;
+  cursor:pointer;
+}
+.mira-button--expand:hover,.mira-button--expand:focus-visible {
+  outline:0;
+  background:var(--mira-color-surface-highlight);
+}
+.mira-button--header {
+  --mira-button-font-size:var(--mira-type-size-model-dismiss);
+  --mira-button-line-height:normal;
+  border:0;
+  background:transparent;
+  color:inherit;
+  cursor:pointer;
+}
+.mira-button--loading-dismiss {
+  border:0;
+  border-radius:var(--mira-radius-field);
+  padding:5px 7px;
+  background:var(--mira-color-surface-hover);
+  color:inherit;
+  cursor:pointer;
+}
+.mira-page--overlay>.mira-action-row {
+  margin-top:16px;
+}
+.mira-button--stretched {
+  opacity:0;
+  cursor:pointer;
+}
+.mira-button--tab-add {
+  --mira-composer-roundel-surface:var(--mira-inactive-tab-surface);
+  margin-bottom:3px;
+}
+.mira-action-row--pane {
+  gap:var(--mira-pane-list-gap);
+}
+.mira-button--columns {
+  gap:var(--mira-gap-card-content);
+}
+.mira-button--pane {
+  border:var(--mira-control-stroke) solid var(--mira-color-control-outline);
+  border-radius:var(--mira-button-radius);
+  outline:0;
+  background:transparent;
+  box-shadow:none;
+  color:var(--mira-control-foreground);
+  font:var(--mira-weight-regular) var(--mira-button-font-size)/var(--mira-button-line-height) var(--mira-font-family-system);
+}
+.mira-button--pane:is(:hover,:focus-visible) {
+  border-color:var(--mira-color-focus-outline);
+  background:var(--mira-color-surface-hover);
+  box-shadow:none;
+}
+.mira-button--pane-disclosure:is(:hover,:focus-visible) {
+  outline:0;
+  background:var(--mira-color-surface-hover);
+  box-shadow:none;
+  color:var(--mira-control-foreground);
+}
+.mira-card--inline-editor>.mira-action-row {
+  column-gap:var(--mira-gap-section-actions);
+}
+@container provider-editor (max-width:520px) {
+  .mira-card--inline-editor>.mira-action-row {
+    gap:var(--mira-gap-label-control);
+  }
+}
+
+.mira-button--chip-remove {
+  display:grid;
+  place-items:center;
+  width:16px;
+  height:16px;
+  border:0;
+  border-radius:50%;
+  padding:0;
+  background:transparent;
+  color:inherit;
+  opacity:.7;
+  cursor:pointer;
+
+}
+.mira-button--chip-remove:hover,.mira-button--chip-remove:focus-visible {
+  background:var(--mira-color-surface-hover);
+  opacity:1;
+}
+
+.mira-button--annotated::before {
+  content:"";
+  position:absolute;
+  top:3px;
+  right:3px;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:currentColor;
+}

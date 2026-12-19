@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "distroId": "local-llm-desktop-runtime",
+  "runtimeUser": "localai",
+  "markerPath": "/etc/local-llm-desktop/runtime-owner.json",
+  "packageRoot": "/opt/local-llm-desktop",
+  "dataRoot": "/home/localai/.local/share/local-llm-desktop",
+  "minimumInstallFreeBytes": 8589934592,
+  "edgeRelativePaths": [
+    "Microsoft/Edge/Application/msedge.exe"
+  ],
+  "rootfs": {
+    "family": "Ubuntu Noble WSL",
+    "version": "24.04.5 LTS",
+    "architecture": "amd64",
+    "file": "ubuntu-24.04.5-wsl-amd64.tar.gz",
+    "url": "https://releases.ubuntu.com/24.04.5/ubuntu-24.04.5-wsl-amd64.wsl",
+    "bytes": 388975696,
+    "sha256": "bb415d824822c4b878125729af451a5d18fb13d1cf5cbed9a7393ad64ac6039e",
+    "checksumUrl": "https://releases.ubuntu.com/24.04.5/SHA256SUMS"
+  },
+  "wslInstaller": {
+    "file": "wsl.3.0.5.0.x64.msi",
+    "url": "https://github.com/microsoft/WSL/releases/download/3.0.5/wsl.3.0.5.0.x64.msi",
+    "sha256": "2313efc5873e3f8552f42e77f950fabd913c0289078fa89d2100f3421a525eaa"
+  }
+}

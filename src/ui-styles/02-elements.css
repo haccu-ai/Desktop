@@ -1,0 +1,71 @@
+html,body {
+  height:100%;
+  overflow:hidden;
+  scrollbar-gutter:auto;
+}
+* {
+  scrollbar-color:var(--mira-scrollbar-thumb) var(--mira-scrollbar-track);
+}
+*::-webkit-scrollbar-track {
+  background:var(--mira-scrollbar-track);
+}
+*::-webkit-scrollbar-thumb {
+  border:2px solid var(--mira-scrollbar-track);
+  border-radius:var(--mira-radius-pill);
+  background:var(--mira-scrollbar-thumb);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background:var(--mira-scrollbar-thumb-hover);
+}
+body {
+  padding-top:30px;
+  box-sizing:border-box;
+  background:var(--mira-right-pane-background);
+}
+select option,select optgroup {
+  background:var(--popover);
+  color:var(--popover-foreground);
+}
+select option:checked {
+  background:var(--accent);
+  color:var(--accent-foreground);
+}
+:root.dark select,:root.dark option,:root.dark optgroup {
+  color-scheme:dark;
+}
+:root:not(.dark) select,:root:not(.dark) option,:root:not(.dark) optgroup {
+  color-scheme:light;
+}
+.mira-visually-hidden {
+  position:absolute;
+  width:1px;
+  height:var(--mira-height-description-rule);
+  overflow:hidden;
+  clip:rect(0 0 0 0);
+  clip-path:inset(50%);
+  margin:-1px;
+  padding:0;
+  border:0;
+  white-space:nowrap;
+}
+
+aside {
+  border-radius:0;
+}
+
+@media (min-width:768px) {
+  aside {
+    position:relative;
+    top:0;
+    height:100%;
+    min-height:0;
+    margin-top:0;
+    margin-left:0;
+  }
+}
+
+aside {
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}

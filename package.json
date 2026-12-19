@@ -1,0 +1,38 @@
+{
+  "name": "mira",
+  "private": true,
+  "version": "0.0.0-phase2",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "test:contracts": "node --test --test-concurrency=1 test/contracts/*.test.mjs",
+    "phase2:build-llama": "node scripts/build-phase2.mjs",
+    "phase2:fixture": "node scripts/fetch-phase2-fixture.mjs",
+    "test:integration": "node --test --test-concurrency=1 test/integration/*.test.mjs",
+    "test:browser": "node --test --test-concurrency=1 test/browser/*.test.mjs",
+    "phase2:verify": "npm run test:contracts && npm run phase2:build-llama && npm run phase2:fixture && npm run test:integration && npm run test:browser",
+    "build:phase3-cycle-a": "node scripts/build-phase3-cycle-a.mjs",
+    "verify:phase3-cycle-a": "node scripts/verify-phase3-cycle-a.mjs"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.10.0"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  },
+  "overrides": {
+    "@earendil-works/pi-coding-agent@1.10.0": {
+      "minimatch": "11.0.10"
+    },
+    "@earendil-works/pi-agent-core": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-codemode": "1.10.0",
+    "@earendil-works/pi-mcp": "1.10.0",
+    "@earendil-works/pi-schema": "1.10.0",
+    "@earendil-works/pi-telemetry": "1.10.0",
+    "@earendil-works/pi-tui": "1.10.0"
+  }
+}

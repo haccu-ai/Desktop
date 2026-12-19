@@ -1,0 +1,25 @@
+/* Keep the reader beside the workspace, not the vendor sidebar. */
+
+body.local-ui-reading .mira-toolbar--composer { right:calc((100vw - var(--mira-content-left,0px)) / 2); }
+body.local-ui-reading .chat-screen {max-width:calc((100vw - var(--mira-content-left,0px)) / 2); }
+.local-ui-reader-pane.mira-page--overlay {
+  inset:30px 0 0 auto;
+  width:calc((100vw - var(--mira-content-left,0px)) / 2);
+  overflow:hidden;
+}
+.local-ui-reader-pane[hidden],.local-ui-reader-toggle[hidden], [data-reader-editor]:empty {display:none}
+.local-ui-reader-shell {height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);align-content:stretch}
+.local-ui-reader-heading,.local-ui-reader-tools,.local-ui-reader-toolbar,.local-ui-reader-footer {display:flex;align-items:center;flex-wrap:wrap}
+.local-ui-reader-title,.local-ui-reader-status {flex:1;min-width:0;overflow-wrap:anywhere}
+.local-ui-reader-body {min-height:0;overflow:auto;overflow-wrap:anywhere}
+.local-ui-reader-document p,.local-ui-reader-passage p {white-space:pre-wrap}
+.local-ui-reader-footer[hidden],.local-ui-reader-toolbar[hidden] {display:none}
+.local-ui-reader-body {grid-row:3}
+.local-ui-reader-footer {grid-row:4}
+body > .local-ui-reader-toggle {position:fixed;top:0;right:8px;z-index:var(--mira-z-tooltip)}
+[data-reader-editor] {flex-basis:100%}
+.local-ui-reader-document--pdf,.local-ui-reader-document iframe {height:100%;width:100%;display:block}
+.local-ui-reader-document img {max-width:100%;height:auto}
+.local-ui-reader-document pre {white-space:pre-wrap;overflow-wrap:anywhere}
+.local-ui-reader-heading {grid-row:2;flex-wrap:nowrap;align-items:flex-start}
+.local-ui-reader-toolbar {grid-row:1}

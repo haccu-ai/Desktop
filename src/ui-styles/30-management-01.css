@@ -1,0 +1,66 @@
+.local-ui-projects-overview-controls {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:var(--mira-gap-form-actions);
+}
+
+
+
+.local-ui-project-card-menu-button {
+  position:absolute;
+  top:10px;
+  right:8px;
+}
+.local-ui-project-card .local-ui-sidebar-group-menu:not([popover]) {
+  top:36px;
+  right:8px;
+}
+
+
+@media(max-width:820px) {
+  .local-ui-projects-overview-header {
+    align-items:flex-start;
+    flex-direction:column;
+  }
+  .local-ui-projects-overview-controls {
+    width:100%;
+    justify-content:flex-start;
+    flex-wrap:wrap;
+  }
+}
+.local-ui-create-form:has(.local-ui-pane-list) {
+  max-width:var(--mira-pane-item-max-width);
+}
+.local-ui-create-form:has(.local-ui-pane-list)>label {
+  width:min(100%,var(--mira-pane-item-max-width));
+}
+.local-ui-create-form:has(.local-ui-pane-list)>label:first-of-type {
+  width:min(520px,100%);
+}
+.local-ui-project-create[hidden],.local-ui-project-settings[hidden] {
+  display:none;
+}
+.local-ui-project-create-source-row>span {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+
+:where(.local-ui-management-row.local-ui-line-item-split) {
+  grid-template-columns:minmax(0,1fr) auto;
+}
+.local-ui-selectable-list {
+  max-height:var(--mira-list-height-short);
+  overflow-x:hidden;
+  overflow-y:auto;
+}
+.local-ui-selectable-row:not(.mira-row--management) {
+  display:flex;
+  align-items:center;
+}
+.local-ui-selectable-row {
+  cursor:pointer;
+}

@@ -1,0 +1,49 @@
+.local-ui-export-destinations [data-destination="save"] {
+  --mira-destination-color:var(--mira-share-save);
+}
+.local-ui-export-destinations [data-destination="email"] {
+  --mira-destination-color:var(--mira-share-email);
+}
+.local-ui-export-destinations [data-destination="whatsapp"] {
+  --mira-destination-color:var(--mira-share-whatsapp);
+}
+.local-ui-export-destinations [data-destination="x"] {
+  --mira-destination-color:var(--mira-share-x);
+}
+.local-ui-export-destinations [data-destination="telegram"] {
+  --mira-destination-color:var(--mira-share-telegram);
+}
+.local-ui-export-destinations [data-destination="discord"] {
+  --mira-destination-color:var(--mira-share-discord);
+}
+.local-ui-export-destinations [data-destination="system"] {
+  --mira-destination-color:var(--mira-share-system);
+}
+
+.local-ui-report-passages {
+  max-height:48vh;
+  overflow:auto;
+}
+.local-ui-report-passages p {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+#local-ui-sidebar-projects {
+  display:none;
+}
+/* vendor adaptation: stock DOM */
+aside a[aria-label="Go to start"],aside a[href="#/"],aside .local-ui-retired-sidebar-brand {
+  display:none;
+}
+aside kbd {
+  display:none;
+}
+aside .local-ui-sidebar-navigation-button:not([hidden]) {
+  position:relative;
+  display:grid;
+  place-items:center;
+}
+aside .local-ui-sidebar-navigation-button[data-local-ui-sidebar-state="expanded"] .local-ui-sidebar-navigation-icon--expand,
+      aside .local-ui-sidebar-navigation-button[data-local-ui-sidebar-state="collapsed"] .local-ui-sidebar-navigation-icon--collapse {
+  display:none;
+}

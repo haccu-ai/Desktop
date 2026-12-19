@@ -1,0 +1,37 @@
+
+[data-local-ui-right-pane-layout][hidden] {
+  display:none;
+}
+
+:where(.mira-divider) {
+  position:relative;
+  margin:0 0 calc(var(--mira-sub-rule-space) + var(--mira-pane-list-gap));
+  padding:0 0 var(--mira-sub-rule-space);
+  border:0;
+}
+.mira-divider--full { --mira-sub-rule-inset:0px; }
+.mira-divider::after {
+  content:"";
+  position:absolute;
+  left:var(--mira-sub-rule-inset);
+  right:var(--mira-sub-rule-inset);
+  bottom:0;
+  height:var(--mira-height-divider);
+  background:var(--mira-sub-rule-color);
+}
+
+@media(min-width:768px) {
+  .mira-divider--resize {
+    position:absolute;
+    inset:0 0 0 auto;
+    z-index:var(--mira-z-composer-sidebar);
+    width:8px;
+    cursor:col-resize;
+    touch-action:none;
+    user-select:none;
+    border-right:1px solid var(--mira-pane-rule-color);
+  }
+  .mira-divider--resize:is(:hover,:focus-visible,:active) {
+    border-right:3px solid var(--mira-color-drop-target-focus);
+  }
+}

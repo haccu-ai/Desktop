@@ -1,0 +1,13 @@
+Package: @PACKAGE_ID@
+Version: @DEB_VERSION@
+@DESKTOP_TRANSITION@Section: utils
+Priority: optional
+Architecture: amd64
+Maintainer: @COPYRIGHT_HOLDER@
+Installed-Size: @INSTALLED_SIZE@
+Pre-Depends: debconf (>= 1.5)@DESKTOP_PRE_DEPENDS@
+Depends: libc6 (>= 2.39), libstdc++6, libgcc-s1, libgomp1, xdg-utils, python3-gi, gir1.2-atspi-2.0, gir1.2-wnck-3.0, bubblewrap (>= 0.9.0), zenity, ca-certificates, libavdevice60, libavfilter9, libavformat60, libavcodec60, libavutil58, libpostproc57, libswresample4, libswscale7@BROWSER_DEPENDS@
+Description: @PRODUCT_DISPLAY_NAME@ — local AI assistant
+ Runs the HACCU Desktop application with verified, pinned runtime components.
+ Models are external; no conversation model is downloaded or selected by default.
+ User data and browser profiles are retained outside package-owned files.

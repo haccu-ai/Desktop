@@ -1,0 +1,7 @@
+{
+  "title": "Existing HACCU Desktop installation detected",
+  "repair": "Repair existing (keep files and settings)",
+  "update": "Update existing (keep files and settings)",
+  "fresh": "New installation (overwrite existing files and settings)",
+  "warning": "You will lose your HACCU Desktop settings, chats, personas and files stored in HACCU Desktop. This cannot be undone. Start a new installation?"
+}

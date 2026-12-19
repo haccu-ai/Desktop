@@ -1,0 +1,48 @@
+diff --git a/include/llama.h b/include/llama.h
+--- a/include/llama.h
++++ b/include/llama.h
+@@ -604,7 +604,10 @@
+     LLAMA_API int32_t llama_model_n_layer      (const struct llama_model * model);
+     LLAMA_API int32_t llama_model_n_layer_nextn(const struct llama_model * model);
++    LLAMA_API int32_t llama_model_n_expert     (const struct llama_model * model);
++    LLAMA_API bool llama_model_is_causal       (const struct llama_model * model);
++    LLAMA_API enum llama_pooling_type llama_model_pooling_type(const struct llama_model * model);
+     LLAMA_API int32_t llama_model_n_head       (const struct llama_model * model);
+     LLAMA_API int32_t llama_model_n_head_kv    (const struct llama_model * model);
+     LLAMA_API int32_t llama_model_n_swa        (const struct llama_model * model);
+ 
+     // Get the model's RoPE frequency scaling factor
+diff --git a/src/llama-ext.h b/src/llama-ext.h
+--- a/src/llama-ext.h
++++ b/src/llama-ext.h
+@@ -109,9 +109,8 @@
+ // TODO: convert to C-style data structure
+ using llama_memory_breakdown = std::map<ggml_backend_buffer_type_t, llama_memory_breakdown_data>;
+ 
+-LLAMA_API int32_t llama_model_n_expert (const struct llama_model * model);
+ LLAMA_API int32_t llama_model_n_devices(const struct llama_model * model);
+ 
+ LLAMA_API ggml_backend_dev_t llama_model_get_device(const struct llama_model * model, int i);
+ 
+ LLAMA_API llama_memory_breakdown llama_get_memory_breakdown(const struct llama_context * ctx);
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -3939,9 +3939,17 @@
+ }
+ 
+ int32_t llama_model_n_expert(const struct llama_model * model) {
+     return model->hparams.n_expert;
+ }
+ 
++bool llama_model_is_causal(const struct llama_model * model) {
++    return model->hparams.causal_attn;
++}
++
++enum llama_pooling_type llama_model_pooling_type(const struct llama_model * model) {
++    return model->hparams.pooling_type;
++}
++
+ int32_t llama_model_n_devices(const struct llama_model * model) {
+     return (int32_t)model->devices.size();
+ }

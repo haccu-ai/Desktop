@@ -1,0 +1,55 @@
+import { readDefaultAccessMode } from "./access.js";
+
+export function bindTurnObservers({
+  earlyBridge, threadsUi, projectsUi, personasUi, model, reasoning, access,
+  getApi, requestReconcile, enterProjectConversation
+}) {
+  earlyBridge?.setModelPreparationObserver(async () => { await model()?.refreshLocalExecutionBinding(); });
+  earlyBridge?.setTurnContextProvider(() => {
+    const modelResolution = model()?.currentResolution?.() || null;
+    return {
+      reasoningProfile: reasoning()?.currentMode() || "medium",
+      activeProjectId: projectsUi.currentId(),
+      rosterIds: personasUi.activeIds(projectsUi.currentId()),
+      accessMode: access()?.currentMode() || readDefaultAccessMode(),
+      existingProjectIds: projectsUi.list().map((project) => project.id),
+      modelIdentity: modelResolution?.state === "ready" ? modelResolution.identity : null
+    };
+  });
+  earlyBridge?.setTurnContextObserver(async ({ conversationId, context, signal }) => {
+    if (!conversationId || !context) return;
+    // Stock Enter can dispatch a turn directly without a form submit event.
+    enterProjectConversation?.(context.activeProjectId);
+    await projectsUi.ensureSubmissionMembership(conversationId, context.activeProjectId, getApi(), signal);
+    await personasUi.ensureSubmissionSelection(conversationId, context.activeProjectId, context.rosterIds || [], getApi(), signal);
+    access()?.rememberConversationMode(conversationId, context.accessMode);
+  });
+  earlyBridge?.setHistoryChangedObserver(async (conversationId) => {
+    for (const delay of [25, 50, 100, 200, 400, 800, 1000]) {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      if (threadsUi.activeId() !== conversationId) return;
+      const messages = await threadsUi.readConversationMessages(conversationId);
+      const resolution = model().reconcile({ activeId: conversationId, messages });
+      if (resolution.state === "ready") { requestReconcile(); return; }
+    }
+  });
+  earlyBridge?.setModelCompletionObserver(async ({ conversationId, submittedIdentity, finished, modelMatched, preModelFailure }) => {
+    if (!submittedIdentity || threadsUi.activeId() !== conversationId) return;
+    if (finished) await model()?.refreshLocalExecutionBinding();
+    if (preModelFailure || finished && !modelMatched) {
+      model()?.clearMountedIdentity(submittedIdentity);
+      requestReconcile();
+      return;
+    }
+    for (const delay of [25, 50, 100, 200, 400, 800, 1000]) {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      if (threadsUi.activeId() !== conversationId || model()?.mountedIdentity() !== submittedIdentity) return;
+      const messages = await threadsUi.readConversationMessages(conversationId);
+      if (messages.some((message) => message?.role === "assistant" && message?.model === submittedIdentity)) {
+        model().clearMountedIdentity(submittedIdentity);
+        requestReconcile();
+        return;
+      }
+    }
+  });
+}

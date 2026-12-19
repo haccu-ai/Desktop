@@ -1,0 +1,61 @@
+#!/bin/sh
+set -eu
+state=/var/lib/mira-setup
+if [ "$1" = configure ] && [ -f "$state/pending" ]; then
+    chmod 0644 "$state/pending"
+    mv -f "$state/pending" "$state/installation"
+elif [ "$1" = configure ]; then
+    rm -f "$state/installation"
+fi
+
+if [ "$1" = configure ] && [ -f /etc/apparmor.d/haccu-chromium ] && [ -x /opt/local-llm-desktop/browser/chromium ] && [ -x /sbin/apparmor_parser ] && [ -d /sys/kernel/security/apparmor ]; then
+    /sbin/apparmor_parser -r /etc/apparmor.d/haccu-chromium
+fi
+
+# Only hand an interactive first install back to its own unlocked desktop.
+# Do not borrow DISPLAY, execute user code as root or wait for the app to exit.
+launch_desktop() {
+    [ "$1" = configure ] && [ -z "${2:-}" ] || return 0
+    [ "${MIRA_WRAPPER_SETUP:-}" != 1 ] && [ -z "${SSH_CONNECTION:-}" ] || return 0
+    if [ -S "${DEBCONF_PIPE:-}" ]; then
+        uid=$(stat -Lc %u -- "$DEBCONF_PIPE") || return 0
+    elif [ "${DEBIAN_FRONTEND:-}" = noninteractive ]; then
+        # Mint AptKit runs dpkg as a system service. Only recognise its
+        # single local-file transaction from the desktop user's own home.
+        uid=$(/usr/bin/python3 -I - "$PPID" <<'PYTHON'
+import os, pathlib, pwd, sys
+dpkg = pathlib.Path('/proc') / str(int(sys.argv[1]))
+args = (dpkg / 'cmdline').read_bytes().rstrip(b'\0').split(b'\0')
+parent = dpkg.joinpath('status').read_text().split('PPid:')[1].split()[0]
+if b'/usr/sbin/aptk' not in pathlib.Path('/proc',parent,'cmdline').read_bytes().split(b'\0'):
+    sys.exit(1)
+if args[-2] != b'-i' or not args[-1].endswith(b'.deb'):
+    sys.exit(1)
+file = pathlib.Path(os.fsdecode(args[-1]))
+info = file.lstat()
+if not file.is_absolute() or file.resolve() != file or not file.is_file():
+    sys.exit(1)
+if pathlib.Path(pwd.getpwuid(info.st_uid).pw_dir) in file.parents:
+    print(info.st_uid)
+PYTHON
+        ) || return 0
+    else
+        uid=${PKEXEC_UID:-${SUDO_UID:-$(cat /proc/self/loginuid)}}
+    fi
+    case "$uid" in ''|0|4294967295|*[!0-9]*) return 0 ;; esac
+    [ "$uid" -ge 1000 ] || return 0
+    sessions=$(loginctl list-sessions --no-legend --no-pager) || return 0
+    found=
+    for id in $(printf '%s\n' "$sessions" | awk -v u="$uid" '$2==u {print $1}'); do
+        details=$(loginctl show-session "$id" -p Type -p Class -p Active -p Remote -p LockedHint) || return 0
+        printf '%s\n' "$details" | grep -Eq '^Type=(x11|wayland)$' || continue
+        [ -z "$found" ] || return 0
+        for field in Class=user Active=yes Remote=no LockedHint=no; do
+            printf '%s\n' "$details" | grep -Fxq "$field" || return 0
+        done
+        found=yes
+    done
+    [ -n "$found" ] || return 0
+    systemd-run --user --machine="$uid@.host" --collect --no-block --quiet /usr/bin/local-llm-desktop
+}
+launch_desktop "$@" 2>/dev/null || :

@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="$(var.ProductDisplayName)"
+           Language="1033"
+           Version="$(var.ProductVersion)"
+           Manufacturer="$(var.Manufacturer)"
+           UpgradeCode="D22B8368-EB17-47C9-A9A0-2DC6459FA8B3">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Platform="x64"
+             Description="$(var.PackageDescription)" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of $(var.ProductDisplayName) is already installed." />
+    <!-- The Linux DEB is already zstd-compressed; recompressing it in CAB adds
+         minutes without useful size reduction. -->
+    <MediaTemplate EmbedCab="yes" CompressionLevel="none" />
+
+    <!-- HACCU Desktop panel claw in white on the MIRA dark prompt charcoal. -->
+    <Icon Id="MiraIcon" SourceFile="$(var.PackagingDir)\Mira.ico" />
+    <Property Id="ARPPRODUCTICON" Value="MiraIcon" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <!-- A registry key path gives per-user component ownership, so remember the
+         chosen directory explicitly for maintenance, repair and uninstall. -->
+    <Property Id="INSTALLFOLDER">
+      <RegistrySearch Id="InstalledDirectorySearch"
+                      Root="HKCU"
+                      Key="Software\LocalAIDesktopRuntime"
+                      Name="InstallLocation"
+                      Type="raw"
+                      Win64="yes" />
+    </Property>
+    <?ifndef OfflineDir?>
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch $(var.ProductDisplayName)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <?endif?>
+    <Property Id="WixShellExecTarget" Value="[#LaunchVbsFile]" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.PackagingDir)\MiraWizardBanner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.PackagingDir)\MiraWizardDialog.bmp" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.PackagingDir)\windows-License.rtf" />
+    <CustomAction Id="LaunchApplication" BinaryKey="WixCA" DllEntry="WixShellExec" Impersonate="yes" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsFolder" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="$(var.ProductName)">
+            <Directory Id="PAYLOADFOLDER" Name="payload">
+              <Directory Id="LINUXPAYLOADFOLDER" Name="linux" />
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramMenuFolder" Name="$(var.ProductDisplayName)" />
+      </Directory>
+      <Directory Id="DesktopFolder" />
+    </Directory>
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="LauncherComponent" Guid="B8599417-7F9D-490C-8033-1E4DF9AA6825">
+        <RegistryValue Root="HKCU" Key="Software\LocalAIDesktopRuntime" Name="WrapperInstalled" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\LocalAIDesktopRuntime" Name="InstallLocation" Type="string" Value="[INSTALLFOLDER]" />
+        <RegistryValue Root="HKCU" Key="Software\LocalAIDesktopRuntime" Name="CurrentProduct" Type="string" Value="[ProductCode]" />
+        <RegistryValue Root="HKCU" Key="Software\LocalAIDesktopRuntime" Name="FreshSetupProduct" Type="string" Value="[MiraFreshProduct]" />
+        <File Id="SetupRecoveryFile" Source="$(var.SourceDir)\SetupRecovery.ps1" />
+        <File Id="LaunchVbsFile" Source="$(var.PackagingDir)\launch.vbs" />
+        <File Id="BrowserSupervisorFile" Source="$(var.SourceDir)\mira-browser-supervisor.exe" />
+        <File Id="BrowserNativeConfigFile" Source="$(var.SourceDir)\windows-browser.json" />
+        <File Id="BrowserRuntimeNoticeFile" Source="$(var.SourceDir)\MinGW-runtime-copyright" />
+        <File Id="MinGWCRTNoticeFile" Source="$(var.SourceDir)\MinGW-w64-runtime.txt" />
+        <File Id="WixLicenseFile" Source="$(var.SourceDir)\WiX-LICENSE.txt" />
+        <File Id="WixSourceNoticeFile" Source="$(var.SourceDir)\WiX-SOURCE.txt" />
+        <File Id="WixSourceArchiveFile" Source="$(var.SourceDir)\wix3-3.14.1-wrapper-source.tar.gz" />
+        <File Id="RuntimeModuleFile" Source="$(var.SourceDir)\DesktopWslRuntime.psm1" />
+        <File Id="StorageMechanicsFile" Source="$(var.SourceDir)\DesktopRuntimeStorage.ps1" />
+        <File Id="RuntimePackageFile" Source="$(var.SourceDir)\DesktopRuntimePackage.ps1" />
+        <File Id="OfflineAptFile" Source="$(var.SourceDir)\offline-apt.sh" />
+        <File Id="MaintenanceTransportFile" Source="$(var.SourceDir)\DesktopRuntimeMaintenance.ps1" />
+        <File Id="InstallRuntimeFile" Source="$(var.SourceDir)\Install-DesktopRuntime.ps1" />
+        <File Id="EnableRuntimePrerequisitesFile" Source="$(var.SourceDir)\Enable-DesktopRuntimePrerequisites.ps1" />
+        <File Id="PrepareRuntimeFile" Source="$(var.SourceDir)\Prepare-DesktopRuntime.ps1" />
+        <File Id="DesktopWindowOwnerFile" Source="$(var.SourceDir)\windows-window-owner.ps1" />
+        <File Id="LaunchRuntimeFile" Source="$(var.SourceDir)\Launch-DesktopRuntime.ps1" />
+        <File Id="RemoveRuntimeDataFile" Source="$(var.SourceDir)\Remove-DesktopRuntimeData.ps1" />
+        <File Id="RepairRuntimeFile" Source="$(var.SourceDir)\Repair-DesktopRuntime.ps1" />
+        <File Id="SetupRuntimeFile" Source="$(var.SourceDir)\Setup-DesktopRuntime.ps1" />
+        <File Id="VerifyRuntimeFile" Source="$(var.SourceDir)\verify-install.ps1" />
+        <File Id="RuntimeConfigFile" Source="$(var.SourceDir)\runtime-config.json" />
+        <File Id="ProductConfigFile" Source="$(var.SourceDir)\product.json" />
+        <File Id="UiTextFile" Source="$(var.SourceDir)\ui-text.json" />
+        <File Id="LinuxPackageManifestFile" Source="$(var.SourceDir)\linux-package.json" />
+        <Shortcut Id="StartMenuShortcut"
+                  Directory="ApplicationProgramMenuFolder"
+                  Name="$(var.ProductDisplayName)"
+                  Description="Start $(var.ProductDisplayName)"
+                  Advertise="no"
+                  Icon="MiraIcon"
+                  Target="[#LaunchVbsFile]"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <Shortcut Id="RemoveDataShortcut"
+                  Directory="ApplicationProgramMenuFolder"
+                  Name="$(var.RemoveDataShortcutName)"
+                  Description="$(var.RemoveDataShortcutName)"
+                  Advertise="no"
+                  Target="[SystemFolder]WindowsPowerShell\v1.0\powershell.exe"
+                  Arguments="-NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File &quot;[#RemoveRuntimeDataFile]&quot; -InstallationRoot &quot;[INSTALLFOLDER]runtime&quot;"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RemoveFolder Id="RemoveApplicationProgramMenuFolder" Directory="ApplicationProgramMenuFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <!-- Required by ICE64 for the per-user directory chain; RemoveFolder is
+             non-recursive and cannot remove a non-empty shared parent. -->
+        <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+      </Component>
+      <Component Id="OptionalDesktopLink" Guid="BB83B617-332B-49C7-8AB1-0FB31AF20594">
+        <RegistryValue Root="HKCU" Key="Software\LocalAIDesktopRuntime" Name="DesktopShortcutInstalled" Type="integer" Value="1" KeyPath="yes" />
+        <Shortcut Id="DesktopShortcut"
+                  Directory="DesktopFolder"
+                  Name="$(var.ProductDisplayName)"
+                  Description="Start $(var.ProductDisplayName)"
+                  Advertise="no"
+                  Icon="MiraIcon"
+                  Target="[INSTALLFOLDER]launch.vbs"
+                  WorkingDirectory="INSTALLFOLDER" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="LINUXPAYLOADFOLDER">
+      <Component Id="LinuxPayloadComponent" Guid="25290BA7-93C7-48DC-BC7D-19CBB0A23C7A">
+        <RegistryValue Root="HKCU" Key="Software\LocalAIDesktopRuntime" Name="LinuxPayloadInstalled" Type="integer" Value="1" KeyPath="yes" />
+        <File Id="LinuxPackageFile" Source="$(var.SourceDir)\payload\linux\$(var.LinuxPackageName)" />
+        <RemoveFolder Id="RemoveLinuxPayloadFolder" Directory="LINUXPAYLOADFOLDER" On="uninstall" />
+        <RemoveFolder Id="RemovePayloadFolder" Directory="PAYLOADFOLDER" On="uninstall" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Complete" Title="$(var.ProductDisplayName)" Level="1" Display="expand">
+      <ComponentRef Id="LauncherComponent" />
+      <ComponentRef Id="LinuxPayloadComponent" />
+      <?ifdef OfflineDir?>
+      <ComponentGroupRef Id="MiraOfflineFiles" />
+      <?endif?>
+    </Feature>
+
+    <!-- Windows Installer migrates the installed feature state during major upgrades. -->
+    <Feature Id="DesktopLink" Title="Desktop shortcut" Level="1" Display="hidden" AllowAdvertise="no">
+      <ComponentRef Id="OptionalDesktopLink" />
+    </Feature>
+
+    <!-- FindRelatedProducts distinguishes an older version from a same-version rebuild. -->
+    <Upgrade Id="D22B8368-EB17-47C9-A9A0-2DC6459FA8B3">
+      <UpgradeVersion Maximum="$(var.ProductVersion)" IncludeMaximum="no" OnlyDetect="yes" Property="MIRA_OLDER_PRODUCT" />
+    </Upgrade>
+    <SetProperty Id="MiraFreshProduct" Value="[ProductCode]" Before="WriteRegistryValues" Sequence="execute">NOT Installed AND NOT WIX_UPGRADE_DETECTED AND NOT MIRA_OLDER_PRODUCT</SetProperty>
+    <Property Id="MiraSetupChoice" Value="keep" />
+    <Property Id="MiraKeepCaption" Value="$(var.ChoiceRepair)" />
+    <SetProperty Id="MiraKeepCaption" Value="$(var.ChoiceUpdate)" Before="CostInitialize" Sequence="ui">MIRA_OLDER_PRODUCT</SetProperty>
+    <!-- This requests a reset only. The native dialog binds consent to the
+         exact installation after finalization, including same-version repairs. -->
+    <Property Id="MIRA_REQUEST_FRESH" Secure="yes" />
+    <Property Id="MIRA_KEEP_PROFILE" Secure="yes" />
+    <CustomAction Id="FreshRuntimeCommand" Property="WixQuietExec64CmdLine"
+      Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#RemoveRuntimeDataFile]&quot; -InstallationRoot &quot;[INSTALLFOLDER]runtime&quot; -InstallerReset" />
+    <CustomAction Id="RepairRuntimeCommand" Property="WixQuietExec64CmdLine"
+      Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[#RepairRuntimeFile]&quot; -InstallationRoot &quot;[INSTALLFOLDER]runtime&quot; -OnNextLaunch" />
+    <CustomAction Id="ApplyMiraSetupChoice" BinaryKey="WixCA" DllEntry="WixQuietExec64" Execute="immediate" Return="check" />
+    <InstallExecuteSequence>
+      <Custom Action="FreshRuntimeCommand" After="InstallFinalize">UILevel = 5 AND MIRA_REQUEST_FRESH = "yes" AND (Installed OR WIX_UPGRADE_DETECTED) AND NOT REMOVE~="ALL"</Custom>
+      <Custom Action="RepairRuntimeCommand" After="FreshRuntimeCommand">UILevel = 5 AND MIRA_KEEP_PROFILE = "yes" AND NOT MIRA_REQUEST_FRESH AND (Installed OR WIX_UPGRADE_DETECTED) AND NOT REMOVE~="ALL"</Custom>
+      <Custom Action="ApplyMiraSetupChoice" After="RepairRuntimeCommand">UILevel = 5 AND (MIRA_REQUEST_FRESH = "yes" OR MIRA_KEEP_PROFILE = "yes") AND (Installed OR WIX_UPGRADE_DETECTED) AND NOT REMOVE~="ALL"</Custom>
+    </InstallExecuteSequence>
+    <UIRef Id="WixUI_InstallDir" />
+    <UI>
+      <Dialog Id="MiraExistingDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="yes" Text="WixUI_Bmp_Banner" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="280" Height="18" Transparent="yes" Text="{\WixUI_Font_Title}$(var.ChoiceTitle)" />
+        <Control Id="Choice" Type="RadioButtonGroup" X="18" Y="65" Width="338" Height="52" Property="MiraSetupChoice">
+          <RadioButtonGroup Property="MiraSetupChoice">
+            <RadioButton Value="keep" X="0" Y="0" Width="330" Height="18" Text="[MiraKeepCaption]" />
+            <RadioButton Value="fresh" X="0" Y="27" Width="330" Height="18" Text="$(var.ChoiceFresh)" />
+          </RadioButtonGroup>
+        </Control>
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Property="MIRA_REQUEST_FRESH" Value="{}" Order="1">1</Publish>
+          <Publish Property="MIRA_KEEP_PROFILE" Value="{}" Order="2">1</Publish>
+          <Publish Property="WixUI_InstallMode" Value="Repair" Order="3">Installed</Publish>
+          <Publish Property="MIRA_KEEP_PROFILE" Value="yes" Order="4">MiraSetupChoice = "keep"</Publish>
+          <Publish Property="MIRA_REQUEST_FRESH" Value="yes" Order="5">MiraSetupChoice = "fresh"</Publish>
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="6">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+      </Dialog>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="MiraExistingDlg" Order="8">WIX_UPGRADE_DETECTED OR Installed</Publish>
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MiraExistingDlg" Order="8">Installed</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MiraExistingDlg" Order="8">WIX_UPGRADE_DETECTED OR Installed</Publish>
+      <Dialog Id="ShortcutOptionsDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="yes" Text="WixUI_Bmp_Banner" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="275" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Shortcuts" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="Desktop" Type="CheckBox" X="20" Y="68" Width="300" Height="18" Property="MIRA_DESKTOP_LINK" CheckBoxValue="1" Text="Create a desktop shortcut" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="InstallDirDlg">1</Publish>
+        </Control>
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="AddLocal" Value="DesktopLink" Order="1">MIRA_DESKTOP_LINK</Publish>
+          <Publish Event="Remove" Value="DesktopLink" Order="2">NOT MIRA_DESKTOP_LINK</Publish>
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="3">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+      </Dialog>
+      <Publish Dialog="InstallDirDlg" Control="Next" Property="MIRA_DESKTOP_LINK" Value="1" Order="5"><![CDATA[&DesktopLink=3]]></Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Property="MIRA_DESKTOP_LINK" Value="{}" Order="6"><![CDATA[&DesktopLink<>3]]></Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="ShortcutOptionsDlg" Order="7">WIXUI_DONTVALIDATEPATH OR WIXUI_INSTALLDIR_VALID="1"</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="ShortcutOptionsDlg" Order="4">NOT Installed</Publish>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication" Order="1">
+        <?ifdef OfflineDir?>
+        NOT REMOVE~="ALL" AND (NOT Installed OR MIRA_KEEP_PROFILE OR MIRA_REQUEST_FRESH)
+        <?else?>
+        WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND (NOT Installed OR MIRA_KEEP_PROFILE OR MIRA_REQUEST_FRESH)
+        <?endif?>
+      </Publish>
+    </UI>
+  </Product>
+</Wix>

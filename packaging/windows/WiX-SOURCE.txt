@@ -1,0 +1,12 @@
+WiX Toolset 3.14.1 (3.14.1.8722)
+Copyright (c) .NET Foundation and contributors.
+Microsoft Reciprocal License (MS-RL): see WiX-LICENSE.txt.
+
+The Windows installer uses WiX UI resources and compiled custom actions
+(WixCA and WixUIWixca). Their upstream source files, supporting libraries,
+build definitions and license are included in this directory as
+wix3-3.14.1-wrapper-source.tar.gz. This is a source subset for the installer
+components, not a distribution of the entire WiX toolset.
+
+Upstream release: https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm
+Source revision: https://github.com/wixtoolset/wix3/tree/b40e9a32c24033e11b77baf2c91a704382f898ed

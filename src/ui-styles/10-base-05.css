@@ -1,0 +1,73 @@
+.mira-dialog--provider .local-ui-model-panel>button {
+  justify-self:end;
+}
+
+
+.local-ui-persona-form .local-ui-create-actions {
+  flex-wrap:nowrap;
+  align-items:center;
+}
+
+
+.local-ui-persona-form button[hidden] {
+  display:none;
+}
+/* vendor adaptation: stock DOM */
+.chat-message-assistant:has(.local-ui-speaker-block) {
+  position:relative;
+}
+/* vendor adaptation: stock DOM */
+.local-ui-speaker-block[hidden], .markdown-block:has(> .local-ui-speaker-block[hidden]:only-child) {
+  display:none;
+}
+
+/* vendor adaptation: stock DOM. Hide silent rounds. */
+.local-ui-speaker-block[data-mira-pass],
+.markdown-block:has(> .local-ui-speaker-block[data-mira-pass]:only-child),
+.chat-message-assistant[data-mira-pass] {
+  display:none;
+}
+.local-ui-speaker-outline {
+  border-color:var(--mira-speaker-colour,currentColor);
+}
+/* vendor adaptation: stock DOM */
+.chat-message-assistant .info :is(span:has(>svg.lucide-package),button:has(svg.lucide-package)) {
+  display:none;
+}
+[data-mira-speaker-actions] button:not(.local-ui-copy-speaker):is([aria-label="Copy"],[aria-label="Edit"],[aria-label="Delete"],[aria-label="Regenerate"],[aria-label="Fork conversation"]) {
+  display:none;
+}
+/* The menu is right-anchored. Reserve the control tracks before the first
+   tick so neither the names nor the response controls move on selection. */
+#local-ui-persona-menu:has(>[role="menuitemcheckbox"]) {
+  grid-template-columns:minmax(0,1fr) 46px 10ch;
+  min-width:min(28ch,calc(100vw - 16px));
+  align-items:center;
+}
+#local-ui-persona-menu>[role="menuitemcheckbox"] {
+  grid-column:1;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#local-ui-persona-menu>:is(.mira-action-menu__confirm,.mira-action-menu__footer-item) {
+  grid-column:1/-1;
+}
+.local-ui-priority-heading,.local-ui-priority-control {
+  grid-column:2;
+  justify-self:center;
+}
+.local-ui-token-heading,.local-ui-token-budget {
+  grid-column:3;
+  justify-self:start;
+}
+.local-ui-priority-control,.local-ui-priority-control>button,
+.local-ui-token-budget,.local-ui-token-budget>button {
+  width:100%;
+}
+
+/* vendor adaptation: stock DOM. The reply metadata keeps its content,
+   but the action row already supplies the separation below it. */
+/* vendor adaptation: stock DOM */
+.chat-message-assistant .info.my-6 {
+  margin-block:0;
+}

@@ -1,0 +1,165 @@
+param(
+    [string]$InstallationRoot = "",
+    [string]$ResultPath = "",
+    [string]$ProgressPath = "",
+    [switch]$CompleteSetup,
+    [string]$AttemptId = "",
+    [string]$AttemptProduct = "",
+    [string]$OfflineRoot = ""
+)
+
+$ErrorActionPreference = "Stop"
+Set-StrictMode -Version 3.0
+$utf8NoBom = [Text.UTF8Encoding]::new($false)
+if ([string]::IsNullOrWhiteSpace($InstallationRoot)) { $InstallationRoot = Join-Path $PSScriptRoot "runtime" }
+if ([string]::IsNullOrWhiteSpace($ResultPath)) { $ResultPath = Join-Path $InstallationRoot "logs\windows-setup-report.json" }
+$modulePath = Join-Path $PSScriptRoot "DesktopWslRuntime.psm1"
+$enableScript = Join-Path $PSScriptRoot "Enable-DesktopRuntimePrerequisites.ps1"
+$installScript = Join-Path $PSScriptRoot "Install-DesktopRuntime.ps1"
+$prerequisiteResultPath = Join-Path $InstallationRoot "logs\windows-prerequisite-report.json"
+$installResultPath = Join-Path $InstallationRoot "logs\windows-wsl-install-report.json"
+
+function Write-PreparationResult {
+    param([Parameter(Mandatory = $true)][object]$Value)
+    $parent = Split-Path -Parent $ResultPath
+    if (-not [string]::IsNullOrWhiteSpace($parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+    [IO.File]::WriteAllText($ResultPath, (($Value | ConvertTo-Json -Depth 16) + "`n"), $utf8NoBom)
+}
+
+$result = [ordered]@{
+    schema_version = 1
+    status = "fail"
+    failure_code = $null
+    detail = $null
+    stage = "preflight"
+    prerequisite = $null
+    install = $null
+}
+
+function Invoke-GuardedPrepare {
+try {
+    $configuration = Get-DesktopRuntimeConfiguration
+    $OfflineRoot = Resolve-DesktopRuntimeOfflineRoot -Configuration $configuration -OfflineRoot $OfflineRoot
+    $preflight = Invoke-DesktopRuntimePreflight -InstallationRoot $InstallationRoot -SetupProbe -ProgressPath $ProgressPath
+    $failureCode = $preflight.classification.failure_code -as [string]
+
+    # The feature reboot can leave a working inbox wsl.exe even though the
+    # requested offline package was never installed. Finish the recorded step.
+    if ($OfflineRoot -and (Test-Path -LiteralPath $prerequisiteResultPath -PathType Leaf)) {
+        $prior = Get-Content -LiteralPath $prerequisiteResultPath -Raw | ConvertFrom-Json
+        if ($prior.PSObject.Properties["offline_wsl_package_pending"] -and
+            $prior.offline_wsl_package_pending -and ($preflight.classification.status -eq "pass" -or
+            $failureCode -in @("wsl_missing", "wsl_update_required", "wsl_features_disabled"))) {
+            $failureCode = "wsl_update_required"
+        }
+    }
+
+    if ($failureCode -in @("wsl_missing", "wsl_update_required", "wsl_features_disabled")) {
+        $result.stage = "windows_prerequisite"
+        New-Item -ItemType Directory -Path (Split-Path -Parent $prerequisiteResultPath) -Force | Out-Null
+        $elevatedArguments = @(
+            "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+            "-File", $enableScript,
+            "-RequestedFailureCode", $failureCode,
+            "-ResultPath", $prerequisiteResultPath,
+            "-ModulePath", $modulePath
+        )
+        if ($ProgressPath) {
+            $progressId = [guid]::NewGuid().ToString("N")
+            [IO.File]::WriteAllText($ProgressPath, "windowsPrerequisite|$progressId")
+            $elevatedArguments += @("-ProgressId", $progressId)
+        }
+        if ($OfflineRoot) { $elevatedArguments += @("-OfflineRoot", $OfflineRoot) }
+        try {
+            $elevated = Start-Process -FilePath "powershell.exe" -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList (ConvertTo-DesktopRuntimeArgumentString $elevatedArguments)
+        } catch {
+            $nativeError = $null
+            for ($inner = $_.Exception; $null -ne $inner -and $null -eq $nativeError; $inner = $inner.InnerException) {
+                if ($inner -is [System.ComponentModel.Win32Exception]) { $nativeError = $inner.NativeErrorCode }
+            }
+            if ($nativeError -eq 1223) {
+                throw "windows_prerequisite_elevation_cancelled: Administrator approval was not granted"
+            }
+            throw "windows_prerequisite_enable_failed: Windows could not enable WSL2"
+        }
+        $result.prerequisite = Get-Content -LiteralPath $prerequisiteResultPath -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
+        if ($elevated.ExitCode -eq 3) {
+            $result.status = "restart_required"
+            $result.failure_code = "wsl_reboot_required"
+            $result.detail = "Restart Windows to finish enabling WSL2"
+            Write-PreparationResult ([pscustomobject]$result)
+            exit 3
+        }
+        if ($elevated.ExitCode -ne 0) {
+            $detail = if ($null -ne $result.prerequisite) { $result.prerequisite.detail -as [string] } else { "Windows could not enable WSL2" }
+            throw "windows_prerequisite_enable_failed: $detail"
+        }
+        $preflight = Invoke-DesktopRuntimePreflight -InstallationRoot $InstallationRoot -SetupProbe -ProgressPath $ProgressPath
+        $failureCode = $preflight.classification.failure_code -as [string]
+    }
+
+    if ($failureCode -eq "wsl_reboot_required") {
+        $result.status = "restart_required"
+        $result.failure_code = $failureCode
+        $result.detail = "Restart Windows to finish enabling WSL2"
+        Write-PreparationResult ([pscustomobject]$result)
+        exit 3
+    }
+    if ($preflight.classification.status -ne "pass") {
+        throw "$failureCode`: $($preflight.classification.detail)"
+    }
+
+    $result.stage = "linux_runtime"
+    $installArguments = @(
+        "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+        "-File", $installScript,
+        "-ModulePath", $modulePath,
+        "-InstallationRoot", $InstallationRoot,
+        "-ResultPath", $installResultPath
+    )
+    if ($OfflineRoot) { $installArguments += @("-OfflineRoot", $OfflineRoot) }
+    if ($ProgressPath) { $installArguments += @("-ProgressPath", $ProgressPath) }
+    $installProcess = Invoke-DesktopRuntimeNativeCommand -FilePath (Join-Path $PSHOME "powershell.exe") -Arguments $installArguments
+    $result.install = Get-Content -LiteralPath $installResultPath -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
+    if ($installProcess.exit_code -ne 0 -or $null -eq $result.install -or $result.install.status -ne "pass") {
+        $installCode = if ($null -ne $result.install) { $result.install.failure_code -as [string] } else { "windows_wsl_install_failed" }
+        $installDetail = if ($null -ne $result.install) { $result.install.detail -as [string] } else { "The private Linux runtime could not be prepared" }
+        throw "$installCode`: $installDetail"
+    }
+    # Final marker reads can start a cold guest. Keep them on this worker,
+    # under both setup and preparation locks, not on the WinForms timer.
+    if ($CompleteSetup) {
+        . (Join-Path $PSScriptRoot 'SetupRecovery.ps1')
+        $attempt = if ($AttemptId) { @{id=$AttemptId; product=$AttemptProduct} }
+        if (!(Complete-SetupAttempt $attempt)) { throw "windows_setup_failed: Setup ownership verification failed" }
+    }
+    $result.status = "pass"
+    $result.detail = "The private Linux runtime is ready"
+} catch {
+    $result.detail = $_.Exception.Message
+    if ($null -ne (Get-Command Protect-DesktopRuntimeLogText -ErrorAction SilentlyContinue)) {
+        $result.detail = Protect-DesktopRuntimeLogText $result.detail
+    }
+    if ($result.detail -match '^([a-z0-9_]+):') { $result.failure_code = $Matches[1] }
+    else { $result.failure_code = "windows_setup_failed" }
+    if ($result.failure_code -match '^(wsl_|windows_edge_unavailable)') { $result.status = "blocked" }
+} finally {
+    if ($ProgressPath) { Remove-Item -LiteralPath $ProgressPath -ErrorAction SilentlyContinue }
+}
+
+Write-PreparationResult ([pscustomobject]$result)
+if ($result.status -eq "pass") { exit 0 }
+if ($result.status -eq "restart_required") { exit 3 }
+if ($result.status -eq "blocked") { exit 2 }
+exit 1
+}
+
+# A refused root must not even receive a failure log.
+Import-Module -Name $modulePath -Force
+$operation = Enter-DesktopRuntimeOperation Prepare
+try {
+    $InstallationRoot = Get-DesktopRuntimeStorageRoot $InstallationRoot
+    Invoke-GuardedPrepare
+} finally {
+    Exit-DesktopRuntimeOperation $operation
+}

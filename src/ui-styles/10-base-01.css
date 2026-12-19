@@ -1,0 +1,29 @@
+body>div:first-child {
+  height:calc(100vh - 30px);
+  min-height:0;
+}
+[data-local-ui-main-frame="true"] {
+  width:100%;
+  height:calc(100dvh - 30px);
+  min-height:0;
+  overflow:hidden;
+}
+[data-local-ui-injected-settings-bootstrap-mask="true"][hidden] {
+  display:none;
+}
+html[data-local-ui-chat-route="false"] :is(.chat-screen,.local-ui-chat-tabs,#local-ui-controls,#local-ui-export-button,#local-ui-access-button) {
+  display:none;
+}
+
+[data-local-ui-settings-scalar-row="true"]>[data-local-ui-settings-scalar-control="true"] {
+  grid-column:2;
+  grid-row:1;
+  width:100%;
+}
+[data-local-ui-settings-scalar-row="true"]>[data-local-ui-settings-scalar-control="true"] :is([data-local-ui-settings-scalar-input="true"],[data-local-ui-settings-scalar-select="true"],select) {
+  width:100%;
+}
+
+[data-local-ui-settings-scalar-row="true"]>p {
+  grid-column:1 / -1;
+}

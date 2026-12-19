@@ -1,0 +1,134 @@
+[data-local-ui-tooltip]::after, .mira-tooltip,
+[data-slot="tooltip-content"] {
+  --mira-popover-ink-68: color-mix(in srgb,var(--popover-foreground) var(--mira-tooltip-ink-weight),var(--popover));
+}
+
+
+.mira-tooltip {
+  position:fixed;
+  z-index:var(--mira-z-tooltip);
+  width:max-content;
+  max-width:min(25ch,calc(100vw - 24px));
+  padding:6px 12px;
+  border:0;
+  border-radius:var(--mira-floating-radius);
+  background:var(--popover);
+  color:var(--mira-popover-ink-68);
+  box-shadow:var(--mira-floating-shadow);
+  font:var(--mira-type-control);
+  white-space:normal;
+  overflow-wrap:anywhere;
+  pointer-events:none;
+}
+.mira-tooltip[hidden] {
+  display:none;
+}
+[data-local-ui-model-tooltip="true"] {
+  width:max-content;
+  min-width:max-content;
+  max-width:min(240px,calc(100vw - 24px));
+  height:auto;
+  overflow:visible;
+}
+:where([data-local-ui-tooltip]) {
+  position:relative;
+}
+[data-local-ui-tooltip]::after {
+  content:attr(data-local-ui-tooltip);
+  display:block;
+  box-sizing:border-box;
+  position:absolute;
+  z-index:var(--mira-z-tooltip);
+  left:50%;
+  bottom:calc(100% + 8px);
+  transform:translateX(-50%);
+  width:max-content;
+  max-width:min(25ch,calc(100vw - 24px));
+  height:auto;
+  padding:6px 12px;
+  border:0;
+  border-radius:var(--mira-floating-radius);
+  background:var(--popover);
+  color:var(--mira-popover-ink-68);
+  box-shadow:var(--mira-floating-shadow);
+  font:var(--mira-type-control);
+  white-space:normal;
+  overflow-wrap:anywhere;
+  pointer-events:none;
+  opacity:0;
+  transition:opacity .12s ease;
+}
+.mira-tooltip--below[data-local-ui-tooltip]::after {
+  top:calc(100% + 6px);
+  right:auto;
+  bottom:auto;
+  left:0;
+  transform:none;
+  width:max-content;
+  max-width:min(25ch,calc(100vw - 32px));
+  font:var(--mira-type-control);
+  line-height:var(--mira-leading-support);
+  text-align:left;
+  white-space:normal;
+}
+.mira-tooltip--beside[data-local-ui-tooltip]::after {
+  top:50%;
+  right:auto;
+  bottom:auto;
+  left:calc(100% + 8px);
+  transform:translateY(-50%);
+  white-space:nowrap;
+}
+.mira-tooltip--below-end[data-local-ui-tooltip]::after {
+  top:calc(100% + 6px);
+  right:0;
+  bottom:auto;
+  left:auto;
+  transform:none;
+  width:max-content;
+  max-width:min(25ch,calc(100vw - 32px));
+  font:var(--mira-type-control);
+  line-height:var(--mira-leading-support);
+  text-align:left;
+  white-space:normal;
+}
+.mira-tooltip--below-end[data-local-ui-tooltip][aria-expanded="true"]::after {
+  display:none;
+}
+.mira-button--expand[data-local-ui-tooltip]::after {
+  left:calc(100% + 7px);
+  bottom:calc(50% + 12px);
+  transform:translateY(50%);
+}
+[data-local-ui-tooltip]:hover::after,[data-local-ui-tooltip]:focus-visible::after {
+  opacity:1;
+}
+body[data-local-ui-hover-tips="false"] [data-local-ui-tooltip]::after,
+body[data-local-ui-control-hover-tips="false"] [data-local-ui-tooltip]:not(aside *,[data-local-ui-ellipsis-trigger="true"]):not([data-local-ui-item-tooltip="true"]):not([data-local-ui-settings-tooltip="true"])::after,
+body[data-local-ui-item-hover-tips="false"] [data-local-ui-item-tooltip="true"]:not(aside *)::after,
+body[data-local-ui-ellipsis-hover-tips="false"] [data-local-ui-ellipsis-trigger="true"][data-local-ui-tooltip]::after,
+body[data-local-ui-settings-hover-tips="false"] [data-local-ui-settings-tooltip="true"]::after,
+body[data-local-ui-sidebar-main-hover-tips="false"] aside [data-local-ui-tooltip]:not(.mira-nav-section__children *,[data-local-ui-ellipsis-trigger="true"])::after,
+body[data-local-ui-sidebar-child-hover-tips="false"] aside .mira-nav-section__children [data-local-ui-tooltip]:not([data-local-ui-ellipsis-trigger="true"])::after,
+body[data-local-ui-hover-tips="false"] [data-slot="tooltip-content"],
+body[data-local-ui-control-hover-tips="false"] [data-slot="tooltip-content"] {
+  display:none;
+}
+aside[data-local-ui-expanded="false"] [data-local-ui-tooltip]::after {
+  display:none;
+}
+.mira-nav-section__children [data-local-ui-item-tooltip="true"]::after {
+  left:0;
+  bottom:calc(100% + 4px);
+  transform:none;
+  width:max-content;
+  max-width:calc(100% - 4px);
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.mira-nav-section__children [data-local-ui-sidebar-floating-tooltip="true"]::after {
+  display:none;
+}
+.mira-nav-section__children [data-local-ui-item-tooltip="true"]:has([data-local-ui-ellipsis-trigger="true"]:hover)::after {
+  opacity:0;
+}

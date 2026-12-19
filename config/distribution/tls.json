@@ -1,0 +1,36 @@
+{
+  "schema": "mira-distribution-tls-input-v1",
+  "platform": "linux",
+  "architecture": "x86_64",
+  "snapshot": "20260908T000000Z",
+  "roots": [
+    "ca-certificates"
+  ],
+  "packages": [
+    {
+      "name": "ca-certificates",
+      "version": "20260601~24.04.1",
+      "architecture": "all",
+      "url": "https://snapshot.ubuntu.com/ubuntu/20260908T000000Z/pool/main/c/ca-certificates/ca-certificates_20260601~24.04.1_all.deb",
+      "bytes": 139430,
+      "sha256": "6bac2a01979e210d9eac1d4d56747ec709ea60654744d66705dc3c36e7629e50",
+      "depends": "openssl (>= 1.1.1), debconf (>= 0.5) | debconf-2.0"
+    },
+    {
+      "name": "openssl",
+      "version": "3.0.13-0ubuntu3.15",
+      "architecture": "amd64",
+      "url": "https://snapshot.ubuntu.com/ubuntu/20260908T000000Z/pool/main/o/openssl/openssl_3.0.13-0ubuntu3.15_amd64.deb",
+      "bytes": 1002938,
+      "sha256": "1f2401db59a0beffde6cc47bea3664965ab8fa206b7a5ac8f1cc649cfeeb056b",
+      "depends": "libc6 (>= 2.34), libssl3t64 (>= 3.0.9)"
+    }
+  ],
+  "baseDependencies": [
+    "debconf",
+    "libc6",
+    "libssl3t64"
+  ],
+  "installOwner": "selected OS package manager; Phase5 installed lifecycle",
+  "runtimeCertificateStore": "/etc/ssl/certs/ca-certificates.crt"
+}

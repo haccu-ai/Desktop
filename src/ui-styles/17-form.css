@@ -1,0 +1,221 @@
+
+.mira-form {
+  display:grid;
+  align-content:start;
+  gap:var(--mira-right-pane-section-gap);
+}
+/* Dialog bodies already supply a label layout. */
+.mira-form:not(:where(.mira-dialog__body)) > label, .mira-form__field {
+  display:grid;
+  gap:var(--mira-right-pane-label-gap);
+  color:var(--mira-color-text);
+  font:var(--mira-type-label-medium);
+}
+.mira-form__group {
+  min-width:0;
+  margin:0;
+  border:0;
+  padding:0;
+}
+.mira-form__group[hidden] {
+  display:none;
+}
+
+.mira-form--two-column {
+  grid-template-columns:minmax(170px,.65fr) minmax(300px,1.35fr);
+  gap:var(--mira-gap-editor-columns);
+}
+@media (max-width:760px) {
+  .mira-form--two-column { grid-template-columns:1fr; }
+}
+
+.mira-form--single-page {
+  gap:var(--mira-gap-editor-columns);
+  grid-template-columns:1fr;
+  min-height:0;
+}
+.mira-form--new, .mira-form[data-new="true"] {
+  max-width:520px;
+  padding-top:22px;
+}
+
+.mira-form__group--outlined {
+  margin:5px 0 0;
+  border:1px solid var(--mira-color-section-rule);
+  border-radius:var(--mira-radius-section-control);
+  padding:11px;
+}
+.mira-form__group--outlined > div {
+  display:grid;
+  gap:var(--mira-gap-label-control);
+  padding-top:5px;
+}
+.mira-form__group--outlined label {
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-action-group);
+}
+
+.mira-form--packed {
+  display:grid;
+  gap:0;
+  margin:0;
+  padding:0;
+  border:0;
+  color:CanvasText;
+  font:var(--mira-type-body);
+}
+
+.mira-form--packed fieldset {
+  min-inline-size:0;
+  display:grid;
+  gap:0;
+  margin:0;
+  padding:0;
+  border:0;
+}
+
+.mira-form--packed fieldset:disabled {
+  opacity:1;
+}
+
+.mira-form--packed .mira-form__hint {
+  color:var(--mira-color-text-secondary);
+  font-size:var(--mira-type-size-secondary);
+}
+
+.mira-form--packed>div {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:var(--mira-gap-form-group);
+  margin-top:10px;
+}
+
+.mira-form--packed [role="status"] {
+  margin-right:auto;
+}
+.mira-form--credential {
+  display:grid;
+  gap:var(--mira-gap-form-group);
+}
+.mira-form--credential :is(.mira-field-group--key,.mira-field-group--code) {
+  width:100%;
+}
+.mira-form--credential .mira-action-row--pane {
+  justify-content:flex-end;
+}
+.mira-form--fields {
+  display:grid;
+  gap:var(--mira-right-pane-label-gap);
+  min-width:0;
+}
+.mira-form--fields > div:not([hidden]) {
+  display:grid;
+  gap:var(--mira-gap-field-stack);
+  min-width:0;
+}
+.mira-form--fields :is(input,:is(.mira-field-group--key,.mira-field-group--code),.mira-picker__field,.mira-picker) {
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+.mira-form--fields .mira-picker__field > :where([role="listbox"]) {
+  max-height:min(40vh,320px);
+  overflow:auto;
+}
+.mira-form--fields > .mira-action-row--pane {
+  display:flex;
+  justify-content:flex-end;
+}
+.mira-form--fields [role=status]:empty {
+  display:none;
+}
+.mira-form__group--sections {
+  display:grid;
+  gap:var(--mira-right-pane-section-gap);
+  margin-top:0;
+}
+.mira-form__group--sources {
+  display:grid;
+  gap:var(--mira-right-pane-label-gap);
+  margin-top:0;
+}
+.mira-form__group--sources .mira-field-drop {
+  justify-self:center;
+}
+.mira-form__sections {
+  /* Section lists must keep their native scrollbar inside the tab panel. */
+  --mira-scrollbar-size:0px;
+  width:100%;
+  display:grid;
+  gap:var(--mira-gap-editor-columns);
+  padding-top:22px;
+}
+.mira-form--offset {
+  margin-top:22px;
+}
+.mira-form__option {
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-action-group);
+}
+.mira-form__option--wrap {
+  flex-wrap:wrap;
+}
+.mira-form__option.mira-form__option--trailing label {
+  gap:1em;
+  cursor:pointer;
+}
+.mira-form__option label {
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-label-control);
+}
+.mira-form__actions--compact {
+  min-width:0;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:var(--mira-gap-form-actions);
+}
+.mira-form__actions--compact .mira-picker__field {
+  max-width:70%;
+}
+.mira-form__actions--compact .mira-picker {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  max-width:100%;
+}
+.mira-form--drop-section {
+  display:grid;
+  gap:0;
+  padding:var(--mira-gap-field-stack) 0 0;
+}
+.mira-form--drop-section>.mira-status:empty {
+  display:none;
+}
+.mira-form--single-page > div:first-child {
+  display:grid;
+  align-content:start;
+  gap:var(--mira-gap-preference-group);
+}
+.mira-form__group--plain {
+  display:grid;
+  gap:var(--mira-gap-form-actions);
+  padding:0;
+  background:transparent;
+}
+.mira-page--overlay>.mira-form__group--body {
+  width:min(520px,100%);
+  margin:0;
+  padding:0;
+}
+
+.mira-form--guide {
+  display:grid;
+  gap:var(--mira-gap-dialog-sections);
+  padding:22px;
+}

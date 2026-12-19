@@ -1,0 +1,365 @@
+
+.mira-nav-collections__host[data-local-ui-expanded="false"] {
+  background:var(--mira-sidebar-surface,var(--mira-color-surface-inset));
+}
+
+.mira-nav-row--link {
+  display:grid;
+  grid-template-columns:var(--mira-settings-navigation-icon-size) minmax(0,1fr);
+  align-items:center;
+  column-gap:var(--mira-gap-form-group);
+}
+
+.mira-nav-row--link>svg {
+  width:var(--mira-settings-navigation-icon-size);
+  height:var(--mira-settings-navigation-icon-size);
+  margin:0;
+  justify-self:center;
+}
+
+.mira-nav-row--link>span {
+  display:block;
+  min-width:0;
+  margin:0;
+  white-space:nowrap;
+}
+
+.mira-nav-row--link:not([aria-current="page"])>span::first-letter {
+  text-transform:uppercase;
+}
+
+.mira-nav-row--section {
+  background:transparent;
+  border-radius:0;
+  font-weight:var(--mira-weight-regular);
+  text-transform:lowercase;
+}
+
+.mira-nav-row--section:is(:hover,:focus-visible,[aria-current="page"]) {
+  color:CanvasText;
+}
+
+.mira-nav-row--section[aria-current="page"] {
+  font-weight:var(--mira-weight-selected);
+  text-transform:uppercase;
+}
+.mira-nav-section--footer {
+  min-height:calc(3 * var(--mira-sidebar-row-height,36px) + 23px);
+  box-sizing:border-box;
+  flex:none;
+  margin-top:auto;
+  padding:12px 8px 10px;
+  border-top:1px solid var(--mira-pane-rule-color);
+}
+.mira-nav-section--footer>* {
+  margin:0;
+}
+.mira-nav-section--footer a,.mira-nav-section--footer button {
+  justify-content:flex-start;
+}
+.mira-nav-row__link {
+  --mira-button-font-size:var(--mira-type-size-body);
+  --mira-button-line-height:var(--mira-leading-control-row);
+  width:100%;
+  height:var(--mira-sidebar-row-height,36px);
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-section-actions);
+  border:0;
+  padding:8px;
+  background:transparent;
+  color:inherit;
+  font:var(--mira-type-body-medium);
+  text-align:left;
+  cursor:pointer;
+}
+.mira-nav-row__link:where(:not(.mira-button)) {
+  border-radius:var(--mira-radius-panel);
+}
+.mira-nav-row__link:hover {
+  background:var(--mira-color-surface-hover);
+}
+.mira-nav-row__link[data-expandable="false"] {
+  cursor:default;
+}
+.mira-nav-section--inset {
+  box-sizing:border-box;
+  padding-inline:var(--mira-sidebar-group-inset);
+}
+.mira-nav-row--flush {
+  padding:0;
+}
+.mira-nav-row--primary {
+  padding-left:var(--mira-sidebar-primary-inset);
+}
+.mira-nav-row--primary.mira-nav-row--split,.mira-nav-row--primary.mira-nav-row--single {
+  display:grid;
+  grid-template-columns:var(--mira-sidebar-icon-column) minmax(0,1fr);
+  column-gap:var(--mira-sidebar-icon-label-gap);
+}
+.mira-nav-row--single>svg {
+  justify-self:center;
+}
+.mira-nav-row--split {
+  display:grid;
+  grid-template-columns:var(--mira-sidebar-icon-column) minmax(0,1fr);
+}
+.mira-nav-row--split .mira-nav-row__link {
+  min-width:0;
+  padding-left:0;
+}
+.mira-nav-row--split>.mira-button--expand {
+  justify-self:center;
+}
+.mira-button--expand .mira-icon--expand {
+  display:none;
+}
+.mira-button--expand[data-expandable="true"] .mira-icon--category {
+  display:none;
+}
+.mira-button--expand[data-expandable="true"] .mira-icon--expand {
+  display:block;
+}
+.mira-button--expand[aria-expanded="true"] .mira-icon--expand {
+  transform:rotate(-90deg);
+}
+.mira-nav-collections__host[data-local-ui-expanded="true"] :is(.mira-button--expand,.mira-nav-row--single):has(>.mira-picker__chevron)>svg {
+  display:none;
+}
+.mira-nav-collections__host[data-local-ui-expanded="false"] :is(.mira-button--expand,.mira-nav-row--single)>.mira-picker__chevron {
+  display:none;
+}
+.mira-nav-row--single>.mira-picker__chevron {
+  justify-self:center;
+}
+.mira-nav-collections__host[data-local-ui-expanded="true"] :is(.mira-button--expand,.mira-nav-row--single)[aria-expanded="true"]>.mira-picker__chevron {
+  transform:rotate(-45deg);
+}
+.mira-nav-section--group {
+  min-width:0;
+  grid-template-columns:minmax(0,1fr);
+  display:grid;
+}
+.mira-nav-section--last {
+  margin-bottom:36px;
+}
+.mira-nav-section__heading .mira-nav-row__link > span {
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.mira-nav-section__heading {
+  --mira-ellipsis-font-size:var(--mira-type-size-body);
+  --mira-ellipsis-line-height:var(--mira-leading-control-row);
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 28px;
+  align-items:center;
+}
+.mira-nav-section__items {
+  display:grid;
+  gap:0;
+  max-height:min(var(--mira-list-height-medium),38vh);
+  margin-top:-4px;
+  overflow-x:hidden;
+  overflow-y:auto;
+  padding:0 6px 4px 0;
+  scrollbar-width:thin;
+}
+.mira-nav-section__items[hidden] {
+  display:none;
+}
+.mira-nav-row {
+  --mira-ellipsis-font-size:var(--mira-type-size-row);
+  --mira-ellipsis-line-height:var(--mira-leading-navigation);
+  position:relative;
+  min-height:var(--mira-height-line-control);
+  display:grid;
+  border-radius:var(--mira-radius-compact-detail);
+  color:var(--mira-color-text);
+  font:var(--mira-type-label);
+  line-height:var(--mira-leading-compact);
+}
+.mira-nav-row:where(:not(.mira-nav-row--link)) {
+  grid-template-columns:minmax(0,1fr) 23px;
+}
+.mira-nav-row:where(:not(.mira-nav-row--flush,.mira-nav-row--primary)) {
+  padding-left:var(--mira-sidebar-suboption-padding);
+}
+.mira-nav-row:where(:not(.mira-nav-row--section)):is(:hover,[aria-current="page"]) {
+  background:var(--mira-color-surface-hover);
+  color:CanvasText;
+}
+.mira-nav-row__label {
+  --mira-button-font-size:var(--mira-type-size-row);
+  --mira-button-line-height:var(--mira-leading-navigation);
+  min-width:0;
+  overflow:hidden;
+  border:0;
+  padding:0;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  text-align:left;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.mira-nav-section {
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+  flex:none;
+  min-height:0;
+  margin-top:2px;
+  overflow-x:hidden;
+  padding-block:0;
+  white-space:nowrap;
+}
+.mira-nav-section>.mira-nav-section__header {
+  height:auto;
+  padding:0;
+  color:inherit;
+}
+.mira-nav-section>.mira-nav-section__header .mira-nav-row__link {
+  font-weight:var(--mira-weight-medium);
+}
+.mira-list--recent>.mira-nav-row {
+  margin-bottom:1px;
+}
+.mira-nav-section--spaced {
+  flex:none;
+  margin-top:8px;
+}
+.mira-nav-section__children {
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+  padding-left:var(--mira-sidebar-child-inset);
+  padding-right:0;
+}
+.mira-list--navigation>.mira-nav-row {
+  margin-bottom:1px;
+}
+.mira-page--chat .mira-nav-section--footer {
+  position:fixed;
+  z-index:var(--mira-z-composer-sidebar);
+  bottom:0;
+  left:0;
+  width:var(--mira-content-left,0px);
+  box-sizing:border-box;
+  background:var(--mira-sidebar-background,var(--mira-sidebar-surface,var(--mira-color-surface-inset)));
+}
+.mira-page--compact>.mira-nav-section--desktop {
+  position:static;
+  width:164px;
+  flex:0 0 164px;
+  display:flex;
+  box-sizing:border-box;
+  padding-inline:2px;
+}
+.mira-nav-section--desktop,.mira-nav-section--mobile {
+  background:var(--mira-right-pane-background);
+}
+.mira-page--compact>.mira-nav-section--desktop .mira-nav-row--compactable {
+  display:flex;
+  gap:0;
+  padding-inline:6px;
+  font-size:var(--mira-type-size-row);
+}
+.mira-page--compact>.mira-nav-section--desktop svg {
+  display:none;
+}
+.mira-page--compact>.mira-nav-section--mobile {
+  display:none;
+}
+.mira-nav-collections__host[data-local-ui-expanded="false"] .mira-nav-collections {
+  display:grid;
+}
+.mira-nav-collections__host[data-local-ui-expanded="false"] .mira-nav-collections .mira-nav-section--group {
+  display:block;
+  margin:0;
+}
+.mira-nav-collections__host[data-local-ui-expanded="false"] .mira-nav-collections .mira-nav-section__heading {
+  display:block;
+}
+.mira-nav-collections__host[data-local-ui-expanded="false"] .mira-nav-section--inset {
+  padding-inline:0;
+}
+.mira-nav-collections__host[data-local-ui-expanded="false"] .mira-nav-row--primary {
+  --mira-sidebar-primary-inset:0;
+  width:48px;
+  min-width:48px;
+  max-width:48px;
+  display:grid;
+  grid-template-columns:48px 0;
+  column-gap:0;
+  padding:0;
+}
+.mira-nav-collections__host[data-local-ui-expanded="false"] .mira-nav-row__caption {
+  display:none;
+}
+.mira-nav-collections__host[data-local-ui-expanded="false"] .mira-nav-section {
+  margin-top:0;
+}
+.mira-nav-collections__host[data-local-ui-expanded="false"] .mira-list--recent,
+      aside[data-local-ui-expanded="false"] .mira-list--navigation,
+      aside[data-local-ui-expanded="false"] .mira-nav-section--spaced .mira-nav-row__link {
+  display:none;
+}
+.mira-nav-collections__host[data-local-ui-expanded="false"] .mira-nav-section--spaced {
+  margin-top:0;
+}
+.mira-nav-collections__host[data-local-ui-expanded="false"] .mira-nav-section--footer {
+  width:48px;
+  box-sizing:border-box;
+}
+.mira-nav-collections__host[data-local-ui-expanded="false"] .mira-nav-section--footer>* {
+  width:48px;
+  box-sizing:border-box;
+}
+@media(max-width:767px) {
+  .mira-nav-collections__host[data-local-ui-expanded="false"] {
+    width:48px;
+    min-width:48px;
+    max-width:48px;
+    flex:0 0 48px;
+  }
+}
+
+@media(min-width:768px) {
+  .mira-nav-collections__host[data-local-ui-expanded="true"] {
+    --mira-nav-expanded-size:min(var(--mira-nav-width,288px),50vw);
+    width:var(--mira-nav-expanded-size);
+    min-width:var(--mira-nav-expanded-size);
+    max-width:var(--mira-nav-expanded-size);
+    flex-basis:var(--mira-nav-expanded-size);
+  }
+  .mira-nav-collections__host[data-resizing] {
+    transition:none;
+  }
+}
+@media(max-width:767px) {
+  .mira-page--chat .mira-nav-section--footer {
+    height:var(--mira-composer-footer-height,0px);
+    min-height:var(--mira-composer-footer-height,0px);
+  }
+}
+.mira-page--settings:not(.mira-page--compact)>.mira-nav-section--desktop {width:max-content;flex:none}
+
+@container settings-space (max-width:560px) {
+  .mira-page--settings.mira-page__host>.mira-nav-section--desktop {
+    position:static;
+    width:100%;
+    flex:0 0 auto;
+    max-height:25%;
+    overflow-y:auto;
+  }
+  .mira-page--settings>.mira-nav-section--desktop>nav {display:flex;flex-flow:row wrap}
+  .mira-page--settings>.mira-page__layout {width:100%}
+}
+/* The fixed footer is outside the scrolling flex flow. */
+.mira-page--chat .mira-nav-section--inset:not(.mira-nav-section--footer) {
+  margin-bottom:var(--mira-sidebar-footer-height,0px);
+}

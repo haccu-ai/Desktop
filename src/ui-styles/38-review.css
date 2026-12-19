@@ -1,0 +1,6 @@
+.local-ui-review-commands {justify-content:space-between}
+.local-ui-review-match[hidden],.local-ui-review-select-all[hidden] {display:none}
+.local-ui-review-results {max-height:none}
+.local-ui-review-controls > .mira-annotation__existing-tags {flex:none;width:auto;align-self:center;justify-content:flex-start;}
+.local-ui-review-row > :last-child:not(button) {grid-column:1/-1}
+.local-ui-review-commands > .mira-review-search {flex:1 1 12em;min-width:0}

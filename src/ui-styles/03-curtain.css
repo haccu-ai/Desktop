@@ -1,0 +1,19 @@
+/* Keep stock chat hidden on failure as well as while the UI is loading. */
+html:not([data-local-ui-ready="true"]) .chat-screen,
+html:not([data-local-ui-ready="true"]) form.conversation-chat-form {
+  visibility:hidden;
+}
+/* Follow the OS until applyInitialTheme sets the saved scheme on the root. */
+:root:has(.mira-curtain) {
+  color-scheme:light dark;
+}
+.mira-curtain {
+  position:fixed;
+  inset:0;
+  z-index:var(--mira-z-curtain);
+  display:grid;
+  place-items:center;
+  background:var(--mira-control-canvas);
+  color:var(--mira-control-foreground);
+  font:var(--mira-type-body);
+}

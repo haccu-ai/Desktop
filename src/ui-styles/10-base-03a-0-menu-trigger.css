@@ -1,0 +1,19 @@
+.mira-menu-trigger {
+  border:1px solid var(--mira-color-control-outline);
+  border-radius:var(--mira-radius-field);
+  outline:0;
+  background:var(--mira-color-surface-inset);
+  box-shadow:none;
+  color:CanvasText;
+  font:var(--mira-type-control);
+  --tw-ring-color:transparent;
+}
+.mira-menu-trigger:hover,.mira-menu-trigger[aria-expanded="true"] {
+  background:var(--mira-color-surface-hover);
+}
+.mira-menu-trigger:focus-visible {
+  border-color:CanvasText;
+  outline:0;
+  box-shadow:none;
+  --tw-ring-color:transparent;
+}

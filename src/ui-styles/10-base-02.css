@@ -1,0 +1,62 @@
+
+
+/* All fields inside a shared line item use the same centered metrics and placeholder tone. */
+
+.mira-card [data-local-ui-settings-scalar-select="true"] svg {
+  display:none;
+}
+select[data-local-ui-house-select-source="true"] {
+  display:none;
+}
+
+.local-ui-line-item-split>.mira-picker {
+  width:max-content;
+  min-width:0;
+  justify-self:end;
+}
+.local-ui-house-select-menu {
+  max-height:min(45vh,var(--mira-list-height-medium));
+  overflow:auto;
+}
+
+/* This deliberately outranks the general line-item field padding.  The
+         reserve is the eye's hit area plus its inset, so secret text can
+         never render beneath the control. */
+
+.local-ui-line-item-split>.local-ui-right-pane-inline-form .mira-field-group {
+  flex:0 1 var(--mira-secret-field-width);
+}
+
+/* vendor adaptation: stock DOM */
+[data-local-ui-chat-scroll="true"]>.chat-screen {
+  min-height:100%;
+  isolation:isolate;
+}
+/* vendor adaptation: stock DOM */
+.chat-message {
+  position:relative;
+  z-index:var(--mira-z-base);
+}
+[data-local-ui-empty-greeting="hidden"] {
+  display:none;
+}
+
+.local-ui-history-menu {
+  max-height:min(65vh,32rem);
+  overflow:auto;
+}
+.local-ui-file-menu,.local-ui-about-menu {
+  position:relative;
+  flex:none;
+  display:flex;
+  align-items:center;
+}
+.local-ui-file-popup,.local-ui-about-popup {
+  position:absolute;
+  z-index:var(--mira-z-active);
+  top:28px;
+  left:0;
+}
+.local-ui-file-popup[hidden],.local-ui-about-popup[hidden] {
+  display:none;
+}

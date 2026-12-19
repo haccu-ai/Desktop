@@ -1,0 +1,110 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    install|upgrade) ;;
+    *) exit 0 ;;
+esac
+state=/var/lib/mira-setup
+install -d -m 0755 "$state"
+rm -f "$state/pending"
+[ "${MIRA_WRAPPER_SETUP:-}" != 1 ] || exit 0
+
+choose_setup() {
+mode=repair
+dpkg --compare-versions '@DEB_VERSION@' gt "$2" && mode=update
+choice=ask
+uid=${SUDO_UID:-$(cat /proc/self/loginuid 2>/dev/null || true)}
+case "$uid" in ''|0|4294967295|*[!0-9]*) uid=unknown ;; esac
+
+# Graphical package managers sometimes suppress debconf. In that case the
+# desktop launcher asks in the user's own session after dpkg finishes.
+if [ "${DEBIAN_FRONTEND:-}" != noninteractive ]; then
+    . /usr/share/debconf/confmodule
+    templates=$(mktemp)
+    trap 'rm -f "$templates"' EXIT
+    keep='@CHOICE_REPAIR@'
+    [ "$mode" != update ] || keep='@CHOICE_UPDATE@'
+    fresh='@CHOICE_FRESH@'
+    cat > "$templates" <<EOF
+Template: mira/existing
+Type: select
+Choices: $keep, $fresh, Cancel
+Description: @CHOICE_TITLE@
+
+Template: mira/overwrite
+Type: boolean
+Default: false
+Description: Start a new HACCU Desktop installation?
+ @CHOICE_WARNING@
+EOF
+    db_x_loadtemplatefile "$templates" mira
+    db_set mira/existing "$keep"
+    db_fset mira/existing seen false
+    if db_input critical mira/existing; then
+        db_go || exit 1
+        db_get mira/existing
+        case "$RET" in
+            "$keep") choice=keep ;;
+            "$fresh")
+                db_set mira/overwrite false
+                db_fset mira/overwrite seen false
+                db_input critical mira/overwrite && db_go || exit 1
+                db_get mira/overwrite
+                [ "$RET" = true ] || exit 1
+                [ "$uid" = unknown ] || choice=fresh ;;
+            *) exit 1 ;;
+        esac
+    fi
+    db_stop
+fi
+}
+if [ -n "${2:-}" ]; then
+    choose_setup "$@"
+fi
+
+# Shut down the installed desktop before dpkg replaces its runtime. Do not
+# trust user-writable PID files or signal unrelated Node / WSL processes.
+if [ '@PACKAGE_ID@' = haccu-desktop ] && [ -x /opt/local-llm-desktop/node/bin/node ]; then
+    /usr/bin/python3 -I -S - <<'PY'
+import os, select, signal, time
+from pathlib import Path
+
+node = Path("/opt/local-llm-desktop/node/bin/node")
+launcher = b"/opt/local-llm-desktop/src/launcher.mjs"
+deadline = time.monotonic() + 30
+expected = bytes(node) + b"\0" + launcher + b"\0"
+
+def stop_desktops():
+    found = False
+    for proc in Path("/proc").iterdir():
+        if not proc.name.isdecimal():
+            continue
+        try:
+            with (proc / "cmdline").open("rb") as args:
+                if args.read(len(expected) + 1) != expected:
+                    continue
+            fd = os.pidfd_open(int(proc.name))
+            try:
+                if not (proc / "exe").samefile(node) or (proc / "cmdline").read_bytes() != expected:
+                    continue
+                found = True
+                signal.pidfd_send_signal(fd, signal.SIGTERM)
+                wait = select.poll()
+                wait.register(fd, select.POLLIN)
+                if not wait.poll(max(0, int((deadline - time.monotonic()) * 1000))):
+                    raise SystemExit("HACCU Desktop is still running.")
+            finally:
+                os.close(fd)
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+    return found
+
+while stop_desktops():
+    if time.monotonic() >= deadline:
+        raise SystemExit("HACCU Desktop is still running.")
+PY
+fi
+
+[ -n "${2:-}" ] || exit 0
+# A choice can only authorise erasure for the person who made it.
+printf '%s %s %s %s\n' "$(cat /proc/sys/kernel/random/uuid)" "$mode" "$choice" "$uid" > "$state/pending"

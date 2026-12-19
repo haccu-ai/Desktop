@@ -1,0 +1,84 @@
+/* Status indications, selection marks and the modal backdrop. */
+:root {
+  --mira-color-dialog-backdrop:var(--mira-colour-0008);
+  --mira-color-error:var(--mira-colour-d54b4b);
+  --mira-color-provider-warning-icon:var(--mira-colour-efae31);
+  --mira-color-provider-warning-border:var(--mira-colour-674411);
+  --mira-color-provider-warning-surface:var(--mira-colour-261d0e);
+  --mira-color-provider-warning-text:var(--mira-colour-f1b846);
+  --mira-color-export-checkbox:var(--mira-colour-287fd1);
+  --mira-color-everyone-dark:var(--mira-colour-111);
+  --mira-color-everyone-light:var(--mira-colour-eee);
+  --mira-color-model-unavailable:var(--mira-colour-db7474);
+  --mira-color-error-accent:var(--mira-colour-d86b62);
+  --mira-color-speaker-selected:var(--mira-control-foreground);
+  --mira-color-history-hover:var(--mira-control-foreground);
+}
+
+:root:not(.dark) {
+  --mira-send-background:var(--mira-color-surface-primary);
+  --mira-send-hover:var(--mira-color-surface-emphasis);
+  --mira-send-foreground:var(--mira-control-foreground);
+}
+
+/* The component vocabulary for type, outlines and elevation. */
+:root {
+  --mira-type-size-annotation:var(--mira-font-size-11px);
+  --mira-type-size-secondary:var(--mira-font-size-12px);
+  --mira-type-size-row:var(--mira-font-size-13px);
+  --mira-type-size-body:var(--mira-font-size-14px);
+  --mira-type-size-subheading:var(--mira-font-size-15px);
+  --mira-type-size-section:var(--mira-font-size-16px);
+  --mira-type-size-dialog-heading:var(--mira-font-size-17px);
+  --mira-type-size-reply-heading:var(--mira-font-size-18px);
+  --mira-type-size-notice-dismiss:var(--mira-font-size-20px);
+  --mira-type-size-page-heading:var(--mira-font-size-21px);
+  --mira-type-size-model-dismiss:var(--mira-font-size-26px);
+  --mira-type-size-inherit:var(--mira-font-size-1em);
+  --mira-type-size-details:var(--mira-font-size-875em);
+  --mira-type-size-reasoning:var(--mira-font-size-9em);
+  --mira-weight-regular:var(--mira-font-weight-400);
+  --mira-weight-medium:var(--mira-font-weight-500);
+  --mira-weight-emphasis:var(--mira-font-weight-600);
+  --mira-weight-selected:var(--mira-font-weight-700);
+  --mira-leading-glyph:var(--mira-line-height-1);
+  --mira-leading-navigation:var(--mira-line-height-1-2);
+  --mira-leading-control-row:var(--mira-line-height-1-25);
+  --mira-leading-card:var(--mira-line-height-1-3);
+  --mira-leading-heading:var(--mira-line-height-1-35);
+  --mira-leading-subheading:var(--mira-line-height-1-4);
+  --mira-thread-caption-fade:linear-gradient(to right, var(--mira-control-foreground) 70%, var(--mira-ink-58));
+  --mira-color-tab-edge:var(--mira-ink-9);
+  --mira-color-tab-scroll-surface:var(--mira-grey-7);
+  --mira-color-tab-scroll-hover:var(--mira-grey-14);
+  --mira-color-card-outline:var(--mira-ink-12);
+  --mira-color-fine-rule:var(--mira-ink-13);
+  --mira-color-section-rule:var(--mira-ink-14);
+  --mira-color-shell-edge:var(--mira-ink-15);
+  --mira-color-toolbar-outline:var(--mira-ink-16);
+  --mira-color-control-outline:var(--mira-ink-18);
+  --mira-color-active-tab-outline:var(--mira-ink-20);
+  --mira-color-action-outline:var(--mira-ink-22);
+  --mira-color-menu-highlight:var(--mira-ink-24);
+  --mira-color-selection-toolbar-edge:var(--mira-ink-28);
+  --mira-color-focus-outline:var(--mira-ink-32);
+  --mira-color-update-action-border:var(--mira-ink-34);
+  --mira-color-access-mark:var(--mira-ink-36);
+  --mira-color-rename-outline:var(--mira-ink-45);
+  --mira-color-drop-target-focus:var(--mira-ink-58);
+  --mira-shadow-loading:var(--mira-shadow-0-10px-34px-0006);
+  --mira-shadow-notice:var(--mira-shadow-0-12px-45px-0008);
+  --mira-shadow-message-dialog:var(--mira-shadow-0-14px-45px-0008);
+  --mira-shadow-application-dialog:var(--mira-shadow-0-15px-50px-0008);
+  --mira-shadow-editor:var(--mira-shadow-0-18px-70px-0008);
+  --mira-swatch-edge:inset var(--mira-focus-ring-spread) var(--mira-ink-12);
+  --mira-shadow-everyone-dot:var(--mira-shadow-inset-0-0-0-1px-aaa);
+}
+
+:root {
+  --mira-reply-heading-margin:var(--mira-space-14) 0 var(--mira-space-6);
+  --mira-reply-section-margin:var(--mira-space-13) 0 var(--mira-space-6);
+  --mira-reply-subheading-margin:var(--mira-space-12) 0 var(--mira-space-5);
+  --mira-switch-on:var(--mira-colour-111);
+  --mira-switch-ink:var(--mira-colour-white);
+}

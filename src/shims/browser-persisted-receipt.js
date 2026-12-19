@@ -1,0 +1,38 @@
+(() => {
+  const browserPathEncodedId = (value) => typeof value === "string" ? `s:${value}` : Number.isSafeInteger(value) ? `n:${value}` : null;
+  globalThis.__miraPersistedBrowserReceipt = async function(snapshot, coordinatorId, originalFetch) {
+    if (!snapshot || typeof coordinatorId !== "string" || !coordinatorId) return;
+    const deadline = Date.now() + 5_000;
+    while (Date.now() <= deadline) {
+      const anchored = await new Promise((resolve) => {
+        const open = indexedDB.open("LlamaUi");
+        open.onerror = () => resolve(false);
+        open.onsuccess = () => {
+          const database = open.result;
+          let transaction;
+          try { transaction = database.transaction(["conversations", "messages"], "readonly"); }
+          catch { database.close(); resolve(false); return; }
+          const conversation = transaction.objectStore("conversations").get(snapshot.conversationId);
+          const messages = transaction.objectStore("messages").getAll();
+          transaction.onerror = () => { database.close(); resolve(false); };
+          transaction.oncomplete = () => {
+            database.close();
+            const output = messages.result.find((record) => browserPathEncodedId(record?.id) === snapshot.outputAssistantId);
+            const parent = messages.result.find((record) => browserPathEncodedId(record?.id) === snapshot.receiptParentId);
+            resolve(Boolean(conversation.result && output && parent && browserPathEncodedId(output.parent) === snapshot.receiptParentId && (!Object.hasOwn(parent, "children") || (Array.isArray(parent.children) ? parent.children : []).filter((child) => browserPathEncodedId(child) === snapshot.outputAssistantId).length === 1)));
+          };
+        };
+      });
+      if (anchored) {
+        const response = await originalFetch("/_runtime/browser/pi-correlation/receipt", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ version: 1, snapshotId: snapshot.snapshotId, coordinatorId, conversationId: snapshot.conversationId, triggerUserId: snapshot.triggerUserId, outputAssistantId: snapshot.outputAssistantId, receiptParentId: snapshot.receiptParentId })
+        }).catch(() => null);
+        if (response?.status === 204 || response?.status === 409) return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  };
+
+})();

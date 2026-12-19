@@ -1,0 +1,17 @@
+aside .local-ui-stock-sidebar-footer-source {
+  display:none;
+}
+aside .local-ui-stock-sidebar-primary-source {
+  display:none;
+}
+.local-ui-sidebar-main {
+  flex:0 1 auto;
+  min-height:0;
+  grid-auto-rows:max-content;
+  overflow-y:auto;
+  scrollbar-width:thin;
+  min-width:0;
+  grid-template-columns:minmax(0,1fr);
+  overflow-x:clip;
+  display:grid;
+}

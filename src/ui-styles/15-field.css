@@ -1,0 +1,272 @@
+/* Inline fields inherit the label typography while the name is being edited. */
+.mira-field--title-rename {
+  min-width:140px;
+  max-width:min(560px,60vw);
+  border:0;
+  border-bottom:1px solid var(--mira-color-rename-outline);
+  outline:0;
+  padding:0 0 2px;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+}
+
+.mira-field--sidebar-rename {
+  min-width:0;
+  width:100%;
+  box-sizing:border-box;
+  border:0;
+  outline:0;
+  padding:0;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+}
+
+.mira-field--framed,.mira-field--number {
+  border-radius:var(--mira-radius-field);
+}
+.mira-field--number { appearance:textfield; }
+.mira-field--number::-webkit-inner-spin-button,
+.mira-field--number::-webkit-outer-spin-button { appearance:none; margin:0; }
+.mira-field.mira-field--short {
+  width:8ch;
+  min-width:0;
+  height:var(--mira-line-control-height);
+  padding:0 var(--mira-line-control-padding-inline);
+}
+
+.mira-field__required {
+  margin-left:2px;
+  color:inherit;
+}
+
+.mira-field--number {
+  min-width:0;
+  border:1px solid var(--mira-color-control-outline);
+  padding:6px 8px;
+  background:Canvas;
+  color:CanvasText;
+  font:inherit;
+}
+
+.mira-field-drop {
+  width:min(var(--mira-drop-target-width),100%);
+  min-height:0;
+  aspect-ratio:16/10;
+  box-sizing:border-box;
+  display:grid;
+  place-content:center;
+  justify-self:center;
+  gap:var(--mira-gap-menu-stack);
+  border:1px dashed var(--mira-color-focus-outline);
+  border-radius:var(--mira-radius-panel);
+  padding:18px;
+  background:transparent;
+  color:var(--mira-color-text);
+  text-align:center;
+  cursor:pointer;
+  transition:border-color .12s,color .12s;
+}
+
+.mira-field-drop strong {
+  font:var(--mira-type-label-medium);
+}
+
+.mira-field-drop small {
+  opacity:.62;
+  font:var(--mira-type-caption);
+}
+
+.mira-field-drop:hover,.mira-field-drop:focus-visible,.mira-field-drop[data-drag-active="true"] {
+  outline:none;
+  border-color:var(--mira-color-drop-target-focus);
+  color:CanvasText;
+}
+
+.mira-field-group--range {
+  display:grid;
+  grid-template-columns:4ch minmax(0,1fr) 7ch;
+  align-items:center;
+  gap:var(--mira-gap-form-actions);
+}
+.mira-field-group--range input {
+  width:100%;
+  min-width:0;
+}
+
+textarea.mira-field {
+  resize:vertical;
+}
+textarea.mira-field.mira-field--resizable {
+  resize:both;
+  width:min(100%,16rem);
+  max-width:100%;
+  min-width:min(100%,12rem);
+}
+
+.mira-field--number::-webkit-inner-spin-button,.mira-field--number::-webkit-outer-spin-button {
+  appearance:none;
+  margin:0;
+}
+
+.mira-field__caption {
+  color:var(--mira-color-text-strong);
+}
+
+.mira-field--framed {
+  width:100%;
+  box-sizing:border-box;
+  border:1px solid var(--mira-color-control-outline);
+  outline:0;
+  padding:8px 9px;
+  background:var(--mira-color-surface-inset);
+  box-shadow:none;
+  color:CanvasText;
+  font:var(--mira-type-label);
+  line-height:var(--mira-leading-field);
+}
+
+.mira-field--embedded {
+  min-width:0;
+  width:100%;
+  border:0;
+  padding:0;
+  background:transparent;
+  font:var(--mira-type-control);
+}
+
+.mira-field--cell:where(:not(textarea)) {
+  height:var(--mira-line-control-height);
+  min-width:0;
+  min-height:var(--mira-line-control-height);
+  max-height:var(--mira-line-control-height);
+  box-sizing:border-box;
+  padding-block:0;
+  padding-inline:var(--mira-line-control-padding-inline);
+}
+
+.mira-field--cell {
+  align-self:center;
+  margin-block:0;
+}
+.mira-field--cell::placeholder {
+  color:var(--mira-pane-item-color);
+  opacity:1;
+}
+
+.mira-field--cell {
+  color:var(--mira-pane-item-color);
+}
+
+.mira-field-group>.mira-field--secret {
+  padding-right:var(--mira-secret-trailing-reserve);
+}
+
+.mira-field-group {
+  --mira-secret-trailing-reserve:42px;
+  position:relative;
+}
+.mira-field-group {
+  --mira-secret-field-width:var(--mira-api-key-field-width);
+  display:block;
+  width:min(var(--mira-secret-field-width),100%);
+  min-width:0;
+}
+.mira-field-group>.mira-field {
+  width:100%;
+  height:var(--mira-line-control-height);
+  box-sizing:border-box;
+}
+.mira-field-group--code {
+  --mira-secret-field-width:var(--mira-device-code-width,128px);
+  width:var(--mira-secret-field-width);
+}
+.mira-field-group--code>.mira-field {
+  cursor:text;
+}
+
+.mira-page__scroll .mira-field--number {
+  text-align:center;
+  font-variant-numeric:var(--mira-font-tabular-numbers);
+}
+
+.mira-field:focus,.mira-field:focus-visible {
+  border-color:CanvasText;
+  outline:0;
+  box-shadow:none;
+}
+
+.mira-field__label {
+  display:grid;
+  gap:var(--mira-gap-compact-toolbar);
+  font-weight:var(--mira-weight-emphasis);
+}
+
+.mira-action-row>.mira-field {
+  width:min(220px,100%);
+  height:var(--mira-line-control-height);
+  box-sizing:border-box;
+  padding:0 var(--mira-line-control-padding-inline);
+}
+
+.mira-field-group--search[hidden] {
+  display:none;
+}
+.mira-field-group--search {
+  width:180px;
+  height:var(--mira-height-area-control);
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-label-control);
+  border:1px solid var(--mira-color-toolbar-outline);
+  border-radius:var(--mira-radius-field);
+  padding:0 8px;
+  background:var(--mira-color-surface-card);
+  color:var(--mira-color-text-secondary);
+}
+.mira-field-group--search:focus-within {
+  border-color:var(--mira-color-focus-outline);
+  color:CanvasText;
+}
+
+.mira-field-group--search>.mira-field--embedded {
+  min-width:0;
+  width:100%;
+  border:0;
+  outline:0;
+  padding:0;
+  background:transparent;
+  color:CanvasText;
+  font:var(--mira-type-control);
+}
+.mira-form--drop-section>.mira-field-drop {
+  align-self:center;
+  margin-bottom:var(--mira-gap-field-stack);
+}
+.mira-card--expanded>.mira-field {
+  min-height:120px;
+  margin-block-end:0;
+  resize:vertical;
+}
+.mira-form--credential .mira-field {
+  padding-inline-end:var(--mira-secret-trailing-reserve);
+}
+
+.mira-field--tag-entry {
+  flex:1 1 8ch;
+  min-width:8ch;
+  border:0;
+  border-radius:0;
+  padding:2px;
+  background:transparent;
+  color:inherit;
+  font:var(--mira-type-control);
+}
+.mira-field--tag-entry:focus-visible {
+  outline:0;
+}
+
+/* Leave room for the Default placeholder and fractional sampling values. */
+.mira-field.mira-field--decimal {width:11ch}

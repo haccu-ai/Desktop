@@ -1,0 +1,99 @@
+/* New shared primitives for inline Tags/Note annotation controls (#510). Only genuinely
+   new primitives live here: the marker buttons' content dot, the collapsible note/tag
+   panel, the tag zone/chips, and the suggestion popover layout that mira-action-menu does
+   not already provide. No pane-specific styling belongs in this file. */
+
+.mira-annotation__pair {
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+}
+
+.mira-annotation__marker { position:relative; }
+.mira-annotation__popover {
+  position:fixed;
+  z-index:var(--mira-z-tooltip);
+  margin:0;
+  border:0;
+  border-radius:var(--mira-floating-radius);
+  padding:10px;
+  background:var(--popover);
+  box-shadow:var(--mira-floating-shadow);
+}
+
+.mira-annotation__editor:not(:empty) { margin-block:var(--mira-gap-form-actions); }
+
+.mira-annotation__panel {
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+
+.mira-annotation__stale-notice {
+  margin:0;
+  font:var(--mira-type-caption);
+  opacity:.75;
+}
+
+.mira-annotation__note-field { width:100%; min-height:4.5em; }
+.mira-annotation__tag-zone {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  border:1px solid var(--mira-color-fine-rule);
+  border-radius:var(--mira-radius-field);
+  padding:5px 8px;
+  background:Canvas;
+  color:CanvasText;
+  font:var(--mira-type-control);
+  cursor:text;
+}
+
+.mira-annotation__tag-zone:focus-within { border-color:var(--mira-color-active-tab-outline); }
+
+.mira-annotation__tag-chips {
+  display:contents;
+}
+
+.mira-annotation__tag-chip {
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  max-width:100%;
+  border-radius:var(--mira-radius-pill);
+  padding:3px 4px 3px 10px;
+  background:var(--mira-color-surface-primary);
+  color:CanvasText;
+  font:var(--mira-type-control);
+  white-space:nowrap;
+}
+
+.mira-annotation__tag-chip > span:first-child {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+.mira-annotation__existing-tags {
+  align-self:flex-start;
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  font:var(--mira-type-control);
+}
+
+.mira-annotation__tag-zone > .mira-annotation__existing-tags {
+  align-self:center;
+  flex:none;
+  margin-inline-start:auto;
+}
+
+.mira-annotation__suggestions {position:fixed;z-index:var(--mira-z-tooltip);max-height:260px;overflow:auto;}
+.mira-annotation__existing-tags[aria-expanded=true] .mira-picker__chevron {transform:rotate(225deg)}
+.mira-annotation__existing-tags[hidden] {display:none}
+
+.mira-annotation__pair--trailing {margin-inline-start:auto}

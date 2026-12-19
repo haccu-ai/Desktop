@@ -1,0 +1,91 @@
+.local-ui-managed-mcp-server [data-local-ui-managed-server-control="true"],.local-ui-managed-mcp-server [data-local-ui-managed-server-detail="true"] {
+  display:none;
+}
+/* vendor adaptation: stock DOM */
+.local-ui-mcp-connection-footer {
+  flex:1 1 100%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--mira-gap-form-group);
+  margin:0;
+  color:var(--mira-color-text-subtle);
+  font:var(--mira-type-caption);
+}
+/* vendor adaptation: stock DOM */
+.local-ui-mcp-connection-footer button {
+  border:0;
+  background:transparent;
+  box-shadow:none;
+  color:var(--mira-color-text-secondary);
+}
+/* vendor adaptation: stock DOM */
+.local-ui-mcp-connection-footer button:is(:hover,:focus-visible) {
+  background:var(--mira-color-surface-hover);
+  color:var(--mira-control-foreground);
+}
+.local-ui-mcp-tools-trigger {
+  display:none;
+}
+
+.local-ui-managed-native-tool-row {
+  display:none;
+}
+.local-ui-managed-tool-label {
+  min-width:0;
+  flex:1 1 auto;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.local-ui-managed-tool-row .local-ui-tool-choice--permission {
+  position:relative;
+}
+
+.local-ui-mcp-tool-description {
+  display:none;
+}
+/* vendor adaptation: stock DOM */
+.local-ui-mcp-add-server [data-slot="empty-icon"] {
+  display:none;
+}
+/* vendor adaptation: stock DOM */
+.local-ui-mcp-add-server [data-slot="empty-description"] {
+  color:var(--mira-color-text-subtle);
+  font:var(--mira-type-caption);
+}
+.local-ui-mcp-new-button {
+  justify-self:end;
+}
+.local-ui-mcp-create-overlay {
+  display:none;
+}
+.local-ui-mcp-create-close {
+  display:none;
+}
+/* vendor adaptation: stock DOM */
+.local-ui-mcp-create-page [data-slot="card"] {
+  box-shadow:none;
+}
+#local-ui-message-dialog .local-ui-message-dialog-actions[hidden] {
+  display:none;
+}
+#local-ui-message-dialog[data-variant="search-verification"] {
+  inset:0;
+}
+
+/* vendor adaptation: stock DOM */
+form:has(textarea[placeholder="Edit your message..."]) button:has(svg.lucide-plus),
+      form:has(textarea[placeholder="Edit your message..."]) button:has(svg.lucide-package),
+      form:has(textarea[placeholder="Edit your message..."]) [data-context-gauge-trigger],
+      form:has(textarea[placeholder="Edit your message..."]) [data-context-menu-trigger],
+      form:has(textarea[placeholder="Edit your message..."]) button:has(svg.lucide-gauge) {
+  display:none;
+}
+.local-ui-knowledge-source-list {
+  max-height:var(--mira-list-height-short);
+  overflow:auto;
+}
+.local-ui-knowledge-form>label[hidden] {
+  display:none;
+}

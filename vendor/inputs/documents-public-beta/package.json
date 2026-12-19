@@ -1,0 +1,42 @@
+{
+  "name": "mira-documents-service-dependencies",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.3.0 <23"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "3.1.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@tesseract.js-data/eng": "1.0.0",
+    "brace-expansion": "5.0.13",
+    "cheerio": "1.2.0",
+    "docx": "9.7.1",
+    "exceljs": "4.4.0",
+    "ipaddr.js": "1.9.1",
+    "jszip": "3.10.1",
+    "pdf-lib": "1.17.1",
+    "pdf-parse": "2.4.5",
+    "pngjs": "7.0.0",
+    "pptxgenjs": "4.0.1",
+    "tesseract.js": "7.0.0",
+    "unzipper": "0.12.5",
+    "utif": "3.1.0",
+    "zod": "4.6.7"
+  },
+  "overrides": {
+    "brace-expansion": "$brace-expansion",
+    "exceljs": {
+      "unzipper": "$unzipper",
+      "uuid": "11.1.1"
+    },
+    "image-size": "2.1.0",
+    "archiver-utils": {
+      "glob": "15.0.5"
+    },
+    "cheerio-select": {
+      "css-what": "8.1.0"
+    }
+  }
+}

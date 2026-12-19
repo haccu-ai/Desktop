@@ -1,0 +1,11 @@
+/* Keep the action track aligned with the ordinary three-column card.
+   The extra breathing room contracts before the model name is clipped. */
+
+.local-ui-models-settings-content .mira-card--columns:has(>.mira-card__controls>.mira-picker__field) {
+  grid-template-columns:minmax(0,1fr) clamp(72px,32% + var(--mira-provider-indent,0px) * .32,144px) 28px clamp(0px,100% + var(--mira-provider-indent,0px) - 548px,80px) var(--mira-card-action-column-width);
+
+}
+.local-ui-models-settings-content .mira-card--columns:has(>.mira-card__controls>.mira-picker__field)>.mira-card__controls>.mira-card__action-column {grid-column:5;}
+.local-ui-models-settings-content .mira-card--columns>.mira-card__controls>.mira-model-gear {grid-column:3;grid-row:1;justify-self:center;}
+.local-ui-models-settings-content .mira-card--columns>.mira-card__controls>.mira-picker__field {width:100%;min-width:0;}
+.local-ui-models-settings-content .mira-picker__field>button {width:100%;}

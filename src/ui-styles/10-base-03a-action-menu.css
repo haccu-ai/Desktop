@@ -1,0 +1,242 @@
+.mira-action-menu .mira-action-menu__item[aria-haspopup="menu"]::after {
+  --mira-popover-ink-58: color-mix(in srgb,var(--popover-foreground) var(--mira-submenu-ink-weight),var(--popover));
+}
+
+.mira-action-menu {
+  --mira-popover-ink-70: color-mix(in srgb,var(--popover-foreground) var(--mira-menu-ink-weight),var(--popover));
+}
+
+.mira-action-menu {
+  z-index:var(--mira-z-menu);
+  grid-template-columns:max-content;
+  width:max-content;
+  min-width:0;
+  max-width:calc(100vw - 16px);
+  box-sizing:border-box;
+  gap:0;
+  border:0;
+  border-radius:var(--mira-floating-radius);
+  padding:4px;
+  background:var(--popover);
+  color:var(--popover-foreground);
+  box-shadow:var(--mira-floating-shadow);
+}
+.mira-action-menu:not([hidden]):not([popover]),.mira-action-menu[popover]:popover-open {
+  display:grid;
+}
+.mira-action-menu[hidden] {
+  display:none;
+}
+.mira-action-menu .mira-action-menu__item {
+  display:block;
+  width:100%;
+  min-width:0;
+  min-height:0;
+  box-sizing:border-box;
+  gap:0;
+  border:0;
+  border-radius:var(--mira-radius-field);
+  outline:0;
+  padding:7px 9px;
+  background:transparent;
+  box-shadow:none;
+  letter-spacing:normal;
+  text-align:left;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.mira-action-menu :is(.mira-action-menu__item,.mira-action-menu__heading) {
+  color:var(--mira-popover-ink-70);
+  font:var(--mira-type-control);
+}
+.mira-action-menu .mira-action-menu__item *, .mira-action-menu .mira-action-menu__item::before, .mira-action-menu .mira-action-menu__item::after {
+  white-space:nowrap;
+}
+.mira-action-menu .mira-action-menu__item svg {
+  display:none;
+}
+.mira-action-menu .mira-action-menu__item:hover,.mira-action-menu .mira-action-menu__item:focus-visible,.mira-action-menu .mira-action-menu__item[data-highlighted] {
+  background:var(--mira-color-surface-highlight);
+  color:CanvasText;
+}
+.mira-action-menu--menubar {
+  background:var(--mira-color-surface-hover);
+}
+.mira-action-menu--menubar .mira-action-menu__item {
+  --mira-button-font-size:var(--mira-type-size-row);
+  padding:8px 10px;
+}
+.mira-action-menu--menubar .mira-action-menu__item:hover,.mira-action-menu--menubar .mira-action-menu__item:focus-visible,.mira-action-menu--menubar .mira-action-menu__item[data-highlighted] {
+  background:transparent;
+  color:var(--mira-color-text);
+  outline:1px solid var(--mira-color-menu-highlight);
+  outline-offset:-1px;
+  border-radius:var(--mira-radius-compact-detail);
+}
+
+.mira-action-menu[popover] {
+  position:fixed;
+  inset:auto;
+  margin:0;
+}
+.mira-action-menu > div:has(> .mira-action-menu__item--described) {
+  display:grid;
+  gap:var(--mira-gap-menu-stack);
+}
+.mira-action-menu .mira-action-menu__item--described {
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-toolbar);
+  padding:8px 10px;
+}
+.mira-action-menu .mira-action-menu__item--described i {
+  width:10px;
+  height:var(--mira-height-access-dot);
+  border:1px solid var(--mira-color-access-mark);
+  border-radius:50%;
+  background:var(--mira-color-surface-indicator);
+}
+.mira-action-menu .mira-action-menu__item--described[data-access="ask"] i {
+  background:CanvasText;
+}
+.mira-action-menu .mira-action-menu__item--described[data-access="full"] i {
+  border-color:var(--mira-full-access-color);
+  background:var(--mira-full-access-color);
+}
+.mira-action-menu .mira-action-menu__item--described span {
+  display:grid;
+  gap:var(--mira-gap-row-stack);
+}
+.mira-action-menu .mira-action-menu__item--described strong {
+  font:var(--mira-type-label-medium);
+  line-height:var(--mira-leading-compact);
+}
+.mira-action-menu .mira-action-menu__item--described small {
+  opacity:.62;
+  font:var(--mira-type-caption);
+  line-height:var(--mira-leading-compact);
+}
+
+.mira-action-menu [role="menuitemcheckbox"]::before {
+  content:"";
+  display:inline-grid;
+  place-items:center;
+  vertical-align:middle;
+  box-sizing:border-box;
+  width:13px;
+  height:var(--mira-height-persona-tick);
+  margin-right:7px;
+  border:1px solid currentColor;
+  border-radius:var(--mira-radius-compact-detail);
+  font-size:var(--mira-type-size-annotation);
+  line-height:var(--mira-leading-glyph);
+}
+.mira-action-menu [role="menuitemcheckbox"][aria-checked="true"]::before {
+  content:"✓";
+}
+.mira-action-menu [role="menuitemcheckbox"][aria-checked="mixed"]::before {
+  content:"–";
+}
+.mira-action-menu--scroll {
+  position:fixed;
+  inset:auto;
+  margin:0;
+  max-height:min(var(--mira-list-height-tall),calc(100vh - 16px));
+  overflow:auto;
+}
+
+.mira-action-menu .mira-action-menu__item--separated {
+  margin-top:3px;
+}
+.mira-action-menu .mira-action-menu__item[aria-haspopup="menu"] {
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-form-group);
+}
+.mira-action-menu .mira-action-menu__item[aria-haspopup="menu"]::after {
+  content:"›";
+  margin-left:auto;
+  color:var(--mira-popover-ink-58);
+}
+
+.mira-action-menu__heading {
+  font:var(--mira-type-control);
+}
+.mira-action-menu .mira-action-menu__confirm {
+  width:auto;
+  margin:3px 0 0 auto;
+  border:1px solid var(--mira-color-action-outline);
+  padding:3px 10px;
+}
+.mira-action-menu .mira-action-menu__footer-item {
+  --mira-sub-rule-space:var(--mira-menu-rule-space);
+  margin-top:0;
+  padding-block:5px;
+}
+.mira-menubar {
+  position:fixed;
+  z-index:var(--mira-z-shellbar);
+  top:0;
+  left:0;
+  right:auto;
+  width:100vw;
+  height:var(--mira-height-menu-strip);
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  padding:1px 6px;
+  border-bottom:1px solid var(--mira-color-shell-edge);
+  background:var(--mira-color-surface-card);
+  color:CanvasText;
+  font:var(--mira-type-control);
+}
+.mira-menubar__history {
+  order:1;
+  margin-inline-start:var(--mira-gap-toolbar);
+  display:flex;
+  align-items:center;
+  gap:0;
+}
+
+.mira-action-menu__column-heading {
+  display:grid;
+  place-items:center;
+  width:24px;
+  height:var(--mira-height-order-heading);
+  color:var(--muted-foreground);
+}
+.mira-menubar__end {
+  position:relative;
+  align-self:center;
+  margin-left:auto;
+}
+.mira-menubar__end[hidden] {
+  display:none;
+}
+
+.mira-action-menu[popover] {
+  position:fixed;
+  inset:auto;
+  margin:0;
+}
+.mira-menubar__end--inline {margin-left:0}
+
+.mira-menubar__pane-controls {
+  order:2;
+  display:flex;
+  flex:1 1 0;
+  align-items:center;
+  justify-content:flex-start;
+  gap:8px;
+  align-self:stretch;
+  min-inline-size:0;
+  padding-inline:8px;
+  overflow-x:auto;
+  scrollbar-width:none;
+}
+.mira-menubar__pane-controls::-webkit-scrollbar {display:none}
+/* Give way to the controls when the vendor sidebar becomes a wide drawer. */
+.mira-menubar__pane-controls::before {
+  content:"";
+  flex:0 1 max(0px,calc(var(--mira-content-left,0px) - (100vw - 100%) - 66px));
+}

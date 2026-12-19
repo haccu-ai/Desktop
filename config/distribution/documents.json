@@ -1,0 +1,14 @@
+{
+  "schema": "mira-service-dependency-v1",
+  "component": "documents-service-linux-x86_64",
+  "artifactId": "b905bd021058dfcb0b0337974f49e7cec08f42ad62602de5031d9abe2e25c84b",
+  "manifestPath": "vendor/manifests/documents-service-linux-x86_64/b905bd021058dfcb0b0337974f49e7cec08f42ad62602de5031d9abe2e25c84b.json",
+  "manifestSha256": "608e29c0aa761a92efe90c6286a41455a66da9f1c6c3de7c10ac679dc9190c65",
+  "nodeVersion": "v22.24.0",
+  "archive": {
+    "releaseTag": "mira-vendor-v1-documents-service-linux-x86_64-b905bd021058dfcb0b0337974f49e7cec08f42ad62602de5031d9abe2e25c84b",
+    "assetName": "documents-service-linux-x86_64-b905bd021058dfcb0b0337974f49e7cec08f42ad62602de5031d9abe2e25c84b.tar.gz",
+    "sha256": "74139433b8ace92efa22fbf5666a5d4b72331a51e1269976a142fda315eefbb3",
+    "bytes": 93610116
+  }
+}

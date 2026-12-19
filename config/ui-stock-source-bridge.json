@@ -1,0 +1,223 @@
+{
+  "schema": "mira-stock-source-bridge-v24",
+  "vendorArtifact": "1f1a42e5a7260f936ff07c0d444333d8b26e7832ca4e4c2b90533c0734a77cee",
+  "stockPath": "/_app/immutable/bundle.CyiVVdYB.js",
+  "stockSha256": "f80a4011053a2d5abbe339c61a9e7508c12233c9ff2f71c7d4224e7a39c1d00c",
+  "servedSha256": "3601b4f151757940493b0ff4ea6deac82f1284abe7f37f239a06f014b4992ef3",
+  "replacements": [
+    {
+      "before": "function VWt(t){return e=>{Fh(e,\"element\",r=>{if(r.tagName===\"img\"&&r.properties?.src){",
+      "after": "function VWt(t){return e=>{Fh(e,\"element\",r=>{if(r.tagName===\"img\"&&r.properties?.src){if(t.miraReadOnly){delete r.properties.src;delete r.properties.srcSet;return}"
+    },
+    {
+      "before": ".use(VWt,{attachments:e.attachments})",
+      "after": ".use(VWt,{attachments:e.attachments,miraReadOnly:e.miraReadOnly})"
+    },
+    {
+      "before": "uN(N,{class:\"markdown-user-content\",get content()",
+      "after": "uN(N,{class:\"markdown-user-content\",miraReadOnly:e.miraReadOnly,get content()"
+    },
+    {
+      "before": "function wLe(t,e){",
+      "after": "const miraPageSize=16;globalThis.__miraReader=Object.freeze({size:miraPageSize,mount:(target,content,user)=>{const view=iU(user?wLe:uN,{target,props:{content,renderMarkdown:true,miraReadOnly:true},intro:false});return ()=>$se(view)}});function wLe(t,e){"
+    },
+    {
+      "before": "var u=fzt(),d=ne(u);Kr(d,17,()=>E(l),",
+      "after": "var u=fzt(),d=ne(u);const miraFrom=Ie(null),miraStart=K(()=>{const rows=E(l),first=E(miraFrom),at=first===null?-1:rows.findIndex(row=>row.message.id===first);return at>=0?at:rows.length>60?rows.length-miraPageSize:0});const miraEarlier=K(()=>E(l).slice(0,E(miraStart)));u.dataset.miraHistory=\"\";u.miraHistory={earlier:()=>E(miraEarlier),more:()=>{const at=E(miraStart);if(at)Q(miraFrom,E(l)[Math.max(0,at-miraPageSize)].message.id);return at>0}};Kr(d,17,()=>E(l).slice(E(miraStart)),"
+    },
+    {
+      "before": "e.map(r=>\"id\"in r&&\"convId\"in r&&\"timestamp\"in r?Mn.convertDbMessageToApiChatMessageData(r):r)",
+      "after": "e.map(async r=>globalThis.__miraBrowserSourceBridge.remember(r,\"id\"in r&&\"convId\"in r&&\"timestamp\"in r?await Mn.convertDbMessageToApiChatMessageData(r):r))"
+    },
+    {
+      "before": "function kMt(t){return t.map(e=>e.role===Cr.ASSISTANT&&e.tool_calls&&e.tool_calls.length>0?{content:e.content,reasoning_content:e.reasoning_content,role:Cr.ASSISTANT,tool_calls:e.tool_calls.map((r,n)=>({function:{arguments:r.function?.arguments??\"\",name:r.function?.name??\"\"},id:r.id??`call_${n}`,type:r.type??r1.FUNCTION}))}:e.role===Cr.ASSISTANT?{content:e.content,reasoning_content:e.reasoning_content,role:Cr.ASSISTANT}:e.role===Cr.TOOL&&e.tool_call_id?{content:typeof e.content==\"string\"?e.content:\"\",role:Cr.TOOL,tool_call_id:e.tool_call_id}:{content:e.content,role:e.role})}",
+      "after": "function kMt(t){return t.map(e=>e.role===Cr.ASSISTANT&&e.tool_calls&&e.tool_calls.length>0?{content:e.content,reasoning_content:e.reasoning_content,role:Cr.ASSISTANT,tool_calls:e.tool_calls.map((r,n)=>({function:{arguments:r.function?.arguments??\"\",name:r.function?.name??\"\"},id:r.id??`call_${n}`,type:r.type??r1.FUNCTION}))}:e.role===Cr.ASSISTANT?{content:e.content,reasoning_content:e.reasoning_content,role:Cr.ASSISTANT}:e.role===Cr.TOOL&&e.tool_call_id?{content:e.content,role:Cr.TOOL,tool_call_id:e.tool_call_id}:{content:e.content,role:e.role}).map((result,index)=>globalThis.__miraBrowserSourceBridge.remember(t[index],result))}"
+    },
+    {
+      "before": "console.warn(\"Failed to parse custom parameters:\",ie)}try{const ie={...RT()}",
+      "after": "console.warn(\"Failed to parse custom parameters:\",ie)}globalThis.__miraBrowserSourceBridge.stamp(ce,X,v);r.miraFinalAnswer===!0&&(ce.__mira_final_answer_v1=!0);try{const ie={...RT()}"
+    },
+    {
+      "before": "createToolResultMessage:async(x,A,R,N)=>{const I=await on.createMessageBranch({children:[],content:A,convId:p,extra:R,role:Cr.TOOL,timestamp:Date.now(),toolCallId:x,toolCalls:\"\",toolCwd:N,type:rp.TEXT},l);",
+      "after": "createToolResultMessage:async(x,A,R,N)=>{const I=await on.createMessageBranch({children:[],content:A,convId:p,extra:R,role:Cr.TOOL,timestamp:Date.now(),toolCallId:x,toolCalls:\"\",toolCwd:N,type:rp.TEXT},g);"
+    },
+    {
+      "before": "B>0&&u&&await u();let P=\"\",O=\"\",D=[],L=\"\",F=0,k;",
+      "after": "(B>0||R.perTurn.length>0)&&u&&await u();let P=\"\",O=\"\",D=[],L=\"\",F=0,k;"
+    },
+    {
+      "before": "ce=(await Lr.executeTool(De,o)).content",
+      "after": "const Ce=await Lr.executeTool(De,o);ce=Ce.content,Ce.isError&&(re=!1)"
+    },
+    {
+      "before": "w.push({content:be.length===1?de:be,role:Cr.TOOL,tool_call_id:V.id})",
+      "after": "w.push(globalThis.__miraBrowserSourceBridge.rememberToolOutcome({content:be.length===1?de:be,role:Cr.TOOL,tool_call_id:V.id},ce,re))"
+    },
+    {
+      "before": "Wt(()=>{E(y),i(E(v)?sr.props.modelSupportsAudio(E(v)):!1)}),Wt(()=>{E(y),s(E(v)?sr.props.modelSupportsVideo(E(v)):!1)}),Wt(()=>{E(y),o(E(v)?sr.props.modelSupportsVision(E(v)):!1)})",
+      "after": "Wt(()=>globalThis.__miraMediaCapabilities.subscribe(()=>av(y))),Wt(()=>{E(y),i(globalThis.__miraMediaCapabilities.current().audio)}),Wt(()=>{E(y),s(E(v)?sr.props.modelSupportsVideo(E(v)):!1)}),Wt(()=>{E(y),o(globalThis.__miraMediaCapabilities.current().vision)})"
+    },
+    {
+      "before": "const i=K(()=>E(r)?(E(n),sr.props.modelSupportsAudio(E(r))):!1),a=K(()=>E(r)?(E(n),sr.props.modelSupportsVideo(E(r))):!1),s=K(()=>E(r)?(E(n),sr.props.modelSupportsVision(E(r))):!1);",
+      "after": "Wt(()=>globalThis.__miraMediaCapabilities.subscribe(()=>av(n)));const i=K(()=>(E(n),globalThis.__miraMediaCapabilities.current().audio)),a=K(()=>E(r)?(E(n),sr.props.modelSupportsVideo(E(r))):!1),s=K(()=>(E(n),globalThis.__miraMediaCapabilities.current().vision));"
+    },
+    {
+      "before": "w=K(()=>n()||a()||!i());Zn(b,",
+      "after": "w=K(()=>!s()&&(n()||a()||!i()));Zn(b,"
+    },
+    {
+      "before": "w=K(()=>E(m)&&!n()&&!E(T)&&E(f).autoMicOnEmpty)",
+      "after": "w=K(()=>l()||E(m))"
+    },
+    {
+      "before": "Y=Z=>{VUt(Z,{get disabled(){return a()},get hasAudioModality(){return E(m)},get isLoading(){return s()},get isRecording(){return l()},get onMicClick(){return e.onMicClick}})},W=Z=>{{let X=K(()=>r()&&(d()?E(S)&&E(b):!0)),ce=K(()=>d()&&E(S)&&!E(b));e$t(Z,{get canSend(){return E(X)},get disabled(){return a()},get tooltipLabel(){return E(C)},get showErrorState(){return E(ce)}})}};ye(V,Z=>{s()&&!n()?Z(H):E(w)?Z(Y,1):Z(W,-1)})",
+      "after": "Y=Z=>{var miraActions=ae(\"<!> <!>\",1)(),miraRecord=se(miraActions);VUt(miraRecord,{get disabled(){return a()},get hasAudioModality(){return E(m)},get isLoading(){return s()},get isRecording(){return l()},get onMicClick(){return e.onMicClick}});var miraSend=oe(miraRecord,2);e$t(miraSend,{get canSend(){return r()&&!l()&&(d()?E(S)&&E(b):!0)},get disabled(){return a()||l()},get tooltipLabel(){return E(C)},get showErrorState(){return d()&&E(S)&&!E(b)}});z(Z,miraActions)},W=Z=>{{let X=K(()=>r()&&(d()?E(S)&&E(b):!0)),ce=K(()=>d()&&E(S)&&!E(b));e$t(Z,{get canSend(){return E(X)},get disabled(){return a()},get tooltipLabel(){return E(C)},get showErrorState(){return E(ce)}})}};ye(V,Z=>{s()&&!n()&&!l()?Z(H):E(w)?Z(Y,1):Z(W,-1)})"
+    },
+    {
+      "before": "const an=new fCt;",
+      "after": "const an=new fCt;globalThis.__miraBrowserSourceBridge.installSettingsUpdater((key,value)=>{if(!Object.hasOwn(an.config,key))throw new Error(\"MIRA_VENDOR_SETTING_INVALID\");an.updateConfig(key,value)});"
+    },
+    {
+      "before": "function W(){return E(D)?!0:(E(p)?.openModelSelector(),!1)}function Z(Ae){e.onFilesAdd?.(Ae)}function X(){E(g)?.click()}function ce(Ae){if(Ae.startsWith(\"attachment-\")){const ve=parseInt(Ae.replace(\"attachment-\",\"\"),10);!isNaN(ve)&&ve>=0&&ve<r().length&&e.onAttachmentRemove?.(ve)}else e.onUploadedFileRemove?.(Ae)}function re(Ae){if(!w.handleKeydown(Ae)&&Ae.key===fi.ENTER&&!Ae.shiftKey&&!JL(Ae)){const ve=Ae.ctrlKey||Ae.metaKey,qe=E(N).sendOnEnter!==!1;if(!ve&&QDe(h()??\"\",E(v)?.getCaretOffset()??0))return;if(qe||ve){if(Ae.preventDefault(),!E(k)||i()||E(L))return;e.onSubmit?.()}}}function ie(Ae){if(!Ae.clipboardData)return;const ve=Array.from(Ae.clipboardData.items).filter(ze=>ze.kind===\"file\").map(ze=>ze.getAsFile()).filter(ze=>ze!==null);if(ve.length>0){Ae.preventDefault(),e.onFilesAdd?.(ve);return}const qe=Ae.clipboardData.getData(Or.PLAIN);if(qe.startsWith(kSt)){const ze=o4t(qe);if(ze.textAttachments.length>0||ze.mcpPromptAttachments.length>0){if(Ae.preventDefault(),h(ze.message),e.onValueChange?.(ze.message),ze.textAttachments.length>0){const tt=ze.textAttachments.map(Qe=>new File([Qe.content],Qe.name,{type:Or.PLAIN}));e.onFilesAdd?.(tt)}if(ze.mcpPromptAttachments.length>0){const tt=ze.mcpPromptAttachments.map(Qe=>({file:new File([Qe.content],`${Qe.name}${Mr.TXT}`,{type:Or.PLAIN}),id:Ig(),isLoading:!1,mcpPrompt:{arguments:Qe.arguments,promptName:Qe.promptName,serverName:Qe.serverName},name:Qe.name,size:Qe.content.length,textContent:Qe.content,type:q9.MCP_PROMPT}));d([...d(),...tt]),e.onUploadedFilesChange?.(d())}setTimeout(()=>{E(v)?.focus()},10);return}}if(qe.length>0&&E(I)>0&&qe.length>E(I)){Ae.preventDefault();const ze=new File([qe],\"Pasted\",{type:Or.PLAIN});e.onFilesAdd?.([ze])}}function te(Ae,ve,qe){w.closePromptPicker();const ze=ve.title||ve.name,tt={file:new File([],\"loading\"),id:Ae,isLoading:!0,mcpPrompt:{arguments:qe?{...qe}:void 0,promptName:ve.name,serverName:ve.serverName},name:ze,size:OSt,type:q9.MCP_PROMPT};d([...d(),tt]),e.onUploadedFilesChange?.(d()),E(v)?.focus()}function J(Ae,ve){const qe=ve.messages?.map(ze=>typeof ze.content==\"string\"?ze.content:ze.content.type===ql.TEXT?ze.content.text:\"\").filter(Boolean).join(ISt);d(d().map(ze=>ze.id===Ae?{...ze,file:new File([qe],`${ze.name}${Mr.TXT}`,{type:Or.PLAIN}),isLoading:!1,size:qe.length,textContent:qe}:ze)),e.onUploadedFilesChange?.(d())}function he(Ae,ve){d(d().map(qe=>qe.id===Ae?{...qe,isLoading:!1,loadError:ve}:qe)),e.onUploadedFilesChange?.(d())}function de(){queueMicrotask(()=>E(v)?.focus())}function ge(Ae){const ve=E(v)?.getCaretOffset()??h().length,qe=gce(h(),ve);if(!qe)return;const ze=eAt(Ae,h(),qe);ze&&(G=ze.caretOffset,U=!0,h(ze.newValue),e.onValueChange?.(ze.newValue),E(y)&&$())}async function be(){if(!f||!E(b)){console.warn(\"Audio recording not supported\");return}if(E(S)){Q(S,!1);try{const Ae=await f.stopRecording(),ve=await ULt(Ae),qe=GLt(ve);e.onFilesAdd?.([qe])",
+      "after": "function W(){return globalThis.__miraBrowserSourceBridge.composerReady()||E(D)?!0:(E(p)?.openModelSelector(),!1)}function Z(Ae){e.onFilesAdd?.(Ae)}function X(){E(g)?.click()}function ce(Ae){if(Ae.startsWith(\"attachment-\")){const ve=parseInt(Ae.replace(\"attachment-\",\"\"),10);!isNaN(ve)&&ve>=0&&ve<r().length&&e.onAttachmentRemove?.(ve)}else e.onUploadedFileRemove?.(Ae)}function re(Ae){if(!w.handleKeydown(Ae)&&Ae.key===fi.ENTER&&!Ae.shiftKey&&!JL(Ae)){const ve=Ae.ctrlKey||Ae.metaKey,qe=E(N).sendOnEnter!==!1;if(!ve&&QDe(h()??\"\",E(v)?.getCaretOffset()??0))return;if(qe||ve){if(Ae.preventDefault(),!E(k)||i()||E(L))return;e.onSubmit?.()}}}function ie(Ae){if(!Ae.clipboardData)return;const ve=Array.from(Ae.clipboardData.items).filter(ze=>ze.kind===\"file\").map(ze=>ze.getAsFile()).filter(ze=>ze!==null);if(ve.length>0){Ae.preventDefault(),e.onFilesAdd?.(ve);return}const qe=Ae.clipboardData.getData(Or.PLAIN);if(qe.startsWith(kSt)){const ze=o4t(qe);if(ze.textAttachments.length>0||ze.mcpPromptAttachments.length>0){if(Ae.preventDefault(),h(ze.message),e.onValueChange?.(ze.message),ze.textAttachments.length>0){const tt=ze.textAttachments.map(Qe=>new File([Qe.content],Qe.name,{type:Or.PLAIN}));e.onFilesAdd?.(tt)}if(ze.mcpPromptAttachments.length>0){const tt=ze.mcpPromptAttachments.map(Qe=>({file:new File([Qe.content],`${Qe.name}${Mr.TXT}`,{type:Or.PLAIN}),id:Ig(),isLoading:!1,mcpPrompt:{arguments:Qe.arguments,promptName:Qe.promptName,serverName:Qe.serverName},name:Qe.name,size:Qe.content.length,textContent:Qe.content,type:q9.MCP_PROMPT}));d([...d(),...tt]),e.onUploadedFilesChange?.(d())}setTimeout(()=>{E(v)?.focus()},10);return}}if(qe.length>0&&E(I)>0&&qe.length>E(I)){Ae.preventDefault();const ze=new File([qe],\"Pasted\",{type:Or.PLAIN});e.onFilesAdd?.([ze])}}function te(Ae,ve,qe){w.closePromptPicker();const ze=ve.title||ve.name,tt={file:new File([],\"loading\"),id:Ae,isLoading:!0,mcpPrompt:{arguments:qe?{...qe}:void 0,promptName:ve.name,serverName:ve.serverName},name:ze,size:OSt,type:q9.MCP_PROMPT};d([...d(),tt]),e.onUploadedFilesChange?.(d()),E(v)?.focus()}function J(Ae,ve){const qe=ve.messages?.map(ze=>typeof ze.content==\"string\"?ze.content:ze.content.type===ql.TEXT?ze.content.text:\"\").filter(Boolean).join(ISt);d(d().map(ze=>ze.id===Ae?{...ze,file:new File([qe],`${ze.name}${Mr.TXT}`,{type:Or.PLAIN}),isLoading:!1,size:qe.length,textContent:qe}:ze)),e.onUploadedFilesChange?.(d())}function he(Ae,ve){d(d().map(qe=>qe.id===Ae?{...qe,isLoading:!1,loadError:ve}:qe)),e.onUploadedFilesChange?.(d())}function de(){queueMicrotask(()=>E(v)?.focus())}function ge(Ae){const ve=E(v)?.getCaretOffset()??h().length,qe=gce(h(),ve);if(!qe)return;const ze=eAt(Ae,h(),qe);ze&&(G=ze.caretOffset,U=!0,h(ze.newValue),e.onValueChange?.(ze.newValue),E(y)&&$())}async function be(){if(!f||!E(b)){console.warn(\"Audio recording not supported\");return}if(E(S)){Q(S,!1);try{await globalThis.__miraDictation.transcribe(async()=>GLt(await ULt(await f.stopRecording())),{read:()=>h(),write:value=>{h(value);e.onValueChange?.(value)},retain:qe=>e.onFilesAdd?.([qe])})"
+    },
+    {
+      "before": "i=Ie(en({...an.config})),a,s=!1;Wt(()=>{On.isRouterMode",
+      "after": "i=Ie(en({...an.config})),a,s=!1;let miraSettingsInitialized=an.isInitialized;Wt(()=>{if(!miraSettingsInitialized&&an.isInitialized){miraSettingsInitialized=true;Q(i,{...an.config},!0)}});Wt(()=>{On.isRouterMode"
+    },
+    {
+      "before": "Wt(()=>{a(!E(h)||!!E(p)||!!sr.selectedModelId)}),Wt(()=>{if(!E(h))l(!0);",
+      "after": "Wt(()=>globalThis.__miraBrowserSourceBridge.subscribeComposer(()=>av(y))),Wt(()=>{E(y),a(globalThis.__miraBrowserSourceBridge.composerReady()||!E(h)||!!E(p)||!!sr.selectedModelId)}),Wt(()=>{E(y);if(globalThis.__miraBrowserSourceBridge.composerReady()||!E(h))l(!0);"
+    },
+    {
+      "before": "C=>{S+=C;const T=f?h+S:S;p({reasoningContent:T})},void 0,void 0,void 0,void 0,e,v.signal",
+      "after": "C=>{S+=C;const T=f?h+S:S;p({reasoningContent:T})},void 0,C=>{const model=jIe(C);if(model){p({model});on.updateMessage(u,{model}).catch(console.error)}},void 0,void 0,e,v.signal"
+    },
+    {
+      "before": "modelSupportsVision(e){return this.getModelModalities(e)?.vision??!1}",
+      "after": "modelSupportsVision(e){return globalThis.__miraMediaCapabilities.forModel(e).vision}"
+    },
+    {
+      "before": "W=await this.gates.requestPermission(i,H,Y,o)",
+      "after": "W=await globalThis.__miraWithWebPermission(i,V.id,H,()=>this.gates.requestPermission(i,H,Y,o),o)"
+    },
+    {
+      "before": "Me(G,()=>D1,(U,$)=>{$(U,{children:(V,H)=>{At();var Y=dr();Ue(()=>ct(Y,E(a))),z(V,Y)},$$slots:{default:!0}})})",
+      "after": "ye(G,U=>{if(E(n))U($=>{Me($,()=>D1,(V,H)=>{H(V,{children:(Y,W)=>{At();var Z=dr();Ue(()=>ct(Z,E(a))),z(Y,Z)},$$slots:{default:!0}})})})})"
+    },
+    {
+      "before": "const Sn=new $Mt;",
+      "after": "const Sn=new $Mt;globalThis.__miraBrowserSourceBridge.installDiscussionSender((id,label)=>{if(pt.activeConversation?.id===id&&!Sn.isChatLoading(id))return Sn.sendMessage(label,[{type:\"mira-discussion\"}])});globalThis.__miraReplyHistory=Object.freeze({create:()=>pt.createConversation(),active:()=>pt.activeConversation,busy:id=>Sn.isChatLoading(id),generating:()=>Sn.getAllLoadingChats().some(id=>Sn.isChatLoading(id)),chat:id=>on.getConversation(id),rows:id=>on.getConversationMessages(id),append:(row,parent)=>on.createMessageBranch(row,parent),transaction:f=>vn.transaction(\"rw\",[vn[bn.conversations],vn[bn.messages]],f),select:(id,currNode)=>on.updateConversation(id,{currNode}),reload:id=>pt.loadConversation(id),fork:(id,msg,name)=>on.forkConversation(id,msg,{name,includeAttachments:true}),write:(id,patch)=>on.updateMessage(id,patch),remove:id=>on.deleteConversation(id),open:async id=>{await pt.loadConversations();await Ja(Ch.chat(id))},regen:(id,model)=>Sn.regenerateMessageWithBranching(id,model)});"
+    },
+    {
+      "before": "ye(p,v=>{a.isEditing?v(g):v(m,-1)})}ee(f),Ue(()=>Xt(f,1,`chat-message-user group",
+      "after": "ye(p,v=>{if(!e.message.extra?.some(extra=>extra.type===\"mira-discussion\")){a.isEditing?v(g):v(m,-1)}})}ee(f),Ue(()=>Xt(f,1,`chat-message-user group"
+    },
+    {
+      "before": "const u=t0r(),{needRefresh:d,updateServiceWorker:h}=u",
+      "after": "const u={needRefreshByStorage:false},d=D9(false),h=()=>{}"
+    },
+    {
+      "before": "onChunk:x=>{u+=x,S(),this.setChatReasoning(p,!1)}",
+      "after": "onChunk:x=>{u+=x,on.updateMessage(l,{content:u}).catch(console.error),S(),this.setChatReasoning(p,!1)}"
+    },
+    {
+      "before": "f=d.length>0,p=C=>{if(e!==pt.activeConversation?.id)",
+      "after": "f=d.length>0&&a.headers.get(\"x-mira-full-row-replay\")!==\"1\",p=C=>{if(e!==pt.activeConversation?.id)"
+    },
+    {
+      "before": "let s=!1;n||(await pt.createConversation(),s=!0);const o=pt.activeConversation",
+      "after": "let s=!!n&&n.currNode===\"\"&&pt.activeMessages.length===0;n||(await pt.createConversation(),s=!0);const o=pt.activeConversation"
+    },
+    {
+      "before": "key:gr.TITLE_GENERATION_USE_FIRST_LINE,label:\"Conversation title\",radioOptions",
+      "after": "key:gr.TITLE_GENERATION_USE_FIRST_LINE,label:\"Conversation title\",standaloneField:!1,radioOptions"
+    },
+    {
+      "before": "key:gr.TITLE_GENERATION_PROMPT,label:\"LLM title generation prompt\",type",
+      "after": "key:gr.TITLE_GENERATION_PROMPT,label:\"LLM title generation prompt\",standaloneField:!1,type"
+    },
+    {
+      "before": "an.config.titleGenerationUseLLM&&s?e:void 0",
+      "after": "void 0"
+    },
+    {
+      "before": "Ue(()=>{Xt(A,1,`chat-message-assistant text-md",
+      "after": "Ue(()=>{A.dataset.miraMessageId=e.message.id;A.dataset.miraAnswerId=e.toolMessages?.findLast(m=>m.role==='assistant'&&m.content?.length)?.id??e.message.id;Xt(A,1,`chat-message-assistant text-md"
+    },
+    {
+      "before": "File Upload Error",
+      "after": "Couldn’t attach files"
+    },
+    {
+      "before": "Some files cannot be uploaded with the current model.",
+      "after": "The selected model can’t use the following files."
+    },
+    {
+      "before": "Images require a vision-capable model",
+      "after": "Choose a model that can read images"
+    },
+    {
+      "before": "Drop your files here to upload",
+      "after": "Drop files here to attach them"
+    },
+    {
+      "before": "You can try uploading files with content instead",
+      "after": "Choose a file that isn’t empty instead"
+    },
+    {
+      "before": " or upload\n\t\tfiles to get started",
+      "after": " or attach files to get started"
+    },
+    {
+      "before": "const a=qn.getPermissionKey(r);return a&&c2.hasTool(a)?pf.ONCE:",
+      "after": "const a=qn.getPermissionKey(r),hostKey=k=>k?.startsWith(\"mcp-local-ui-bundled-tools:host_\");return a&&!hostKey(a)&&c2.hasTool(a)?pf.ONCE:"
+    },
+    {
+      "before": "this.pendingPermissions.set(e,null),o===pf.ALWAYS&&a",
+      "after": "this.pendingPermissions.set(e,null),hostKey(a)&&o!==pf.ONCE)return s(pf.DENY);if(o===pf.ALWAYS&&a"
+    },
+    {
+      "before": "c2.allowTools(l)}s(o)",
+      "after": "c2.allowTools(l.filter(k=>!hostKey(k)))}s(o)"
+    },
+    {
+      "before": "async function V(he){const de=pt.conversations.find(be=>be.id===he);!de||!window.confirm(`Delete \"${de.name}\"? This action cannot be undone.`)||await pt.deleteConversation(he,{deleteWithForks:!1})}",
+      "after": "async function V(he){const de=pt.conversations.find(be=>be.id===he),name=de?.name;if(de&&await globalThis.__miraConfirmThreadDeletion?.(he,name)===true&&de.id===he&&de.name===name&&pt.conversations.includes(de))await pt.deleteConversation(he,{deleteWithForks:!1})}"
+    },
+    {
+      "before": "async function l(v){const y=pt.conversations.find(b=>b.id===v);!y||!window.confirm(`Delete \"${y.name}\"? This action cannot be undone.`)||await pt.deleteConversation(v,{deleteWithForks:!1})}",
+      "after": "async function l(v){const y=pt.conversations.find(b=>b.id===v),name=y?.name;if(y&&await globalThis.__miraConfirmThreadDeletion?.(v,name)===true&&y.id===v&&y.name===name&&pt.conversations.includes(y))await pt.deleteConversation(v,{deleteWithForks:!1})}"
+    },
+    {
+      "before": "N=r.maxTurns,I=s.model||sr.models[0]?.model||\"\";let B=0;for(;;){if(B>=N){const $=await this.gates.requestContinue(i,o);if(await new Promise(V=>setTimeout(V,0)),!$||o?.aborted){m?.(this.buildFinalTimings(x,R));return}B=0}",
+      "after": "N=Number.isSafeInteger(r.maxTurns)&&r.maxTurns>0?r.maxTurns:Z1e.maxTurns,I=s.model||sr.models[0]?.model||\"\";let B=0;for(;;){if(B>N){m?.(this.buildFinalTimings(x,R));return}"
+    },
+    {
+      "before": "await Mn.sendMessage(w,{...s,onChunk:",
+      "after": "await Mn.sendMessage(w,{...s,miraFinalAnswer:B>=N,onChunk:"
+    },
+    {
+      "before": "W===pf.DENY)ce=\"Tool execution was denied by the user.\",re=!1;",
+      "after": "W===null)ce=\"Tool invocation identity conflict\",re=!1;else if(W===pf.DENY)ce=\"Tool execution was denied by the user.\",re=!1;"
+    },
+    {
+      "before": "$hr(d,{get message(){return E(h)},get contextInfo(){return E(f)},get onOpenChange(){return e.handleErrorDialogOpenChange},get open(){return E(p)},get type(){return E(g)}})",
+      "after": "const miraError=K(()=>E(p)&&globalThis.__miraChatError);Wt(()=>{const show=E(miraError);if(show)return show(E(h),E(f),E(g)===R0.TIMEOUT,()=>e.handleErrorDialogOpenChange(!1))});$hr(d,{get message(){return E(h)},get contextInfo(){return E(f)},get onOpenChange(){return e.handleErrorDialogOpenChange},get open(){return E(p)&&!E(miraError)},get type(){return E(g)}})"
+    },
+    {
+      "before": "E(l)&&!e.isStreaming||e.section.wasInterrupted?r()?s:o:e.isStreaming?\"\":void 0",
+      "after": "E(l)&&!e.isStreaming||e.section.wasInterrupted?r()?s:void 0:e.isStreaming?\"\":void 0"
+    },
+    {
+      "before": "Ue(()=>Xt(f,1,`chat-message-user group flex flex-col items-end gap-3 md:gap-2 ${r()??\"\"}`))",
+      "after": "Ue(()=>{f.dataset.miraMessageId=e.message.id;Xt(f,1,`chat-message-user group flex flex-col items-end gap-3 md:gap-2 ${r()??\"\"}`)})"
+    },
+    {
+      "before": "s=an.config,o=e?sr.props.modelSupportsVision(e):!1;let l=!!s.pdfAsImage&&o",
+      "after": "s=an.config,o=globalThis.__miraMediaCapabilities.current().vision;let l=!!s.pdfAsImage&&o"
+    }
+  ],
+  "rootSha256": "66908d5e58b869a72e35f7d4b70fd4be29f88774659e1f6220037eb4cf1f4efa",
+  "serviceWorkerSha256": "a60104174b0a88441cba988c25b328580e3907a0561d00524237514e1f188b35"
+}

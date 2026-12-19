@@ -1,0 +1,14 @@
+{
+  "version": "0.1.1-beta.72",
+  "releaseChannel": "public-beta",
+  "betaAudience": "Public open-source beta after owner-authorized publication",
+  "betaNotice": "Public beta evaluation candidate. Unsigned and not commercially supported.",
+  "firstPartyLicense": "Apache-2.0",
+  "copyrightYear": "2026",
+  "copyrightHolder": "HACCU.ai",
+  "publisherAddress": null,
+  "supportContact": null,
+  "governingLaw": null,
+  "termsEffectiveDate": null,
+  "website": null
+}

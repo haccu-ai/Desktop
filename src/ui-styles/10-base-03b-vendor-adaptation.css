@@ -1,0 +1,87 @@
+/* Presentation of mounted upstream controls. Their elements and event handlers stay upstream-owned. */
+/* vendor adaptation: stock DOM */
+[data-slot="tooltip-content"] [data-tooltip-arrow], [data-slot="tooltip-content"] .rotate-45 {
+  display:none;
+}
+
+/* vendor adaptation: stock DOM */
+[data-slot="tooltip-content"] {
+  border:0;
+  border-radius:var(--mira-floating-radius);
+  background:var(--popover);
+  color:var(--mira-popover-ink-68);
+  box-shadow:var(--mira-floating-shadow);
+}
+
+/* vendor adaptation: stock DOM */
+[data-slot="select-item"][data-highlighted],[data-slot="dropdown-menu-item"][data-highlighted],[data-slot="context-menu-item"][data-highlighted] {
+  outline:none;
+  background:var(--mira-color-surface-highlight);
+  color:var(--mira-control-foreground);
+}
+
+/* vendor adaptation: stock DOM */
+.mira-action-menu [data-select-viewport] {
+  width:max-content;
+  min-width:0;
+  height:auto;
+}
+
+/* vendor adaptation: stock DOM */
+.mira-action-menu [data-slot="select-item"] {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) var(--mira-choice-control-size);
+  align-items:center;
+  column-gap:var(--mira-gap-form-actions);
+}
+
+/* vendor adaptation: stock DOM */
+.mira-action-menu [data-slot="select-item"]>span:first-child {
+  position:static;
+  grid-column:2;
+  grid-row:1;
+  width:var(--mira-choice-control-size);
+  height:var(--mira-choice-control-size);
+  place-self:center;
+}
+
+/* vendor adaptation: stock DOM */
+.mira-action-menu [data-slot="select-item"]>div {
+  grid-column:1;
+  grid-row:1;
+  gap:0;
+}
+
+/* vendor adaptation: stock DOM */
+.mira-action-menu [data-slot="select-item"]>div>svg {
+  display:none;
+}
+
+/* vendor adaptation: stock DOM */
+form.conversation-chat-form [data-slot="input-area"],form.conversation-chat-form [data-slot="input-area"]:focus-within {
+  border:0;
+  outline:0;
+  box-shadow:none;
+  border-radius:var(--mira-radius-tab);
+  background:var(--muted);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+
+/* The inner prompt frame carries its own
+   rounded shadow, including on focus; only the outer surface should paint. */
+/* vendor adaptation: stock DOM */
+form.conversation-chat-form [data-slot="input-area"] > div:has(textarea) {
+  border-radius:inherit;
+  box-shadow:none;
+}
+
+/* vendor adaptation: stock DOM */
+[data-local-ui-stock-picker-adopted="true"] svg.lucide-chevron-down {
+  display:none;
+}
+
+/* vendor adaptation: stock DOM. Hide only the reply toolbar continuation arrow. */
+.chat-message-assistant button[aria-label="Continue"] {
+  display:none;
+}

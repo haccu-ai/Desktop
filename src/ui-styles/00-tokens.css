@@ -1,0 +1,435 @@
+/* Critical tokens shared with the preboot curtain. */
+:root {
+  --mira-type-body: 400 14px/1.4 system-ui,sans-serif;
+  --mira-control-canvas:Canvas;
+  --mira-control-foreground:CanvasText;
+  --mira-z-curtain: 2147483647;
+}
+
+/* Shared surfaces and text preserve the existing system colour mixes. */
+:root {
+  --mira-grey-3: color-mix(in srgb, CanvasText 3%, Canvas);
+  --mira-grey-4: color-mix(in srgb, CanvasText 4%, Canvas);
+  --mira-grey-7: color-mix(in srgb, CanvasText 7%, Canvas);
+  --mira-grey-9: color-mix(in srgb, CanvasText 9%, Canvas);
+  --mira-grey-14: color-mix(in srgb, CanvasText 14%, Canvas);
+  --mira-grey-18: color-mix(in srgb, CanvasText 18%, Canvas);
+  --mira-grey-27: color-mix(in srgb, CanvasText 27%, Canvas);
+  --mira-grey-42: color-mix(in srgb, CanvasText 42%, Canvas);
+  --mira-grey-58: color-mix(in srgb, CanvasText 58%, Canvas);
+  --mira-grey-68: color-mix(in srgb, CanvasText 68%, Canvas);
+  --mira-grey-76: color-mix(in srgb, CanvasText 76%, Canvas);
+  --mira-grey-88: color-mix(in srgb, CanvasText 88%, Canvas);
+  --mira-ink-9: color-mix(in srgb, CanvasText 9%, transparent);
+  --mira-ink-12: color-mix(in srgb, CanvasText 12%, transparent);
+  --mira-ink-13: color-mix(in srgb, CanvasText 13%, transparent);
+  --mira-ink-14: color-mix(in srgb, CanvasText 14%, transparent);
+  --mira-ink-15: color-mix(in srgb, CanvasText 15%, transparent);
+  --mira-ink-16: color-mix(in srgb, CanvasText 16%, transparent);
+  --mira-ink-18: color-mix(in srgb, CanvasText 18%, transparent);
+  --mira-ink-20: color-mix(in srgb, CanvasText 20%, transparent);
+  --mira-ink-22: color-mix(in srgb, CanvasText 22%, transparent);
+  --mira-ink-24: color-mix(in srgb, CanvasText 24%, transparent);
+  --mira-ink-28: color-mix(in srgb, CanvasText 28%, transparent);
+  --mira-ink-32: color-mix(in srgb, CanvasText 32%, transparent);
+  --mira-ink-34: color-mix(in srgb, CanvasText 34%, transparent);
+  --mira-ink-36: color-mix(in srgb, CanvasText 36%, transparent);
+  --mira-ink-45: color-mix(in srgb, CanvasText 45%, transparent);
+  --mira-ink-58: color-mix(in srgb, CanvasText 58%, transparent);
+}
+
+/* Semantic roles for solid system surfaces, borders and text. */
+:root {
+  --mira-color-surface-inset: var(--mira-grey-3);
+  --mira-color-surface-card: var(--mira-grey-4);
+  --mira-color-surface-hover: var(--mira-grey-7);
+  --mira-color-surface-highlight: var(--mira-grey-9);
+  --mira-color-surface-action: var(--mira-grey-14);
+  --mira-color-surface-primary: var(--mira-grey-18);
+  --mira-color-surface-emphasis: var(--mira-grey-27);
+  --mira-color-border: var(--mira-grey-42);
+  --mira-color-text-subtle: var(--mira-grey-58);
+  --mira-color-text-muted: var(--mira-grey-58);
+  --mira-color-text-secondary: var(--mira-grey-68);
+  --mira-color-text: var(--mira-grey-76);
+  --mira-color-text-strong: var(--mira-grey-88);
+  --mira-color-border-muted: var(--mira-grey-58);
+  --mira-color-border-strong: var(--mira-grey-76);
+  --mira-color-surface-indicator: var(--mira-grey-27);
+}
+
+/* Layout rhythm for existing rows, fields, panels and toolbars. */
+:root {
+  --mira-space-2: 2px;
+  --mira-gap-row-stack:var(--mira-space-2);
+  --mira-space-3: 3px;
+  --mira-gap-menu-stack:var(--mira-space-3);
+  --mira-space-4: 4px;
+  --mira-gap-field-stack:var(--mira-space-4);
+  --mira-space-5: 5px;
+  --mira-gap-compact-toolbar:var(--mira-space-5);
+  --mira-space-6: 6px;
+  --mira-gap-label-control:var(--mira-space-6);
+  --mira-space-7: 7px;
+  --mira-gap-action-group:var(--mira-space-7);
+  --mira-space-8: 8px;
+  --mira-gap-form-actions:var(--mira-space-8);
+  --mira-space-9: 9px;
+  --mira-gap-preference-group:var(--mira-space-9);
+  --mira-space-10: 10px;
+  --mira-gap-toolbar:var(--mira-space-10);
+  --mira-space-11: 11px;
+  --mira-gap-loading-status:var(--mira-space-11);
+  --mira-space-12: 12px;
+  --mira-gap-form-group:var(--mira-space-12);
+  --mira-space-13: 13px;
+  --mira-gap-editor-stack:var(--mira-space-13);
+  --mira-space-14: 14px;
+  --mira-gap-card-content:var(--mira-space-14);
+  --mira-space-16: 16px;
+  --mira-gap-section-actions:var(--mira-space-16);
+  --mira-space-17: 17px;
+  --mira-gap-failure-message:var(--mira-space-17);
+  --mira-space-18: 18px;
+  --mira-gap-editor-columns:var(--mira-space-18);
+  --mira-space-22: 22px;
+  --mira-gap-dialog-sections:var(--mira-space-22);
+  --mira-space-24: 24px;
+  --mira-gap-pane-header:var(--mira-space-24);
+}
+
+/* Shared heights for rules, glyphs, controls and rows. */
+:root {
+  --mira-size-1: 1px;
+  --mira-size-2: 2px;
+  --mira-size-4: 4px;
+  --mira-size-5: 5px;
+  --mira-size-6: 6px;
+  --mira-size-7: 7px;
+  --mira-size-8: 8px;
+  --mira-size-10: 10px;
+  --mira-size-11: 11px;
+  --mira-size-12: 12px;
+  --mira-size-13: 13px;
+  --mira-size-14: 14px;
+  --mira-size-15: 15px;
+  --mira-size-16: 16px;
+  --mira-size-17: 17px;
+  --mira-size-18: 18px;
+  --mira-size-22: 22px;
+  --mira-size-23: 23px;
+  --mira-size-24: 24px;
+  --mira-size-26: 26px;
+  --mira-size-27: 27px;
+  --mira-size-28: 28px;
+  --mira-size-29: 29px;
+  --mira-size-30: 30px;
+  --mira-size-31: 31px;
+  --mira-size-32: 32px;
+  --mira-size-33: 33px;
+  --mira-size-36: 36px;
+  --mira-size-38: 38px;
+  --mira-size-48: 48px;
+  --mira-size-64: 64px;
+  --mira-height-access-dot:var(--mira-size-10);
+  --mira-height-active-tab-rule:var(--mira-size-2);
+  --mira-height-area-actions:var(--mira-size-36);
+  --mira-height-area-card:var(--mira-size-48);
+  --mira-height-area-control:var(--mira-size-31);
+  --mira-height-choice-tick:var(--mira-size-4);
+  --mira-height-colour-mark:var(--mira-size-11);
+  --mira-height-compact-header:var(--mira-size-24);
+  --mira-height-compact-mark:var(--mira-size-5);
+  --mira-height-description-rule:var(--mira-size-1);
+  --mira-height-destination-icon:var(--mira-size-23);
+  --mira-height-device-code-row:var(--mira-size-64);
+  --mira-height-divider:var(--mira-size-1);
+  --mira-height-editor-icon:var(--mira-size-18);
+  --mira-height-export-choice:var(--mira-size-16);
+  --mira-height-field-icon:var(--mira-size-15);
+  --mira-height-history-chevron:var(--mira-size-8);
+  --mira-height-line-control:var(--mira-size-26);
+  --mira-height-menu-strip:var(--mira-size-30);
+  --mira-height-navigation-icon:var(--mira-size-16);
+  --mira-height-order-heading:var(--mira-size-22);
+  --mira-height-pane-header:var(--mira-size-38);
+  --mira-height-persona-tick:var(--mira-size-13);
+  --mira-height-prompt-action:var(--mira-size-32);
+  --mira-height-radio-dot:var(--mira-size-6);
+  --mira-height-reply-spinner:var(--mira-size-12);
+  --mira-height-row-action:var(--mira-size-28);
+  --mira-height-section-tab:var(--mira-size-29);
+  --mira-height-setting-choice:var(--mira-size-15);
+  --mira-height-small-icon:var(--mira-size-14);
+  --mira-height-speaker-mark:var(--mira-size-10);
+  --mira-height-submenu-trigger:var(--mira-size-23);
+  --mira-height-tab-action:var(--mira-size-27);
+  --mira-height-tab-strip:var(--mira-size-38);
+  --mira-height-thread-tab:var(--mira-size-33);
+  --mira-height-toolbar-icon:var(--mira-size-17);
+}
+
+/* Existing component tokens used by controls, panes and overlays. */
+:root {
+  --mira-button-radius:var(--mira-radius-5);
+  --mira-button-font-size:12px;
+  --mira-button-line-height:1.2;
+  --mira-action-button-height:var(--mira-size-30);
+  --mira-floating-radius:var(--mira-radius-9);
+  --mira-floating-shadow:0 8px 24px #0007;
+  --mira-pane-list-gap:var(--mira-space-2);
+  --mira-pane-item-max-width:750px;
+  --mira-pane-item-height:var(--mira-size-30);
+  --mira-pane-item-padding:0 8px;
+  --mira-pane-item-block-inset:7px;
+  --mira-pane-item-radius:var(--mira-radius-6);
+  --mira-pane-item-background:var(--mira-color-surface-card);
+  --mira-pane-item-hover-background:var(--mira-color-surface-hover);
+  --mira-pane-item-color:var(--mira-color-text);
+  --mira-pane-item-font:400 13px/1.25 system-ui,sans-serif;
+  --mira-pane-item-transition:background-color .12s ease;
+  --mira-pane-rule-color:var(--mira-ink-14);
+  --mira-sub-rule-space:var(--mira-space-16);
+  --mira-menu-rule-space:var(--mira-space-4);
+  --mira-sub-rule-inset:var(--mira-space-8);
+  --mira-sub-rule-color:var(--mira-pane-rule-color);
+  --mira-line-control-height:var(--mira-height-line-control);
+  --mira-line-control-padding-inline:var(--mira-space-8);
+  --mira-choice-control-size:14px;
+  --mira-tool-enabled-column:64px;
+  --mira-tool-permission-column:80px;
+  --mira-card-action-column-width:84px;
+  --mira-choice-columns:minmax(0,1fr) repeat(4,70px) 64px;
+  --mira-option-padding:var(--mira-space-8) var(--mira-space-4);
+  --mira-tree-inset:28px;
+  --mira-detail-inset:var(--mira-space-6);
+  --mira-detail-gap:var(--mira-space-2);
+  --mira-action-help-gap:var(--mira-space-12);
+  --mira-action-next-gap:var(--mira-space-16);
+  --mira-tree-gap:var(--mira-space-4);
+  --mira-choice-field-width:240px;
+  --mira-provider-action-label-inset:14px;
+  --mira-provider-label-column-width:130px;
+  --mira-provider-status-column-gap:var(--mira-space-10);
+  --mira-full-access-color:#d5a900;
+  --mira-full-access-surface:light-dark(#333,var(--mira-composer-roundel-surface));
+  --mira-settings-navigation-icon-size:18px;
+  --mira-right-pane-title-icon-size:20px;
+  --mira-shield-glyph-visual-scale:1.125;
+  --mira-right-pane-background:Canvas;
+  --mira-right-pane-width:900px;
+  --mira-right-pane-inline-padding:34px;
+  --mira-right-pane-top-padding:30px;
+  --mira-right-pane-bottom-padding:70px;
+  --mira-right-pane-section-gap:var(--mira-space-22);
+  --mira-right-pane-label-gap:var(--mira-space-10);
+  --mira-settings-parameter-control-width:72px;
+  --mira-api-key-field-width:330px;
+  --mira-composer-bottom-padding:18px;
+  --mira-composer-roundel-surface:color-mix(in oklab, CanvasText 15%, Canvas);
+  --mira-composer-roundel-hover-surface:color-mix(in oklab, CanvasText 22%, Canvas);
+  --mira-drop-target-width:213px;
+  --mira-content-left:0px;
+  --mira-scrollbar-content-gap:20px;
+  --mira-scrollbar-track:var(--mira-right-pane-background);
+  --mira-scrollbar-thumb:var(--mira-color-surface-primary);
+  --mira-scrollbar-thumb-hover:var(--mira-color-surface-emphasis);
+}
+
+/* Derived so primary and child sidebar labels cannot acquire independent axes. */
+:root {
+  --mira-sidebar-group-inset: 8px;
+  --mira-sidebar-primary-inset: 4px;
+  --mira-sidebar-icon-column: 32px;
+  --mira-sidebar-icon-label-gap:var(--mira-space-4);
+  --mira-sidebar-suboption-padding: 7px;
+  --mira-sidebar-child-inset: calc(var(--mira-sidebar-primary-inset) + var(--mira-sidebar-icon-column) + var(--mira-sidebar-icon-label-gap) - var(--mira-sidebar-suboption-padding));
+}
+
+/* Corner radii used across the existing controls. */
+:root {
+  --mira-radius-10: 10px;
+  --mira-radius-overlay: var(--mira-radius-10);
+  --mira-radius-12: 12px;
+  --mira-radius-editor: var(--mira-radius-12);
+  --mira-radius-2: 2px;
+  --mira-radius-checkbox: var(--mira-radius-2);
+  --mira-radius-3: 3px;
+  --mira-radius-compact-detail: var(--mira-radius-3);
+  --mira-radius-4: 4px;
+  --mira-radius-small-control: var(--mira-radius-4);
+  --mira-radius-5: 5px;
+  --mira-radius-field: var(--mira-radius-5);
+  --mira-radius-6: 6px;
+  --mira-radius-action: var(--mira-radius-6);
+  --mira-radius-7: 7px;
+  --mira-radius-section-control: var(--mira-radius-7);
+  --mira-radius-8: 8px;
+  --mira-radius-panel: var(--mira-radius-8);
+  --mira-radius-9: 9px;
+  --mira-radius-tab: var(--mira-radius-9);
+  --mira-radius-999: 999px;
+  --mira-radius-pill: var(--mira-radius-999);
+}
+
+/* Text roles share sizing, weight and leading across controls. */
+:root {
+  --mira-leading-compact: 1.2;
+  --mira-leading-label: 1.3;
+  --mira-leading-support: 1.35;
+  --mira-leading-field: 1.4;
+  --mira-leading-paragraph: 1.45;
+  --mira-type-body-medium: 500 14px/1.25 system-ui,sans-serif;
+  --mira-type-caption: 400 11px/1.25 system-ui,sans-serif;
+  --mira-type-caption-medium: 500 11px/1.25 system-ui,sans-serif;
+  --mira-type-code: 400 12px/1.5 ui-monospace,monospace;
+  --mira-type-control: 400 12px/1.2 system-ui,sans-serif;
+  --mira-type-control-medium: 500 12px/1.2 system-ui,sans-serif;
+  --mira-type-control-strong: 600 12px/1.2 system-ui,sans-serif;
+  --mira-type-glyph: 400 16px/1 system-ui,sans-serif;
+  --mira-type-heading-strong: 600 16px/1.35 system-ui,sans-serif;
+  --mira-type-paragraph: 400 13px/1.45 system-ui,sans-serif;
+  --mira-type-reading: 400 14px/1.55 system-ui,sans-serif;
+  --mira-type-label: 400 13px/1.3 system-ui,sans-serif;
+  --mira-type-label-medium: 500 13px/1.3 system-ui,sans-serif;
+  --mira-type-label-strong: 600 13px/1.3 system-ui,sans-serif;
+  --mira-type-title-strong: 600 20px/1.25 system-ui,sans-serif;
+  --mira-font-family-system: system-ui,sans-serif;
+  --mira-font-size-11px: 11px;
+  --mira-font-size-12px: 12px;
+  --mira-font-size-13px: 13px;
+  --mira-font-size-14px: 14px;
+  --mira-font-size-15px: 15px;
+  --mira-font-size-16px: 16px;
+  --mira-font-size-17px: 17px;
+  --mira-font-size-18px: 18px;
+  --mira-font-size-21px: 21px;
+  --mira-font-size-875em: .875em;
+  --mira-font-size-9em: .9em;
+  --mira-font-weight-400: var(--font-weight-normal, 400);
+  --mira-font-weight-500: var(--font-weight-medium, 500);
+  --mira-font-weight-600: var(--font-weight-semibold, 600);
+  --mira-font-weight-700: var(--font-weight-bold, 700);
+  --mira-line-height-1: 1;
+  --mira-line-height-1-25: var(--leading-tight, 1.25);
+  --mira-line-height-1-35: 1.35;
+  --mira-line-height-1-4: 1.4;
+}
+
+/* Colour values used across the existing controls. */
+:root {
+  --mira-colour-0008: #0008;
+  --mira-colour-111: #111;
+  --mira-colour-261d0e: #261d0e;
+  --mira-colour-287fd1: #287fd1;
+  --mira-colour-674411: #674411;
+  --mira-colour-d54b4b: #d54b4b;
+  --mira-colour-d86b62: #d86b62;
+  --mira-colour-db7474: #db7474;
+  --mira-colour-eee: #eee;
+  --mira-colour-efae31: #efae31;
+  --mira-colour-f1b846: #f1b846;
+  --mira-colour-white: var(--color-white, white);
+}
+
+/* Shadows used across the existing controls. */
+:root {
+  --mira-shadow-0-10px-34px-0006: 0 10px 34px #0006;
+  --mira-shadow-0-12px-45px-0008: 0 12px 45px #0008;
+  --mira-shadow-0-14px-45px-0008: 0 14px 45px #0008;
+  --mira-shadow-0-15px-50px-0008: 0 15px 50px #0008;
+  --mira-shadow-0-18px-70px-0008: 0 18px 70px #0008;
+  --mira-shadow-inset-0-0-0-1px-aaa: inset 0 0 0 1px #aaa;
+}
+
+/* Component-specific type sizes used by navigation and menu triggers. */
+:root {
+  --mira-font-size-20px: 20px;
+  --mira-font-style-italic: italic;
+  --mira-font-tabular-numbers: tabular-nums;
+  --mira-font-size-26px: 26px;
+  --mira-font-size-1em: 1em;
+  --mira-line-height-1-2: 1.2;
+  --mira-line-height-1-3: 1.3;
+}
+
+/* Colours of the file and share destinations. */
+:root {
+  --mira-tooltip-ink-weight:68%;
+  --mira-menu-ink-weight:70%;
+  --mira-submenu-ink-weight:58%;
+  --mira-disabled-picker-ink-weight:46%;
+  --mira-error-ink-weight:78%;
+  --mira-tab-rule-inset:inset 0 -1px;
+  --mira-focus-ring-spread:0 0 0 1px;
+  --mira-send-idle-opacity:.52;
+  --mira-control-stroke:var(--mira-size-1);
+  --mira-share-save: #91c6ef;
+  --mira-share-email: #65acdf;
+  --mira-share-whatsapp: #25d366;
+  --mira-share-x: CanvasText;
+  --mira-share-telegram: #28a8e9;
+  --mira-share-discord: #8893ff;
+  --mira-share-system: CanvasText;
+}
+
+:root {
+  --mira-title-action-size:28px;
+  --mira-title-action-reveal:.72;
+}
+
+:root {
+  --mira-card-column-gap:6px;
+  --mira-card-value-column-max:170px;
+}
+
+:root {
+  --mira-z-backdrop: -1;
+  --mira-z-base: 0;
+  --mira-z-raised: 1;
+  --mira-z-active: 2;
+  --mira-z-foreground: 3;
+  --mira-z-tabs: 20;
+  --mira-z-composer: 30;
+  --mira-z-composer-sidebar: 31;
+  --mira-z-bootstrap-mask: 40;
+  --mira-z-page: 99990;
+  --mira-z-composer-overlay: 99992;
+  --mira-z-loading: 99994;
+  --mira-z-shellbar: 99996;
+  --mira-z-menu: 99998;
+  --mira-z-notice: 99999;
+  --mira-z-tooltip: 100002;
+  --mira-list-height-short: 174px;
+  --mira-list-height-medium: 360px;
+  --mira-list-height-tall: 420px;
+  --mira-icon-stroke: 1.8;
+  --mira-icon-stroke-bold: 2;
+  --mira-status-line: 1.2em;
+}
+
+/* Report Builder preview surfaces, with a matching light scheme. */
+:root {
+  --mira-report-font:14px/1.45 "Segoe UI","Noto Sans",sans-serif;
+  --mira-report-radius:14px;
+  --mira-report-shadow:0 14px 40px #0006;
+  --mira-report-rule:light-dark(#d6d6d6,#393939);
+  --mira-report-surface:light-dark(#fff,#151515);
+  --mira-report-text:light-dark(#171717,#efefef);
+  --mira-report-caption:light-dark(#555,#bbb);
+  --mira-report-primary:light-dark(#171717,#ebebeb);
+  --mira-report-hover:light-dark(#eee,#262626);
+  --mira-report-accent:light-dark(#265a8e,#c9e4ff);
+  --mira-report-email:light-dark(#176699,#72bffc);
+  --mira-report-whatsapp:light-dark(#148346,#49cf83);
+  --mira-report-telegram:light-dark(#1674aa,#4cbbfa);
+  --mira-report-discord:light-dark(#4e55b4,#949cff);
+  --mira-segmented-radius:10px;
+  --mira-segmented-surface:light-dark(#f2f2f2,#0e0e0e);
+  --mira-segment-radius:7px;
+  --mira-segment-muted:light-dark(#555,#aaa);
+  --mira-segment-active:light-dark(#fff,#303030);
+  --mira-segment-outline:light-dark(#bdbdbd,#525252);
+  --mira-reading-light:color-mix(in oklab,CanvasText 5%,transparent);
+  --mira-reading-dark:color-mix(in oklab,CanvasText 15%,transparent);
+}

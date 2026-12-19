@@ -1,0 +1,93 @@
+.mira-menu-button--title {
+  width:var(--mira-title-action-size);
+  height:var(--mira-title-action-size);
+  border:0;
+  border-radius:var(--mira-button-radius);
+  padding:0;
+  background:transparent;
+  color:inherit;
+  cursor:pointer;
+  opacity:.6;
+}
+.mira-menu-button--title:is(:hover,:focus-visible,[aria-expanded="true"]) {
+  background:var(--mira-color-surface-hover);
+  opacity:1;
+}
+.mira-menu-button {
+  --mira-button-font-size:var(--mira-ellipsis-font-size,var(--mira-type-size-inherit));
+  --mira-button-line-height:var(--mira-ellipsis-line-height,normal);
+  display:grid;
+  place-items:center;
+  font-family:inherit;
+  font-weight:var(--mira-weight-regular);
+  letter-spacing:normal;
+}
+.mira-menu-button>.mira-menu-button__glyph {
+  display:block;
+  font:inherit;
+  line-height:inherit;
+}
+
+.mira-menu-button--compact {
+  --mira-ellipsis-font-size:var(--mira-type-size-annotation);
+  --mira-ellipsis-line-height:var(--mira-leading-glyph);
+  border:0;
+  border-radius:var(--mira-radius-small-control);
+  outline:0;
+  padding:2px 4px;
+  background:transparent;
+  box-shadow:none;
+  font-family:var(--mira-font-family-system);
+  font-weight:var(--mira-weight-emphasis);
+}
+.mira-menu-button--compact:is(:hover,:focus-visible,[aria-expanded="true"]) {
+  background:var(--mira-color-surface-highlight);
+}
+.mira-menu-button--on-row-hover {
+  width:23px;
+  height:var(--mira-height-submenu-trigger);
+  border:0;
+  border-radius:var(--mira-radius-field);
+  padding:0;
+  background:transparent;
+  color:inherit;
+  cursor:pointer;
+  opacity:.72;
+}
+.mira-nav-row:hover .mira-menu-button--on-row-hover,.mira-menu-button--on-row-hover:focus-visible {
+  opacity:.72;
+}
+.mira-menu-button--on-row-hover:hover,.mira-menu-button--on-row-hover[aria-expanded="true"] {
+  background:var(--mira-color-surface-highlight);
+  opacity:1;
+}
+.mira-menu-button--gear {
+  width:28px;
+  height:var(--mira-height-row-action);
+  display:grid;
+  place-items:center;
+  border:0;
+  padding:5px;
+  background:transparent;
+  color:inherit ;
+  opacity:.52;
+  cursor:pointer;
+}
+.mira-menu-button--gear:hover,.mira-menu-button--gear:focus-visible,.mira-menu-button--gear[aria-expanded="true"] {
+  opacity:.82;
+}
+.mira-menu-button--row {
+  width:25px;
+  border:0;
+  padding:2px 4px;
+  background:transparent;
+  color:inherit;
+  opacity:.42;
+  cursor:pointer;
+}
+.mira-menu-button--row:hover,.mira-menu-button--row:focus-visible,.mira-menu-button--row[aria-expanded="true"] {
+  opacity:.82;
+}
+
+.mira-menu-button--saved {opacity:.88}
+.mira-menu-button--saved:is(:hover,:focus-visible) {opacity:1}

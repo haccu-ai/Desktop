@@ -1,0 +1,113 @@
+/* vendor adaptation: stock DOM */
+.chat-screen .shimmer-text[data-local-ui-progress="true"] {
+  animation:none;
+  background:none;
+  color:var(--mira-color-text-muted);
+  -webkit-text-fill-color:currentColor;
+  font:var(--mira-type-control);
+  line-height:var(--mira-leading-field);
+}
+/* vendor adaptation: stock DOM */
+button[data-conversation-row] .animate-spin,button[data-conversation-row] [class*="animate-spin"],button[data-conversation-row] svg.lucide-loader,button[data-conversation-row] svg.lucide-loader-circle {
+  display:none;
+}
+/* Suppress the whole action frame, not just the legacy info buttons.
+   The vendor leaves an empty agentic container on Stop before any answer. */
+.chat-message-assistant[data-local-ui-turn-active="true"] :is(.info button, .local-ui-speaker-actions),
+.chat-message-assistant[data-local-ui-turn-active="true"] > .relative.h-6,
+.chat-message-assistant > .agentic-content:not(:has(> *)) ~ .relative.h-6 {
+  display:none;
+}
+/* vendor adaptation: stock DOM */
+.chat-message-assistant .markdown-content h1 {
+  margin:var(--mira-reply-heading-margin);
+  font-size:var(--mira-type-size-reply-heading);
+  line-height:var(--mira-leading-heading);
+}
+/* vendor adaptation: stock DOM */
+.chat-message-assistant .markdown-content h2 {
+  margin:var(--mira-reply-section-margin);
+  font-size:var(--mira-type-size-section);
+  line-height:var(--mira-leading-heading);
+}
+/* vendor adaptation: stock DOM */
+.chat-message-assistant .markdown-content h3,.chat-message-assistant .markdown-content h4,.chat-message-assistant .markdown-content h5,.chat-message-assistant .markdown-content h6 {
+  margin:var(--mira-reply-subheading-margin);
+  font-size:var(--mira-type-size-subheading);
+  line-height:var(--mira-leading-subheading);
+}
+/* vendor adaptation: stock DOM */
+.chat-message-assistant .markdown-content hr {
+  display:none;
+}
+/* vendor adaptation: stock DOM */
+form.conversation-chat-form textarea,.chat-message-user .text-md,.chat-message-assistant.text-md {
+  font-size:var(--mira-type-size-body);
+}
+/* vendor adaptation: stock DOM */
+form.conversation-chat-form .local-ui-composer-send[data-local-ui-empty="true"] {
+  opacity:var(--mira-send-idle-opacity);
+  background:var(--mira-color-surface-action);
+  color:var(--mira-color-text-muted);
+  cursor:default;
+}
+.local-ui-composer-footer [data-local-ui-roundel]::before,.local-ui-composer-footer [data-local-ui-roundel]:not([data-local-ui-tooltip])::after {
+  content:none;
+  display:none;
+}
+.local-ui-composer-footer #local-ui-export-button[data-local-ui-empty="true"] {
+  pointer-events:auto;
+  cursor:default;
+}
+/* The stock input wrapper clips descendants; shared composer tooltips must escape it. */
+/* vendor adaptation: stock DOM */
+form.conversation-chat-form > div:has(#local-ui-controls) {
+  overflow:visible;
+}
+html[data-local-ui-project-composer="true"] .local-ui-composer-footer {
+  z-index:var(--mira-z-composer-overlay);
+}
+html[data-local-ui-project-composer="true"] #local-ui-project-dialog {
+  bottom:var(--mira-composer-footer-height,0px);
+}
+/* vendor adaptation: stock DOM */
+html[data-local-ui-chat-route="true"] .chat-screen {
+  padding-bottom:var(--mira-composer-footer-height,0px);
+}
+/* vendor adaptation: stock DOM */
+.chat-message-assistant .info button:has(svg.lucide-whole-word),.chat-message-assistant .info button:has(svg.lucide-clock) {
+  display:none;
+}
+#local-ui-controls .local-ui-persona {
+  max-width:140px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  cursor:pointer;
+}
+#local-ui-controls .local-ui-persona {
+  overflow:visible;
+}
+.local-ui-collection-overview .local-ui-project-card-grid {
+  grid-template-columns:minmax(0,1fr);
+}
+.local-ui-collection-overview .local-ui-project-card {
+  width:100%;
+  max-width:none;
+}
+
+/* A collapsed reasoning/tool pair has no visible children, but its grid
+   wrapper still contributes a gap per turn. Keep turns with answer content. */
+.chat-message-assistant:not(.local-ui-show-activity) .agentic-content > .agentic-turn:has(> [data-collapsible-root]):not(:has(> :not([data-collapsible-root]))),
+.local-ui-speaker-marker-only,
+      .chat-message-assistant:not(.local-ui-show-activity) :is(.agentic-turn,.agentic-content)>[data-collapsible-root] {
+  display:none;
+}
+
+.local-ui-conference-toggle {
+  justify-self:start;
+  align-self:start;
+}
+.mira-dialog--provider .local-ui-right-pane-inline-form {
+  flex-wrap:wrap;
+}

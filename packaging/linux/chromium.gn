@@ -1,0 +1,15 @@
+is_debug = false
+is_component_build = false
+is_component_ffmpeg = true
+is_chrome_branded = false
+proprietary_codecs = false
+ffmpeg_branding = "Chromium"
+rtc_use_h264 = false
+media_use_openh264 = false
+media_use_rust_openh264 = false
+enable_widevine = false
+symbol_level = 0
+blink_symbol_level = 0
+use_remoteexec = false
+use_siso = false
+is_official_build = true

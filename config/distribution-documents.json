@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "documents": [
+    "README.md",
+    "USER-MANUAL.md",
+    "BUILD-AND-RELEASE.md",
+    "SECURITY.md",
+    "NOTICE.md"
+  ]
+}

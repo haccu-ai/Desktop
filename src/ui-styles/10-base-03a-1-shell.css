@@ -1,0 +1,75 @@
+/* vendor adaptation: stock DOM */
+button[data-conversation-row] [contenteditable="true"] {
+  outline:none;
+  cursor:text;
+  white-space:nowrap;
+  caret-color:currentColor;
+}
+/* vendor adaptation: stock DOM */
+.chat-message-assistant [data-collapsible-root] [data-collapsible-trigger] span.text-sm.font-medium {
+  color:var(--mira-color-text-muted);
+  font-size:var(--mira-type-size-annotation);
+  font-weight:var(--mira-weight-regular);
+}
+/* vendor adaptation: stock DOM */
+.chat-message-assistant [data-collapsible-root] .reasoning-content .markdown-content {
+  color:var(--mira-color-text-muted);
+  font-size:var(--mira-type-size-reasoning);
+  font-style:var(--mira-font-style-italic);
+}
+
+.mira-button--field-icon {
+  position:absolute;
+  top:50%;
+  right:8px;
+  width:24px;
+  height:var(--mira-height-compact-header);
+  display:grid;
+  place-items:center;
+  transform:translateY(-50%);
+}
+.mira-button--field-icon[data-visible="false"] .local-ui-secret-show,.mira-button--field-icon[data-visible="true"] .local-ui-secret-hide {
+  display:none;
+}
+
+.mira-button--direction {
+  display:grid;
+  place-items:center;
+  width:20px;
+  height:var(--mira-height-line-control);
+}
+.mira-button--direction[data-local-ui-tooltip]::after {
+  top:calc(100% + 4px);
+  bottom:auto;
+  left:auto;
+  right:0;
+  transform:none;
+}
+.mira-button--direction::before {
+  width:8px;
+  height:var(--mira-height-history-chevron);
+  transform:rotate(-45deg);
+}
+.mira-button--direction[data-direction="back"]::before {
+  transform:rotate(135deg);
+}
+
+.mira-button--direction.mira-button--tab-scroll {
+  position:relative;
+  z-index:var(--mira-z-raised);
+  flex:0 0 12px;
+  width:12px;
+  height:var(--mira-height-tab-strip);
+}
+.mira-button--direction.mira-button--tab-scroll[hidden] { display:none; }
+.mira-button--direction.mira-button--tab-scroll[data-direction="back"] {
+  position:absolute;
+  left:0;
+  bottom:0;
+}
+.mira-button--tab-scroll[data-direction="back"]:empty::before { transform:translateX(2px) scaleX(.85) rotate(135deg); }
+.mira-button--tab-scroll[data-direction="forward"]:empty::before { transform:translateX(-2px) scaleX(.85) rotate(-45deg); }
+.mira-button--direction.mira-button--tab-scroll[data-direction="back"]::after {
+  left:0;
+  right:auto;
+}

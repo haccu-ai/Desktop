@@ -1,0 +1,1 @@
+{"schema":"mira-documents-locked-producer-v1","scriptSha256":"28849e12625ddc8f23af05579dc82e90177ded57e06984ba2943f152662b5ede","materializer":["npm","ci","--omit=dev","--ignore-scripts","--no-audit","--no-fund","--registry=https://registry.npmjs.org"],"archive":"GNU tar sorted,posix,uid/gid0,mtime0,no atime/ctime,gzip","audit":"zero production npm advisories"}

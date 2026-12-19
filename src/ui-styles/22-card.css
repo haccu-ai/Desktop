@@ -1,0 +1,415 @@
+.mira-card {
+  position:relative;
+  min-width:0;
+  box-sizing:border-box;
+  transition:var(--mira-pane-item-transition);
+}
+/* A button row shares the card geometry and owns its own surface. */
+.mira-card:where(:not(.mira-button--row)) {
+  border-radius:var(--mira-pane-item-radius);
+  background:var(--mira-pane-item-background);
+  color:var(--mira-pane-item-color);
+  font:var(--mira-pane-item-font);
+}
+.mira-card:not(.mira-card--area) {
+  width:min(100%,var(--mira-pane-item-max-width));
+  justify-self:start;
+}
+.mira-card:where(:not(.mira-card--area,.mira-card--expanded)) {
+  height:var(--mira-pane-item-height);
+  min-height:var(--mira-pane-item-height);
+}
+.mira-card:not(.mira-card--area):not(.mira-card--expanded):where(:not(.mira-button--row)) {
+  padding:var(--mira-pane-item-padding);
+}
+.mira-card--expanded {
+  min-height:var(--mira-pane-item-height);
+  padding:var(--mira-pane-item-block-inset) 8px;
+}
+.mira-card:where(:not(.mira-button--row)):hover,.mira-card:where(:not(.mira-button--row)):focus-within {
+  background:var(--mira-pane-item-hover-background);
+}
+.mira-card--columns:not(.mira-card--inline-editor) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) min(33%,var(--mira-card-value-column-max)) var(--mira-card-action-column-width);
+  align-items:center;
+  column-gap:var(--mira-card-column-gap);
+}
+.mira-card--columns:has(>.mira-card__controls>.mira-card__action-column:only-child):not(.mira-card--inline-editor)>:first-child {
+  grid-column:1 / 3;
+}
+.mira-card--columns:not(.mira-card--inline-editor)>.mira-card__controls {
+  display:contents;
+}
+.mira-card--columns .mira-card__controls>.mira-picker__field {
+  grid-column:2;
+  grid-row:1;
+  justify-self:start;
+  max-width:100%;
+}
+.mira-card--columns .mira-card__controls>.mira-card__meta {
+  grid-column:2;
+  grid-row:1;
+  justify-self:start;
+  padding-inline-start:calc(var(--mira-line-control-padding-inline) + var(--mira-provider-action-label-inset));
+}
+.mira-card--columns .mira-card__controls>.mira-picker__field>button {
+  max-width:100%;
+  overflow:hidden;
+}
+.mira-card--columns .mira-card__controls>.mira-card__action-column {
+  grid-column:3;
+  grid-row:1;
+  justify-self:stretch;
+}
+.mira-card--columns .mira-card__controls>button {
+  grid-column:2;
+  justify-self:start;
+}
+
+.mira-card--choice-grid:not(.mira-card--inline-editor) {
+  grid-template-columns:var(--mira-choice-columns);
+  column-gap:0;
+  --mira-card-identity-columns:minmax(0,1fr) 136px;
+}
+.mira-card--choice-grid>.mira-card__controls>* {
+  grid-row:1;
+  display:grid;
+  place-items:center;
+}
+.mira-card--choice-grid>:first-child {
+  grid-column:1;
+  grid-row:1;
+}
+.mira-card--tree:not(.mira-card--inline-editor) {
+  grid-template-columns:minmax(0,1fr) 64px;
+  --mira-card-identity-columns:repeat(2,minmax(0,1fr));
+}
+.mira-card--tree>.mira-card__controls>* { justify-self:center; }
+.mira-card.mira-card--tree:not(.mira-card--area):not(.mira-card--expanded) {
+  padding-inline-start:var(--mira-tree-inset);
+}
+.mira-card--tree>.mira-picker__chevron {
+  position:absolute;
+  inset-inline-start:11px;
+  top:50%;
+  transform:translateY(-50%) rotate(45deg);
+}
+details[open]>summary>.mira-card--tree>.mira-picker__chevron {
+  transform:translateY(-50%) rotate(-45deg);
+}
+.mira-heading--disclosure>.mira-card--tree { flex:1; }
+.mira-card--choice-grid.mira-card--level-1 { margin-block-start:var(--mira-tree-gap); }
+.mira-card--level-1 { --mira-level-inset:var(--mira-tree-inset); }
+.mira-card--level-2 { --mira-level-inset:calc(2 * var(--mira-tree-inset)); }
+.mira-card:is(.mira-card--level-1,.mira-card--level-2):not(.mira-card--area) {
+  margin-inline-start:var(--mira-level-inset);
+  width:calc(min(100%,var(--mira-pane-item-max-width)) - var(--mira-level-inset));
+}
+:is(.mira-card--tree,.mira-card--choice-grid)>.mira-card__identity>.mira-card__meta {
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+/* Flexible paired text, paths and guided instructions opt in per card. */
+.mira-card:is(.mira-card--balanced,.mira-card--stacked,.mira-card--guided,.mira-card--tally) {
+  --mira-card-identity-columns:repeat(2,minmax(0,1fr));
+  height:auto;
+}
+.mira-card:is(.mira-card--balanced,.mira-card--stacked,.mira-card--guided,.mira-card--tally):not(:has(>.mira-card__controls>*))>:first-child {
+  grid-column:1 / -1;
+}
+.mira-card:is(.mira-card--balanced,.mira-card--stacked,.mira-card--guided) :is(.mira-card__meta,.mira-card__label),
+.mira-card--guided>:first-child {
+  min-width:0;
+  overflow:visible;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.mira-card.mira-card--stacked:not(.mira-card--area):not(.mira-card--expanded) {
+  --mira-card-identity-columns:minmax(0,1fr);
+  padding-block:var(--mira-detail-inset);
+}
+.mira-card--stacked>.mira-card__identity { row-gap:var(--mira-detail-gap); }
+.mira-card.mira-card--tally,
+.mira-dialog--narrow .mira-card.mira-card--balanced {
+  --mira-card-identity-columns:minmax(0,1fr) auto;
+}
+.mira-card--tally>.mira-card__identity>.mira-card__meta {
+  white-space:nowrap;
+  overflow:visible;
+  text-align:end;
+}
+.mira-card--nested {
+  --mira-provider-indent:16px;
+  margin-inline-start:var(--mira-provider-indent);
+  width:calc(100% - var(--mira-provider-indent));
+  max-width:calc(var(--mira-pane-item-max-width) - var(--mira-provider-indent));
+}
+.mira-card-group > .mira-card.mira-card--nested {
+  width:calc(min(100%,var(--mira-pane-item-max-width)) - var(--mira-provider-indent));
+}
+
+.mira-card-group {
+  display:grid;
+  gap:var(--mira-pane-list-gap);
+}
+.mira-card__label {
+  min-width:0;
+  overflow:hidden;
+  color:inherit;
+  font:inherit;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.mira-card__actions--inline {
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-form-actions);
+}
+.mira-card__identity {
+  min-width:0;
+  display:flex;
+  align-items:center;
+  gap:var(--mira-gap-toolbar);
+}
+
+.mira-card__identity--columns {
+  display:grid;
+  grid-template-columns:var(--mira-card-identity-columns,minmax(0,var(--mira-provider-label-column-width)) minmax(0,max-content));
+  column-gap:var(--mira-provider-status-column-gap);
+}
+.mira-card__identity--multiline>:is(.mira-card__label,.mira-card__meta) {
+  min-width:0;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.mira-card:has(>.mira-card__identity--columns) {
+  height:auto;
+  min-height:var(--mira-pane-item-height);
+}
+.mira-card__identity--columns:has(.mira-status__link) {
+  grid-template-columns:minmax(0,1fr) auto;
+}
+.mira-card__identity--line { --mira-card-identity-columns:fit-content(60%) minmax(0,1fr); column-gap:var(--mira-gap-form-group); }
+.mira-card__identity--columns > .mira-card__meta:empty { display:none; }
+.mira-card__identity--columns:has(.mira-card__meta:empty) {
+  grid-template-columns:minmax(0,1fr);
+}
+.mira-card__identity--flow {
+  display:flex;
+  flex-wrap:wrap;
+  column-gap:var(--mira-gap-pane-header);
+  row-gap:var(--mira-gap-field-stack);
+}
+/* Where the action column would force the name to wrap, give the name
+   the whole first row and keep both actions on the second. */
+.mira-card:has(>.mira-card__identity--flow) {
+  container:flowing-card / inline-size;
+}
+@container flowing-card (max-width:300px) {
+  .mira-card__identity--flow { display:contents; }
+  .mira-card__identity--flow>.mira-card__label { grid-column:1 / -1; }
+  .mira-card__identity--flow>.mira-card__meta { grid-column:1 / 3; }
+  .mira-card--columns .mira-card__controls>.mira-card__action-column { grid-row:2; }
+}
+.mira-card--disclosure {
+  min-width:0;
+  display:grid;
+  grid-auto-rows:max-content;
+  align-content:start;
+  gap:var(--mira-gap-card-content);
+  border:0;
+  border-radius:0;
+  padding:0;
+  background:transparent;
+  box-shadow:none;
+}
+.mira-card__disclosure-heading {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px 18px;
+  margin:0;
+  border-bottom:1px solid var(--mira-color-section-rule);
+  padding:0 0 12px;
+}
+.mira-card__disclosure-heading svg {
+  display:none;
+}
+.mira-card__disclosure-heading button svg {
+  width:14px;
+  height:var(--mira-height-small-icon);
+  display:block;
+}
+.mira-card__disclosure-heading [data-slot="badge"] {
+  border:0;
+  background:transparent;
+  color:var(--mira-color-text-muted);
+  font:var(--mira-type-caption);
+}
+.mira-card__disclosure-heading [data-slot="collapsible"] {
+  margin:0;
+}
+.mira-card__disclosure-heading [data-slot="collapsible-trigger"] {
+  min-height:var(--mira-height-line-control);
+  border:0;
+  padding:4px 6px;
+  background:transparent;
+  color:var(--mira-color-text-secondary);
+  font:var(--mira-type-caption);
+}
+.mira-card__disclosure-heading [data-slot="collapsible-content"] {
+  width:100%;
+}
+.mira-card--flat-header .mira-card__disclosure-heading {
+  border-bottom:0;
+  padding-bottom:0;
+}
+.mira-card__disclosure-body {
+  display:grid;
+  grid-auto-rows:max-content;
+  align-content:start;
+  gap:0;
+}
+.mira-card--empty-action {
+  display:none;
+}
+.mira-card--empty-action [data-slot="empty-header"] {
+  gap:var(--mira-gap-menu-stack);
+}
+.mira-card--empty-action [data-slot="empty-title"] {
+  color:var(--mira-color-text);
+  font:var(--mira-type-label-medium);
+}
+.mira-card--empty-action [data-slot="empty-content"] {
+  position:absolute;
+  inset:0;
+  max-width:none;
+}
+
+.mira-card__action-column {
+  flex:0 0 var(--mira-card-action-column-width);
+  min-width:0;
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  padding-inline-end:8px;
+}
+
+.mira-card--action {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  column-gap:var(--mira-gap-form-group);
+}
+
+.mira-card--action>h4 {
+  margin:0;
+  color:var(--mira-pane-item-color);
+  font:var(--mira-pane-item-font);
+}
+
+.mira-card--line {
+  padding-inline:var(--mira-line-control-padding-inline);
+  box-sizing:border-box;
+  margin-block:0 var(--mira-pane-list-gap);
+}
+
+.mira-stack .mira-card--line {
+  margin-block:0;
+}
+
+.mira-card__meta {
+  min-width:0;
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  flex:0 1 auto;
+  color:var(--mira-color-text-muted);
+  font:var(--mira-type-control);
+  white-space:nowrap;
+}
+
+.mira-card-group,.mira-card-group--separated {
+  margin-block-start:calc(2 * var(--mira-right-pane-label-gap));
+}
+
+.mira-card--line:is(label,[data-slot="label"]),.mira-card--line :is(label,[data-slot="label"]) {
+  color:var(--mira-pane-item-color);
+  font:var(--mira-pane-item-font);
+}
+
+.mira-card--with-badge>[data-slot="badge"] {
+  width:auto;
+  min-width:0;
+  max-width:100%;
+  display:block;
+  overflow:hidden;
+  border:0;
+  padding:0;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+.mira-choice-list .mira-card--line+.mira-card--line {
+  margin-top:0;
+}
+.mira-card--area {
+  --mira-ellipsis-font-size:var(--mira-type-size-row);
+  --mira-ellipsis-line-height:var(--mira-leading-card);
+  min-height:var(--mira-height-area-card);
+  border:1px solid var(--mira-color-card-outline);
+}
+.mira-card--area:hover {
+  border-color:var(--mira-color-action-outline);
+}
+.mira-card--inline-editor {
+  container-type:inline-size;
+  container-name:provider-editor;
+  grid-template-columns:calc(var(--mira-provider-label-column-width) + var(--mira-provider-status-column-gap)) minmax(0,1fr);
+  align-items:center;
+  column-gap:0;
+}
+.mira-card--inline-editor>.mira-card__identity {
+  margin-inline-end:16px;
+}
+.mira-card--inline-editor>.mira-action-row>:first-child {
+  min-width:0;
+  justify-self:start;
+}
+.mira-card--inline-editor .mira-button--text {
+  flex:0 0 auto;
+  align-self:center;
+  justify-self:auto;
+}
+@container provider-editor (max-width:520px) {
+  .mira-card--inline-editor {
+    grid-template-columns:minmax(0,1fr);
+    height:var(--mira-height-device-code-row);
+    min-height:var(--mira-height-device-code-row);
+    gap:var(--mira-gap-label-control);
+    padding-block:7px;
+  }
+}
+@container provider-editor (max-width:520px) {
+  .mira-card--inline-editor>.mira-card__identity {
+    margin-inline-end:0;
+  }
+}
+.mira-card--split-action {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:var(--mira-gap-form-group);
+}
+.mira-card--line:has(>input[type="number"]) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) max-content;
+  align-items:center;
+  column-gap:var(--mira-gap-form-group);
+}

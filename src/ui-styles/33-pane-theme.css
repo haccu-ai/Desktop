@@ -1,0 +1,33 @@
+.mira-page__theme {flex:none}
+.mira-page__theme-switch {
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  flex:none;
+  box-sizing:border-box;
+  inline-size:26px;
+  min-inline-size:0;
+  block-size:16px;
+  min-block-size:0;
+  padding:0;
+  border:1px solid currentColor;
+  border-radius:var(--mira-radius-pill);
+  background:transparent;
+  color:inherit;
+}
+.mira-page__theme-switch .mira-page__theme-switch__thumb {
+  position:absolute;
+  left:2px;
+  inline-size:11px;
+  block-size:11px;
+  pointer-events:none;
+  transition:transform .12s ease;
+}
+.mira-page__theme-switch[aria-checked="true"] .mira-page__theme-switch__thumb {transform:translateX(9px)}
+.mira-page__theme-switch[hidden] {display:none}
+.mira-page__theme--centre {margin-inline-start:auto}
+.mira-page__theme--reader {
+  margin-inline-start:max(8px,calc((100vw - var(--mira-content-left,0px)) / 2 - 70px));
+}
+.mira-page__theme-switch[aria-checked="true"] {background:var(--mira-switch-on);color:var(--mira-switch-ink)}
+.mira-page__theme-switch[aria-checked="true"] .mira-page__theme-switch__thumb {fill:currentColor}
