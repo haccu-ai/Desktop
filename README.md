@@ -1,5 +1,7 @@
 # HACCU Desktop
 
+**72b beta** · [Windows 11 x64 (.msi)](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.72b/HACCUDesktop_0.1.1.72b_amd64.msi) · [Linux x64 (.deb)](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.72b/HACCUDesktop_0.1.1.72b_amd64.deb) · [SHA256SUMS](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.72b/SHA256SUMS)
+
 HACCU Desktop first-party code is licensed under Apache 2.0; third-party components retain their own licences.
 
 HACCU Desktop lets you chat with local or hosted models, organise conversations and documents into projects, and ask several personas to discuss a question. It uses Pi and llama.cpp.
