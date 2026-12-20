@@ -14,6 +14,11 @@ function prompt(args) {
   if (result.error || ![0,1].includes(result.status)) throw Error('HACCU Desktop could not open the installation choices.');
   return result.status === 0 ? result.stdout.trim() : null;
 }
+export function reportSharedDataRoot({dataRoot, headless}) {
+  if (headless || process.platform === 'win32') return;
+  const text = 'HACCU can’t start because its data folder allows access by other users. Check the folder and its contents, then make it private before restarting HACCU.\n\n' + dataRoot;
+  spawnSync('zenity', ['--error', '--no-markup', '--title=HACCU Desktop', '--width=540', '--text='+text], {encoding:'utf8'});
+}
 export async function prepareLinuxInstallation({dataRoot, repoRoot, headless}) {
   const record = await optionalRead('/var/lib/mira-setup/installation');
   if (!record || process.env.MIRA_WINDOWS_BROWSER_HOST) return true;

@@ -84,42 +84,40 @@ static bool retire_group(pid_t p, int readyRead, int *status = nullptr) {
   kill(-p, SIGKILL);
   return wait_group_absent(p, 50, status);
 }
-static bool remove_marker(const char *path, const char *root, const char *nonce) {
-  struct stat a {
-  }, b{}, f{};
-  if (lstat(path, &a) || !S_ISREG(a.st_mode))
+// Pin the private directory for the whole operation, including fsync.
+// Linux has no unlink-by-fd; the owner's existing lease serializes writers.
+static bool remove_marker_at(int dir, const char *name, const char *root, const char *nonce) {
+  struct stat parent{}, file{}, current{};
+  if (fstat(dir, &parent) || parent.st_uid != geteuid() || (parent.st_mode & 0077))
     return false;
-  int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
-  if (fd < 0 || fstat(fd, &f)) {
-    if (fd >= 0)
-      close(fd);
+  int fd = openat(dir, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+  if (fd < 0)
     return false;
-  }
   std::string expected =
       std::string("MIRA_CONTAINMENT_DEBT_V1\nroot=") + root + "\nnonce=" + nonce + "\n";
-  std::string actual;
   char buf[256];
-  ssize_t n;
-  while ((n = read(fd, buf, sizeof buf)) > 0)
-    actual.append(buf, n);
+  bool match = !fstat(fd, &file) && S_ISREG(file.st_mode) && file.st_uid == geteuid() &&
+               file.st_nlink == 1 && expected.size() < sizeof buf &&
+               read(fd, buf, sizeof buf) == static_cast<ssize_t>(expected.size()) &&
+               !std::memcmp(buf, expected.data(), expected.size()) &&
+               !fstatat(dir, name, &current, AT_SYMLINK_NOFOLLOW) &&
+               current.st_dev == file.st_dev && current.st_ino == file.st_ino &&
+               !unlinkat(dir, name, 0);
   close(fd);
-  if (n < 0 || a.st_dev != f.st_dev || a.st_ino != f.st_ino || actual != expected ||
-      lstat(path, &b) || !S_ISREG(b.st_mode) || b.st_dev != a.st_dev || b.st_ino != a.st_ino)
-    return false;
-  if (unlink(path))
-    return false;
-  if (lstat(path, &b) == 0 || errno != ENOENT)
-    return false;
+  return match && fstatat(dir, name, &current, AT_SYMLINK_NOFOLLOW) == -1 &&
+         errno == ENOENT && !fsync(dir);
+}
+static bool remove_marker(const char *path, const char *root, const char *nonce) {
   std::string parent(path);
   auto slash = parent.rfind('/');
   if (slash == std::string::npos)
     return false;
   parent.resize(slash ? slash : 1);
-  int d = open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-  if (d < 0)
+  int dir = open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+  if (dir < 0)
     return false;
-  int ok = fsync(d) == 0;
-  close(d);
+  bool ok = remove_marker_at(dir, path + slash + 1, root, nonce);
+  close(dir);
   return ok;
 }
 static int supervise(pid_t owner, const char *marker, const char *root, const char *nonce,

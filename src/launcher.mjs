@@ -8,7 +8,7 @@ import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { atomicReplaceFile } from './lib/atomic-file.mjs';
 import { discoverDesktop } from './shims/desktop-discovery.mjs';
-import { prepareLinuxInstallation } from './shims/linux-install-choice.mjs';
+import * as installation from './shims/linux-install-choice.mjs';
 import { openDesktopWindow } from './shims/desktop-window.mjs';
 import { startStartupSplash } from './shims/startup-splash.mjs';
 
@@ -98,8 +98,12 @@ try {
   if (process.argv.slice(2).some(arg => arg !== '--no-browser')) throw Error('MIRA_LAUNCH_ARGUMENT_INVALID');
   await mkdir(dataRoot, { recursive: true, mode: 0o700 });
   const info = await lstat(dataRoot);
-  if (!info.isDirectory() || info.isSymbolicLink() || info.uid !== process.getuid() || (info.mode & 0o077)) throw Error('MIRA_DATA_ROOT_UNSAFE');
-  if (!await prepareLinuxInstallation({ dataRoot, repoRoot, headless:noBrowser })) process.exit(0);
+  if (!info.isDirectory() || info.isSymbolicLink() || info.uid !== process.getuid()) throw Error('MIRA_DATA_ROOT_UNSAFE');
+  if (info.mode & 0o077) {
+    installation.reportSharedDataRoot({ dataRoot, headless:noBrowser });
+    throw Error('MIRA_DATA_ROOT_UNSAFE');
+  }
+  if (!await installation.prepareLinuxInstallation({ dataRoot, repoRoot, headless:noBrowser })) process.exit(0);
   startup.signal.throwIfAborted();
   splash = startStartupSplash({ noBrowser });
   const existing = await discoverDesktop(dataRoot, launcherPath);

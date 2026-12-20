@@ -2,6 +2,15 @@ import { reportPassages } from "./report-passages.js";
 import { originalTitle } from "./tooltip-title.js";
 import { contributionBlocks, speakerActionRow } from "./persona-replies.js";
 
+// Only preserve ordinary web, mail and fragment destinations. Never let
+// destination punctuation terminate a generated Markdown link.
+export function reportLink(label, href) {
+  if (!href || !/^(?:https?:\/\/|mailto:|#)/i.test(href) || /[\s<>\\\x00-\x1f\x7f]/.test(href)) return label;
+  if (!href.startsWith("#") && !URL.canParse(href)) return label;
+  const destination = href.replaceAll("(", "%28").replaceAll(")", "%29");
+  return `[${label.trim().replace(/[\\[\]]/g, "\\$&")}](${destination})`;
+}
+
 // Capture only the selected transcript, independently of draft editing or delivery.
 export function createReportCapture(activeConversationRow) {
   const chatMessageElements = () => [...document.querySelectorAll(".chat-message-user,.chat-message-assistant")].filter((element) => !element.closest("dialog"));
@@ -20,7 +29,7 @@ export function createReportCapture(activeConversationRow) {
         const model = originalTitle(element);
         return model ? content + " · " + model : content;
       }
-      if (tag === "A" && content.trim()) { const href = element.getAttribute("href"); if (href && !href.startsWith("javascript:")) content = `[${content.trim()}](${href})`; }
+      if (tag === "A" && content.trim()) content = reportLink(content, element.getAttribute("href"));
       if (tag === "CODE" && content.trim()) content = `\`${content}\``;
       return blockTags.has(tag) ? `\n${content}\n` : content;
     };

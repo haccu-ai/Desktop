@@ -68,6 +68,14 @@ export async function openDesktopWindow(url, dataRoot, assertStarting, pickInput
   await mkdir(profile, { recursive: true, mode: 0o700 });
   const info = await lstat(profile);
   if (!info.isDirectory() || info.isSymbolicLink() || info.uid !== process.getuid()) throw Error('MIRA_BROWSER_PROFILE_UNSAFE');
+  // Chromium stores log-base-1.2 zoom in its Default partition. Seed only
+  // a new app profile; Chromium owns subsequent defaults and per-site zoom.
+  const initial = join(profile, 'Default');
+  if (await mkdir(initial, { recursive: true, mode: 0o700 })) {
+    const factor = process.env.MIRA_WINDOWS_BROWSER_HOST ? 1.10 : 0.90;
+    const partition = { default_zoom_level: { x: Math.log(factor) / Math.log(1.2) } };
+    await writeFile(join(initial, 'Preferences'), JSON.stringify({ partition }), { flag: 'wx', mode: 0o600 });
+  }
   const args = [`--app=${url}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--disable-session-crashed-bubble'];
   if (process.platform === "linux") args.push("--class=Haccu-desktop");
   if (!(await windowAlreadyRecorded(dataRoot))) {
