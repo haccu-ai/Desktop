@@ -309,11 +309,11 @@ export function createNativeFiles({
           return openSheet(path,signal,lease,true);
       }
       return desktop("mail", path, subject, signal, host);
-    }, { fileName });
+    }, { fileName, purpose:"mail" });
   }
   async function windowsShare(request, signal, lease) {
     const operationId = randomUUID();
-    const [supervisor,script] = await loadWindowsShare();
+    const [supervisor,script] = await loadWindowsShare(request.kind);
     lease?.assertCurrent();
     const encodedCommand = encodedRequest(script,{...request,operationId});
     const invoke = () => appProcess.runWindowsUiChild({operationId,supervisor,signal,encodedCommand});
@@ -374,7 +374,7 @@ export function createNativeFiles({
         if (destination === "sheet") return openSheet(target,signal,lease);
         const result = await windowsShare({kind:"share",destination,path:target},signal,lease);
         if (result.status === "mail") {
-          const [supervisor,script] = await loadWindowsUrlHost();
+          const [supervisor,script] = await loadWindowsUrlHost("mail");
           lease.assertCurrent();
           return dispatchShare(() => desktop("mail",target,subject,signal,{supervisor,script}));
         }

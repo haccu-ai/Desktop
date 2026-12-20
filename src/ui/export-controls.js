@@ -7,9 +7,12 @@ import {createAppModal} from "./dialogs.js";
 import {buildChoice, mountDropdowns} from "./style-central.js";
 // Style Central templates shared by the export dashboard and its dialog.
 // Brand glyphs from Simple Icons 14.15.0 (CC0).
-const apps = [["email","Email"],["whatsapp","WhatsApp"],["phone","Phone Link"],["telegram","Telegram"],["discord","Discord"],["x","X"],["reddit","Reddit"],["system","Choose app"]];
-const sheetNames = {"sheet-outlook":"Outlook","sheet-whatsapp":"WhatsApp","sheet-phone":"Phone Link"};
-const strokeApps = ["email","phone","system","reddit"];
+const apps = [["email","Email"],["whatsapp","WhatsApp"],["telegram","Telegram"],["discord","Discord"],["x","X"],["reddit","Reddit"],["system","Choose app"]];
+const sheetNames = {"sheet-outlook":"Outlook","sheet-whatsapp":"WhatsApp"};
+const phoneSheet = "sheet-phone";
+const phoneTooltip = "Choose Phone Link or My Phone to send the file to your phone.";
+const isSheet = route => route in sheetNames || route === phoneSheet;
+const strokeApps = ["email","system","reddit"];
 function appChoice([id,label],archive = false) {
   const input = buildChoice({surface:"native",className:"mira-choice--compact",
     type:"radio",
@@ -17,16 +20,19 @@ function appChoice([id,label],archive = false) {
   const glyph = iconMarkup("destination-" + id,{className:"mira-icon--share-app mira-icon--app-" + id + (strokeApps.includes(id) ? "" : " mira-icon--silhouette")});
   return `<label class="mira-tooltip--beside" data-local-ui-tooltip="${label}">${input.outerHTML}${glyph}</label>`;
 }
-// The generic chooser is offered only when no Windows share-sheet target exists.
+// Choose app opens the Phone Link sheet on Windows; the browser chooser is offered only when no legacy sheet target exists.
 function chooserRoute(available, format) {
+  if (available?.includes(phoneSheet)) return phoneSheet;
   if (available?.some(id => id in sheetNames)) return null;
   return canShareFormat(format) ? "system" : null;
+}
+function chooserTooltip(box, route) {
+  box.closest("label").dataset.localUiTooltip = route === phoneSheet ? phoneTooltip : box.getAttribute("aria-label");
 }
 function targetRoute(available,id,project = true) {
   const routes = {
     email:["email","sheet-outlook","app-email","web-email"],
-    whatsapp:["sheet-whatsapp","whatsapp","app-whatsapp","web-whatsapp"],
-    phone:["sheet-phone"]
+    whatsapp:["sheet-whatsapp","whatsapp","app-whatsapp","web-whatsapp"]
   }[id] || [id,"app-"+id,"web-"+id];
   return routes.find(route=>available?.includes(route) && (project || !/^(app|web)-/.test(route)));
 }
@@ -72,7 +78,7 @@ export function setupDestinations(dialog, changed) {
   function selected() {
     if (!sharing) return "save";
     const route = choices.find(box=>box.checked && !box.disabled)?.dataset.route;
-    return route in sheetNames ? "sheet" : route;
+    return isSheet(route) ? "sheet" : route;
   }
   function sheetName() {
     const route = sharing && choices.find(box=>box.checked && !box.disabled)?.dataset.route;
@@ -88,7 +94,7 @@ export function setupDestinations(dialog, changed) {
       box.dataset.route = route || "";
       box.disabled = !route;
       if (!route) box.checked = false;
-      if (id === "system" || id === "phone") box.closest("label").hidden = !route;
+      if (id === "system") { box.closest("label").hidden = !route; chooserTooltip(box,route); }
     }
     if (notify) changed();
   }
@@ -226,9 +232,9 @@ export function setupReportDestinations(dialog, ui) {
       box.dataset.route = next || id;
       box.disabled = !next;
       if (box.disabled) box.checked = false;
-      if (id === "phone") box.closest("label").hidden = !next;
     }
     system.closest("label").hidden = system.disabled;
+    chooserTooltip(system,system.dataset.route);
     refresh();
   }
   for (const mode of modes) mode.onclick = () => { sharing = mode.dataset.mode === "share"; refresh(); };
@@ -277,7 +283,7 @@ export function setupReportDestinations(dialog, ui) {
     for (const box of apps) box.checked = false;
     availability();
   }
-  return {reset, selected, partial, explain, clear, sheetName:()=>sheetNames[selected()[0]], save:() => !sharing};
+  return {reset, selected, partial, explain, clear, sheetName:()=>sheetNames[selected()[0]], sheet:()=>isSheet(selected()[0]), save:() => !sharing};
 }
 
 export function renderProjectCopies(exportFormatDialog,owners,ui) {

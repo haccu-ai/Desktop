@@ -211,8 +211,8 @@ export function createExports({
     const selected = destinationUi.selected();
     const reddit = selected.some(id => id === "web-reddit" || id === "app-reddit");
     const x = selected.includes("web-x");
-    const sheet = destinationUi.sheetName();
-    const apps = sheet ? ["sheet"] : selected;
+    const sheetCue = destinationUi.sheetName();
+    const apps = destinationUi.sheet() ? ["sheet"] : selected;
     if (createButton.disabled || !exportFormatDialog.open || (!saveAs && !apps.length)) return;
     const system = apps.includes("system");
     const revision = dialogRevision;
@@ -238,8 +238,8 @@ export function createExports({
           await announce(status, ui("export.postReady"));
           if (!current()) return;
         }
-        if (sheet) {
-          await announce(status, ui("export.chooseWindows",{app:sheet}));
+        if (sheetCue) {
+          await announce(status, ui("export.chooseWindows",{app:sheetCue}));
           if (!current()) return;
         } else status.textContent = ui("export.creating",{format:format.parentElement.textContent.trim()});
         awaitingHandoff = Boolean(body.destinations);

@@ -21,6 +21,7 @@ async function hasExecutable(entry, env) {
 export async function linuxTargets({home = homedir(), env = process.env, defaultMail} = {}) {
   const targets = new Map();
   const dirs = [env.XDG_DATA_HOME || join(home,".local/share"), ...(env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":")];
+  const mail = (await defaultMail?.().catch(() => "") || "").trim();
   for (const root of dirs) {
     const dir = join(root,"Thunar/sendto");
     for (const name of await readdir(dir).catch(() => [])) {
@@ -30,19 +31,42 @@ export async function linuxTargets({home = homedir(), env = process.env, default
       if (!/^Type=Application\s*$/m.test(entry) || !/^Exec=.*%[fFuU]/m.test(entry) || /^Hidden=true/m.test(entry)) continue;
       const label = /^Name=(.+)$/m.exec(entry)?.[1]?.trim().toLowerCase() || "";
       const id = targetIds.find(id => label === id || label.startsWith(id+" ") || label.endsWith(" "+id));
+      if (id === "email" && mail) continue;
       if (id && !targets.has(id) && await hasExecutable(entry,env)) targets.set(id,{desktop:path});
     }
   }
-  const mail = await defaultMail?.().catch(() => "");
-  if (/thunderbird/i.test(mail || "")) {
-    for (const dir of [join(home,".thunderbird"),join(home,"snap/thunderbird/common/.thunderbird"),join(home,".var/app/org.mozilla.Thunderbird/.thunderbird")]) {
-      for (const name of await readdir(dir).catch(() => [])) {
-        const prefs = await readFile(join(dir,name,"prefs.js"),"utf8").catch(() => "");
-        if (/user_pref\("mail\.identity\.id\d+\.useremail",\s*"[^"]+@/.test(prefs)) targets.set("email",{mail:true});
-      }
+  if (mail && await attachmentMailClient(mail,dirs,env) && await hasMailAccount(home)) targets.set("email",{mail:true});
+  return targets;
+}
+// Inspect registrations only. Leave invocation to xdg-email, including
+// vendor-packaged Thunderbird launchers. Never execute a desktop entry here.
+async function attachmentMailClient(desktopId, dirs, env) {
+  if (desktopId !== basename(desktopId) || !desktopId.endsWith(".desktop")) return false;
+  for (const root of dirs) {
+    const entry = (await readFile(join(root,"applications",desktopId),"utf8").catch(() => "")).split("[Desktop Entry]")[1]?.split(/^\[/m)[0];
+    if (!entry) continue;
+    if (!/^Type=Application\s*$/m.test(entry) || /^Hidden=true/m.test(entry) || !/^MimeType=(?:.*;)?x-scheme-handler\/mailto(?:;|\s*$)/m.test(entry)) return false;
+    const exec = /^Exec=(.+)$/m.exec(entry)?.[1] || "";
+    const command = /^(?:"([^"]+)"|(\S+))/.exec(exec)?.slice(1).find(Boolean);
+    if (!command || !(await hasExecutable(entry,env))) return false;
+    if (/^(?:thunderbird|icedove)(?:-bin)?$/.test(basename(command))) return true;
+    if (desktopId === "thunderbird_thunderbird.desktop" && basename(command) === "env") {
+      const snap = /^(?:\/usr\/bin\/)?env\s+(?:\w+=\S+\s+)+(\/snap\/bin\/thunderbird)(?:\s|$)/.exec(exec);
+      return Boolean(snap && await hasExecutable("Exec="+snap[1],env));
+    }
+    return desktopId === "org.mozilla.Thunderbird.desktop" && basename(command) === "flatpak" &&
+      /\srun\s+(?:--\S+\s+)*org\.mozilla\.Thunderbird(?:\s|$)/.test(exec);
+  }
+  return false;
+}
+async function hasMailAccount(home) {
+  for (const dir of [join(home,".thunderbird"),join(home,".icedove"),join(home,"snap/thunderbird/common/.thunderbird"),join(home,".var/app/org.mozilla.Thunderbird/.thunderbird")]) {
+    for (const name of await readdir(dir).catch(() => [])) {
+      const prefs = await readFile(join(dir,name,"prefs.js"),"utf8").catch(() => "");
+      if (/user_pref\("mail\.identity\.id\d+\.useremail",\s*"[^"]+@/.test(prefs)) return true;
     }
   }
-  return targets;
+  return false;
 }
 // Artifact storage uses the extensionless leaf "content". Only give the
 // disposable copy a shell association. Never rename the source.
@@ -66,10 +90,10 @@ export async function revealSource({action, assertFileAction, platform, appProce
   return desktop("reveal-source",target,null,signal,{supervisor,script});
 }
 
-export async function sourceTarget({lease, signal, platform, appProcess, loadWindowsUrlHost, fileName}) {
+export async function sourceTarget({lease, signal, platform, appProcess, loadWindowsUrlHost, fileName, purpose}) {
   let target = lease.path, host;
   if (platform === "wsl" && loadWindowsUrlHost) {
-    const [supervisor, script] = await loadWindowsUrlHost();
+    const [supervisor, script] = await loadWindowsUrlHost(purpose);
     host = { supervisor, script };
     lease.assertCurrent();
     target = await namedAttachment(target, desktopSourceName(fileName));

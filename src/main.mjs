@@ -1,8 +1,8 @@
 import { resolveWindowsUiSupervisor } from "./shims/windows-search-browser.mjs";
 import { assertSearchBrowserSettled } from "./shims/search-browser-process.mjs";
-import { resolve, dirname, join } from "node:path";
+import { resolve, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { windowsHelper } from "./shims/windows-helpers.mjs";
 import { fileURLToPath } from "node:url";
 import { resolvePiStoreAdmission } from "./runtime/pi-store-admission.mjs";
 import { createModelLibrary, prepareLibraryDirectory } from "./plugins/local-runtime/model-library.mjs";
@@ -162,13 +162,13 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     const windowsHost = process.env.MIRA_WINDOWS_BROWSER_HOST;
     const loadWindowsHostScript = windowsHost ? (name) => Promise.all([
       resolveWindowsUiSupervisor({ repoRoot, hostRoot: windowsHost }),
-      Promise.all(["windows-window-owner.ps1", name].map(file => readFile(join(repoRoot, "src/shims", file), "utf8"))).then(parts => parts.join("\n")),
+      windowsHelper(repoRoot,name),
     ]) : undefined;
-    const loadWindowsDialog = loadWindowsHostScript && (() => loadWindowsHostScript("windows-dialog.ps1"));
+    const loadWindowsDialog = loadWindowsHostScript && (() => loadWindowsHostScript("dialog"));
     composition = createPhase4Composition({ repoRoot, dataRoot, app, artifacts: verified, incarnationId, signal: abortSignal, llamaArtifact, ffmpegArtifact,
-      loadWindowsShare: windowsHost && (() => Promise.all([resolveWindowsUiSupervisor({repoRoot,hostRoot:windowsHost}),readFile(join(repoRoot,"src/shims/windows-share.ps1"),"utf8")])),
-      loadWindowsDialog, loadWindowsUrlHost: loadWindowsHostScript && (() => loadWindowsHostScript("windows-desktop.ps1")),
-      loadWindowsImportDesktop: loadWindowsHostScript && (() => loadWindowsHostScript("windows-import-desktop.ps1")) });
+      loadWindowsShare: loadWindowsHostScript && (kind => loadWindowsHostScript(kind === "share-list" ? "share-list" : "share")),
+      loadWindowsDialog, loadWindowsUrlHost: loadWindowsHostScript && (kind => loadWindowsHostScript(kind === "mail" ? "mail" : "desktop")),
+      loadWindowsImportDesktop: loadWindowsHostScript && (() => loadWindowsHostScript("imports")) });
     if (hostCommandCapabilities) orderInvalid();
     const commandCapabilities = composition.services.hostShield.commandCapabilities;
     if (!commandCapabilities?.consumeLaunch || !commandCapabilities?.observeBwrapCommand || !commandCapabilities?.bwrapLifetimeLayout) orderInvalid();

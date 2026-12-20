@@ -70,24 +70,19 @@ public static class MiraShare {
     $build.CompiledAssembly.GetType('MiraShare')::Show($Path)
 }
 
-# These describe choices Windows can offer, never individually callable destinations.
+# Only advertise the phone handoff while the user's installed receiver is running.
 $sheet = @()
-foreach ($entry in @(
-    @('sheet-outlook','Microsoft.OutlookForWindows','8wekyb3d8bbwe'),
-    @('sheet-whatsapp','5319275A.WhatsAppDesktop','cv1g1gvanyjgm'),
-    @('sheet-phone','Microsoft.YourPhone','8wekyb3d8bbwe')
-)) {
+if (Get-Process -Name PhoneExperienceHost -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq [Diagnostics.Process]::GetCurrentProcess().SessionId }) {
     try {
-        $package = Get-AppxPackage -Name $entry[1] -ErrorAction Stop
-        if ($package.PackageFamilyName -cne ($entry[1]+'_'+$entry[2])) { continue }
-        $manifest = Get-AppxPackageManifest $package -ErrorAction Stop
-        if ($manifest.SelectSingleNode("//*[local-name()='Extension' and @Category='windows.shareTarget']//*[local-name()='SupportsAnyFileType']")) {
-            $sheet += $entry[0]
+        $package = Get-AppxPackage -Name Microsoft.YourPhone -ErrorAction Stop
+        if ($package.PackageFamilyName -ceq 'Microsoft.YourPhone_8wekyb3d8bbwe' -and
+            (Get-AppxPackageManifest $package).SelectSingleNode("//*[local-name()='Extension' and @Category='windows.shareTarget']//*[local-name()='SupportsAnyFileType']")) {
+            $sheet += 'sheet-phone'
         }
-    } catch { continue }
+    } catch { }
 }
 # Non-activating native counterpart of the startup card. Do not claim delivery.
-function Show-DiscordPaste([string]$Path) {
+function Show-FilePaste([string]$Path, [bool]$whatsapp) {
     Add-Type -AssemblyName PresentationFramework
     $window = [Windows.Window]::new()
     try {
@@ -113,7 +108,8 @@ function Show-DiscordPaste([string]$Path) {
             $card.BorderBrush = [Windows.Media.Brushes]::DimGray
             $label.Foreground = [Windows.Media.Brushes]::WhiteSmoke
         }
-        $label.Text = 'Your file has been copied to the clipboard. Please choose the recipient in Discord and paste the file.'
+        $label.Text = if ($whatsapp) { 'Your file is ready. Choose a recipient and paste with Ctrl+V.' }
+        else { 'Your file has been copied to the clipboard. Please choose the recipient in Discord and paste the file.' }
         $label.TextWrapping = 'Wrap'
         $label.MaxWidth = 340
         $panel = [Windows.Controls.StackPanel]::new()
@@ -150,7 +146,7 @@ foreach ($item in Get-ChildItem -LiteralPath $folder -Filter '*.lnk' -ErrorActio
         }
     }
 }
-# Exact registrations only. A real SendTo attachment handler takes precedence.
+# Exact registrations only. Prefer verified WhatsApp and default mail over SendTo.
 $apps = @{whatsapp='5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App';reddit='redditTV.Reddit_99kbdge22ed1a!App';discord='com.squirrel.Discord.Discord'}
 try { $installed = @(Get-StartApps) } catch { $installed = @() }
 foreach ($id in $apps.Keys) {
@@ -159,16 +155,21 @@ foreach ($id in $apps.Keys) {
         $targets[$key] = 'shell:AppsFolder\' + $apps[$id]
     }
 }
-# Outlook creates an account entry in a configured MAPI profile.
-$profiles = 'HKCU:\Software\Microsoft\Office\16.0\Outlook\Profiles'
-foreach ($profile in Get-ChildItem $profiles -ErrorAction SilentlyContinue) {
-    $accounts = Join-Path $profile.PSPath '9375CFF0413111d3B88A00104B2A6676'
-    if (Get-ChildItem $accounts -ErrorAction SilentlyContinue | Where-Object { $_.GetValue('Account Name') }) { $targets['email'] = 'MAPI' }
+# Prefer the registered Windows client over an unverified SendTo association.
+if ($targets['app-whatsapp'] -or $targets['whatsapp']) {
+    $wa = @(Get-AppxPackage -Name '5319275A.WhatsAppDesktop' -ErrorAction SilentlyContinue |
+        Where-Object { $_.PackageFamilyName -ceq '5319275A.WhatsAppDesktop_cv1g1gvanyjgm' -and $_.InstallLocation })
+    if ($wa.Count -eq 1 -and @($installed | Where-Object { $_.AppID -ceq $apps.whatsapp }).Count -eq 1) {
+        $targets.Remove('app-whatsapp')
+        $targets.whatsapp = 'shell:AppsFolder\' + $apps.whatsapp
+    }
 }
+$targets.Remove('email')
+if ($miraRequest.kind -ne 'share-list' -or (Get-MiraMailClient)) { $targets['email'] = 'mail-client' }
 if ($miraRequest.kind -eq 'share-list') {
     $reply = @{operationId=$miraRequest.operationId;targets=(@($targets.Keys) + $sheet)}
 } elseif ($miraRequest.kind -ceq 'share' -and $miraRequest.destination -ceq 'sheet') {
-    if (!$sheet.Count -or ($miraRequest.requireOutlook -and $sheet -cnotcontains 'sheet-outlook')) { throw 'The recipient is unavailable' }
+    if (!$sheet.Count -or $miraRequest.requireOutlook) { throw 'The recipient is unavailable' }
     $status = Show-MiraShare $miraRequest.path
     $reply = @{operationId=$miraRequest.operationId;status=$status}
 } elseif ($miraRequest.kind -eq 'launch-app') {
@@ -180,28 +181,69 @@ if ($miraRequest.kind -eq 'share-list') {
     if ($miraRequest.destination -like 'app-*') { throw 'The recipient is unavailable' }
     $destination = $targets[$miraRequest.destination]
     if (!$destination) { throw 'The recipient is unavailable' }
-    if ($destination -ceq 'shell:AppsFolder\com.squirrel.Discord.Discord') {
+    $isWhatsApp = $destination -ceq ('shell:AppsFolder\' + $apps.whatsapp)
+    if ($isWhatsApp -or $destination -ceq 'shell:AppsFolder\com.squirrel.Discord.Discord') {
         if (![IO.File]::Exists($miraRequest.path)) { throw 'Missing attachment' }
         Add-Type -AssemblyName System.Windows.Forms
         $files = [Collections.Specialized.StringCollection]::new()
         [void]$files.Add($miraRequest.path)
         [Windows.Forms.Clipboard]::SetFileDropList($files)
-        Add-Type -Namespace Mira -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);'
+        Add-Type -Namespace Mira -Name Win -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+[DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
+[DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+[DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+[DllImport("user32.dll")] static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int size);
+delegate bool Visit(IntPtr h, IntPtr data);
+[DllImport("user32.dll")] static extern bool EnumWindows(Visit visit, IntPtr data);
+public static bool Owned(IntPtr h, int id) {
+    int pid;
+    return GetWindowThreadProcessId(h, out pid) != 0 && pid == id;
+}
+// Hidden Electron windows have no Process.MainWindowHandle. Restore only
+// a unique, minimized, unowned window of the already verified client.
+public static bool Restore(int[] ids) {
+    IntPtr found = IntPtr.Zero;
+    int owner = 0;
+    if (!EnumWindows(delegate(IntPtr h, IntPtr unused) {
+        int pid;
+        if (!IsIconic(h) || GetWindow(h, 4) != IntPtr.Zero ||
+            GetWindowThreadProcessId(h, out pid) == 0 || Array.IndexOf(ids, pid) < 0) return true;
+        var name = new System.Text.StringBuilder(128);
+        GetClassName(h, name, name.Capacity);
+        if (name.ToString() != "Chrome_WidgetWin_1") return true;
+        if (found != IntPtr.Zero) return false;
+        found = h; owner = pid;
+        return true;
+    }, IntPtr.Zero)) return false;
+    return found != IntPtr.Zero && Owned(found, owner) && IsIconic(found) && ShowWindowAsync(found, 9);
+}
+'@
         $held = { try { $now = [Windows.Forms.Clipboard]::GetFileDropList(); $now.Count -eq 1 -and $now[0] -ceq $miraRequest.path } catch { $false } }
         (New-Object -ComObject Shell.Application).ShellExecute($destination)
         # Only a visible window of the registered per-user client counts; never replay the launch.
         $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
-        $root = (Join-Path $env:LOCALAPPDATA 'Discord') + '\'
+        $processName = if ($isWhatsApp) { 'WhatsApp.Root' } else { 'Discord' }
+        $root = if ($isWhatsApp) { $wa[0].InstallLocation + '\' } else { (Join-Path $env:LOCALAPPDATA 'Discord') + '\' }
         $deadline = [DateTime]::UtcNow.AddSeconds(8)
+        $restored = $false
         do {
-            $client = @(Get-Process -Name Discord -ErrorAction SilentlyContinue | Where-Object {
-                $_.SessionId -eq $session -and $_.MainWindowHandle -ne 0 -and [Mira.Win]::IsWindowVisible($_.MainWindowHandle) -and
-                $_.Path -and $_.Path.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) })
+            $clients = @(Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object {
+                $_.SessionId -eq $session -and $_.Path -and $_.Path.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) })
+            $client = @($clients | Where-Object {
+                $_.MainWindowHandle -ne 0 -and [Mira.Win]::IsWindowVisible($_.MainWindowHandle) -and
+                ![Mira.Win]::IsIconic($_.MainWindowHandle) })
             if ($client.Count) { break }
+            if (!$isWhatsApp -and !$restored -and $clients.Count -and (& $held)) {
+                $restored = [Mira.Win]::Restore([int[]]$clients.Id)
+            }
             Start-Sleep -Milliseconds 100
         } while ([DateTime]::UtcNow -lt $deadline)
         $status = 'uncertain'
-        if ($client.Count -eq 1) {
+        if ($client.Count -eq 1 -and [Mira.Win]::Owned($client[0].MainWindowHandle, $client[0].Id)) {
             $handle = $client[0].MainWindowHandle
             [void]$shortcuts.AppActivate($client[0].Id)
             if ([Mira.Win]::GetForegroundWindow() -ne $handle) { [void][Mira.Win]::SetForegroundWindow($handle) }
@@ -209,8 +251,8 @@ if ($miraRequest.kind -eq 'share-list') {
             while ([Mira.Win]::GetForegroundWindow() -ne $handle -and [DateTime]::UtcNow -lt $focusDeadline) { Start-Sleep -Milliseconds 50 }
             if ([Mira.Win]::GetForegroundWindow() -eq $handle -and (& $held)) { $status = 'handed-off' }
         }
-        if ($status -ceq 'handed-off') { Show-DiscordPaste $miraRequest.path }
-    } elseif ($destination -eq 'MAPI') { $status = 'mail' }
+        if ($status -ceq 'handed-off') { Show-FilePaste $miraRequest.path $isWhatsApp }
+    } elseif ($destination -eq 'mail-client') { $status = 'mail' }
     else {
         $shell = New-Object -ComObject Shell.Application
         $shell.ShellExecute($destination, ('"'+$miraRequest.path+'"'), '', 'open', 1)
