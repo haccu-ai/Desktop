@@ -495,3 +495,4 @@
   border-radius:50%;
   background:currentColor;
 }
+.mira-field-group--inline-search>.mira-button { position:relative; z-index:var(--mira-z-raised); }

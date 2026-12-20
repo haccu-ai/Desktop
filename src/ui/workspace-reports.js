@@ -1,3 +1,4 @@
+import { showWorkspaceSearch } from "./workspace-search.js";
 import { reportStorage } from "./report-storage.js";
 import { editSelectionReport, projectEvidence, resolveEvidence, showProjectReports } from "./project-review-reports.js";
 import { showProjectNotes } from "./project-review-notes.js";
@@ -57,7 +58,9 @@ export function createWorkspaceReports({modelFor, showReportBuilder, openExportF
     request?.abort();
     const context = {ownerKind: singular[work.kind], label: work.record.name};
     try {
-      if (work.passages) {
+      if (work.section === "search") {
+        await showWorkspaceSearch({...work,items:scoped(work),scope:storageScope(work),openDraft:draft=>open(work,{draft})});
+      } else if (work.passages) {
         await open(work, {passages: work.passages, title: work.title});
       } else if (work.section === "reports") {
         showProjectReports(work.host, reportStorage(storageScope(work), []), work.record.name,

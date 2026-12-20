@@ -270,3 +270,17 @@ textarea.mira-field.mira-field--resizable {
 
 /* Leave room for the Default placeholder and fractional sampling values. */
 .mira-field.mira-field--decimal {width:11ch}
+
+.mira-field-group--inline-search {
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  flex:none;
+}
+.mira-field-group--inline-search>.mira-field-group--search {
+  position:absolute;
+  inset-inline-end:0;
+  padding-inline-end:var(--mira-height-area-control);
+  z-index:var(--mira-z-raised);
+}
+.mira-field-group--trailing {margin-inline-start:auto}

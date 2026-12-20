@@ -178,7 +178,9 @@
   --mira-floating-radius:var(--mira-radius-9);
   --mira-floating-shadow:0 8px 24px #0007;
   --mira-pane-list-gap:var(--mira-space-2);
-  --mira-pane-item-max-width:750px;
+  /* Follow the native composer’s max-w-3xl column. */
+  --mira-pane-item-max-width:var(--container-3xl,48rem);
+  --mira-column-inset:max(8px,var(--mira-scrollbar-size,0px));
   --mira-pane-item-height:var(--mira-size-30);
   --mira-pane-item-padding:0 8px;
   --mira-pane-item-block-inset:7px;
@@ -217,7 +219,6 @@
   --mira-right-pane-title-icon-size:20px;
   --mira-shield-glyph-visual-scale:1.125;
   --mira-right-pane-background:Canvas;
-  --mira-right-pane-width:900px;
   --mira-right-pane-inline-padding:34px;
   --mira-right-pane-top-padding:30px;
   --mira-right-pane-bottom-padding:70px;

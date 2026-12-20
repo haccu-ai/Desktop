@@ -70,11 +70,11 @@ function createAreaCards({
 export function createAreaPages({ui, uiHtml, createHouseSelect}) {
   const area = (name, icon, title, action, search) => createAreaOverview({
     id:"local-ui-" + name + "-overview", icon, title:uiHtml(title), action:ui(action), addTooltip:ui("overview.addNew"),
-    search:search && uiHtml(search), inlineSearch:name === "threads", uiHtml, createHouseSelect
+    search:ui(search), uiHtml, createHouseSelect
   });
   const projectsOverviewPage = area("projects", "projects", "navigation.projects", "project.newAction", "project.search");
   const portfoliosOverviewPage = area("portfolios", "portfolios", "navigation.portfolios", "overview.newPortfolio", "overview.searchPortfolios");
-  const personasOverviewPage = area("personas", "personas", "navigation.personas", "overview.newPersona");
+  const personasOverviewPage = area("personas", "personas", "navigation.personas", "overview.newPersona", "overview.searchPersonas");
   const librariesOverviewPage = area("libraries", "sources", "navigation.sharedSources", "overview.newSharedSource", "overview.searchSharedSources");
   const threadsOverviewPage = area("threads", "threads", "navigation.allThreads", "overview.newThread", "overview.searchThreads");
   return {projectsOverviewPage, portfoliosOverviewPage, personasOverviewPage, librariesOverviewPage, threadsOverviewPage};

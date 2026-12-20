@@ -1,3 +1,4 @@
+import { searchProject } from "./workspace-search.js";
 import { buildDisclosureSummary } from "./control-dropdown.js";
 import { buildHeading } from "./control-heading.js";
 import { buildButton, buildDialogActions, buildListRow, buildChoice, buildStatus, buildTextField } from "./style-central.js";
@@ -375,6 +376,8 @@ export function createReportSession({
       const signal = reportRequest.signal;
       projectReports.replaceChildren();
 
+      if (section === "search") return await searchProject({project,host:projectReports,signal,api,query:headingTag,
+        reviewSources,visitItem,openDraft:draft=>openReport(null,project,{draft})});
       const items = await reviewSources(project,signal,section);
       if (signal.aborted) return;
       const close = () => selectProjectSection(section);

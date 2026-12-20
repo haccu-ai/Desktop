@@ -146,8 +146,6 @@
   justify-self:center;
 }
 .mira-form__sections {
-  /* Section lists must keep their native scrollbar inside the tab panel. */
-  --mira-scrollbar-size:0px;
   width:100%;
   display:grid;
   gap:var(--mira-gap-editor-columns);
@@ -231,4 +229,12 @@
 .mira-form__actions--compact:not(.mira-dialog-actions) {
   justify-content:flex-start;
   flex-wrap:wrap;
+}
+
+/* Panel padding contains the native list gutter without shifting the content
+   column, its centred drop target, or the shared heading and tabs. */
+.mira-form__sections>.mira-form__panel {
+  margin-inline:calc(-1 * var(--mira-scrollbar-size,0px));
+  padding-inline:var(--mira-scrollbar-size,0px);
+  min-width:0;
 }

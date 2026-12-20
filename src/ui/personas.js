@@ -180,7 +180,7 @@ export function createPersonaPresentation({ openMessageDialog, savedWorkspace, s
       return;
     }
     const onSelect = (name) => {
-      active = { id: persona.id, section: name };
+      if (name !== "search") active = { id: persona.id, section: name };
       actions.hidden = personaError.hidden = !["instructions", "model"].includes(name);
       if (name === "sources") void sourcePanel.refresh(); else sourcePanel.invalidate();
     };
@@ -251,7 +251,7 @@ export function createPersonaEditorSurface(uiHtml, ui) {
       <div class="mira-dialog__body mira-page__shell--conversation local-ui-persona-panel">
         ${workspaceHeading(uiHtml, {title:uiHtml("persona.new"), about:ui("persona.about"), helpId:"local-ui-persona-manage-help", help:uiHtml("persona.manageHelp")})}
         <div class="mira-form__sections local-ui-persona-layout">
-          <form class="mira-form--new local-ui-create-form local-ui-persona-form" novalidate>
+          <form class="mira-form__panel mira-form--new local-ui-create-form local-ui-persona-form" novalidate>
             <input type="hidden" name="id">
             <label><span>${uiHtml("persona.title")}<span class="mira-field__required" aria-hidden="true">*</span></span>${textFieldMarkup({placeholder:ui("persona.titlePlaceholder")}, {"name":"title","maxlength":"80","required":""})}</label>
             ${descriptionFieldMarkup({id:"local-ui-persona-description", label:uiHtml("persona.instructions"), required:true, options:{placeholder:ui("persona.instructionsPlaceholder")}, attributes:{name:"instructions", maxlength:"20000", required:"", rows:"12"}})}

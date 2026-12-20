@@ -1,3 +1,4 @@
+import { headingSearch } from "./workspace-search.js";
 import { generationStopButton } from "./response-view.js";
 import { annotationPair } from "./annotation-controls.js";
 import { reportPassages } from "./report-builder.js";
@@ -12,6 +13,9 @@ export function annotateHeading(title,kind,record) {
   const previous = line.nextElementSibling;
   if (previous?.matches("[data-heading-editor]") && previous.nextElementSibling?.matches("[data-heading-tags]")) previous.nextElementSibling.remove();
   if (line.nextElementSibling?.matches("[data-heading-editor]")) line.nextElementSibling.remove();
+  const search = line.querySelector(":scope > .mira-field-group--inline-search");
+  const owner = record && JSON.stringify([kind,record.id]);
+  if (search && search.dataset.searchOwner !== owner) search.remove();
   if (!record) return;
   const slot = document.createElement("div");
   slot.dataset.headingEditor = "";
@@ -27,9 +31,14 @@ export function annotateHeading(title,kind,record) {
     slot.after(strip);
   }
   const pair = annotationPair(entityItem(kind,record),slot,{activeThread:kind==="thread"});
-  pair.classList.add("mira-annotation__pair--trailing");
+  if (kind === "thread") pair.classList.add("mira-annotation__pair--trailing");
   pair.dataset.headingAnnotations = "";
   line.insertBefore(pair,line.querySelector(":scope > [data-pane-toggle],:scope > .local-ui-management-title-menu"));
+  if (kind !== "thread" && !line.querySelector(":scope > .mira-field-group--inline-search")) {
+    const control = headingSearch(kind);
+    control.dataset.searchOwner = owner;
+    pair.before(control);
+  }
 }
 
 // A persona reply may open with unattributed text. It has no speaker strip, so it must not

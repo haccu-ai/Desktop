@@ -27,6 +27,34 @@ export async function scopedSources({ projects, ownerKind, ownerId, name, req, u
     return { sources: rows.map((row, index) => sourceDto(row, statuses[index])) };
   }
   const params = [...url.searchParams.entries()];
+  // Literal search of already extracted RAG text. Never load a model or send
+  // chunks/vectors to the page. Match only the displayed owner's current rows.
+  if (req.method === "POST" && params.length === 1 && params[0][0] === "search" && params[0][1] === "1") {
+    const {query} = await readJson(req,signal,["query"]);
+    if (typeof query !== "string" || !query.trim() || query.length > 256) throw invalid();
+    const needle = query.trim().toLowerCase();
+    const state = projects.catalog.snapshot();
+    if (!state[ownerKind].some(row => row.id === ownerId)) throw invalid("MIRA_PROJECTS_NOT_FOUND");
+    const rows = state.sources.filter(owned);
+    const paths = [];
+    let work = 0;
+    for (const {id,revision,contentHash} of rows) {
+      signal.throwIfAborted();
+      const capture = projects.index.captureReady([{id,revision,contentHash}]);
+      for (const chunk of capture.records[0]?.chunks || []) {
+        if (++work % 256 === 0) {
+          await new Promise(resolve => setImmediate(resolve));
+          signal.throwIfAborted();
+        }
+        if (chunk.text.toLowerCase().includes(needle)) {
+          paths.push(sourcePath({id,revision}));
+          break;
+        }
+      }
+    }
+    const current = new Set(projects.catalog.snapshot().sources.filter(owned).map(sourcePath));
+    return {paths:paths.filter(path => current.has(path))};
+  }
   if (req.method === "POST" && params.length === 1 && params[0][0] === "bulk") {
     const mode = params[0][1];
     if (!["preview", "delete", "remove"].includes(mode)) throw invalid();

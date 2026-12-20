@@ -99,3 +99,10 @@ export function buildSearchLabel() {
   label.className = "mira-field-group--search";
   return label;
 }
+
+export function buildSearchHost(trailing) {
+  const host = document.createElement("span");
+  host.className = "mira-field-group--inline-search";
+  if (trailing) host.classList.add("mira-field-group--trailing");
+  return host;
+}

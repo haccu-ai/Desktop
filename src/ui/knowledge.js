@@ -151,7 +151,7 @@ export function createKnowledgeEditorSurface(uiHtml, ui) {
       <div class="mira-dialog__body mira-page__shell--conversation local-ui-persona-panel">
         ${workspaceHeading(uiHtml, {title:uiHtml("knowledge.newSharedSource"), titleClass:"local-ui-knowledge-title", about:ui("knowledge.aboutSharedSources"), helpId:"local-ui-knowledge-help", info:"knowledgeInfo"})}
         <div class="mira-form__sections local-ui-persona-layout">
-          <form class="mira-form--new local-ui-create-form local-ui-knowledge-form" novalidate>
+          <form class="mira-form__panel mira-form--new local-ui-create-form local-ui-knowledge-form" novalidate>
             <input type="hidden" name="kind"><input type="hidden" name="id">
             <label><span><span class="local-ui-knowledge-name-label">${uiHtml("common.title")}</span><span class="mira-field__required" aria-hidden="true">*</span></span>${textFieldMarkup({}, {"name":"name","maxlength":"80","required":""})}</label>
             ${descriptionFieldMarkup({id:"local-ui-knowledge-description", label:uiHtml("common.description"), attributes:{name:"description", maxlength:"1000", rows:"5"}})}

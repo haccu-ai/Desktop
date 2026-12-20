@@ -25,7 +25,7 @@
   }
   .local-ui-projects-overview-controls {
     width:100%;
-    justify-content:flex-start;
+    justify-content:flex-end;
     flex-wrap:wrap;
   }
 }

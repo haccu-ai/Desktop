@@ -136,6 +136,7 @@ export function buildAddRoundel({label, tooltip, href, square = false}) {
   }
   enrolAddRoundel(element);
   element.classList.toggle("mira-button--square",square);
+  if (square) element.classList.add("mira-tooltip--below-end");
   element.setAttribute("aria-label", label);
   element.innerHTML = addSvg();
   return element;

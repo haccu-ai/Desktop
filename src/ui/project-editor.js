@@ -145,10 +145,10 @@ export function createProjectEditorSurfaces(uiHtml, ui) {
         </form>
         <div class="mira-form__sections local-ui-project-settings">
           ${workspaceStrip("projects",ui,uiHtml).outerHTML}
-          <section data-project-target="add" hidden>${headingMarkup("section", uiHtml("project.addTabTooltip"))}${buildList({className:"local-ui-thread-manager-list local-ui-pane-list", scroll:"medium", dense:true}).outerHTML}<div class="mira-dialog-actions mira-dialog-actions--end mira-dialog-actions--after-list mira-action-row local-ui-dialog-actions">${buttonMarkup(uiHtml("common.cancel"), {variant:"membershipCancel"})}${buttonMarkup(uiHtml("project.addThreads"), {variant:"membershipAdd"})}</div></section>
-          <section data-project-target="reports" hidden></section>
-          <section class="mira-list--section" data-project-target="threads">${buildList({className:"mira-list--selection local-ui-project-thread-list local-ui-pane-list", scroll:"tall", dense:true}).outerHTML}</section>
-          <section class="mira-form--drop-section local-ui-project-sources" data-project-target="sources" hidden>${fileDropMarkup(ui("sources.drag"), ui("sources.browse"))}${buildStatus({className:"local-ui-source-status", tag:"div"}).outerHTML}${buildList({className:"local-ui-source-list local-ui-pane-list", scroll:"medium"}).outerHTML}</section>
+          <section class="mira-form__panel" data-project-target="add" hidden>${headingMarkup("section", uiHtml("project.addTabTooltip"))}${buildList({className:"local-ui-thread-manager-list local-ui-pane-list", scroll:"medium", dense:true}).outerHTML}<div class="mira-dialog-actions mira-dialog-actions--end mira-dialog-actions--after-list mira-action-row local-ui-dialog-actions">${buttonMarkup(uiHtml("common.cancel"), {variant:"membershipCancel"})}${buttonMarkup(uiHtml("project.addThreads"), {variant:"membershipAdd"})}</div></section>
+          <section class="mira-form__panel" data-project-target="reports" hidden></section>
+          <section class="mira-form__panel mira-list--section" data-project-target="threads">${buildList({className:"local-ui-project-thread-list local-ui-pane-list", scroll:"tall", dense:true}).outerHTML}</section>
+          <section class="mira-form__panel mira-form--drop-section local-ui-project-sources" data-project-target="sources" hidden>${fileDropMarkup(ui("sources.drag"), ui("sources.browse"))}${buildStatus({className:"local-ui-source-status", tag:"div"}).outerHTML}${buildList({className:"local-ui-source-list local-ui-pane-list", scroll:"medium"}).outerHTML}</section>
         </div>
       </div>
     `;

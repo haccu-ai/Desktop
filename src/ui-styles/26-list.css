@@ -9,7 +9,7 @@
 .mira-list--short { max-height:var(--mira-list-height-short); overflow:auto; }
 .mira-list--medium { max-height:var(--mira-list-height-medium); overflow:auto; }
 .mira-list--tall { max-height:var(--mira-list-height-tall); overflow:auto; }
-.mira-list__measure { position:absolute; visibility:hidden; width:100px; height:100px; overflow:scroll; }
+.mira-list__measure { position:absolute; visibility:hidden; width:100px; height:100px; overflow:scroll; scrollbar-gutter:stable; }
 /* The scrollbar sits outside the row column so selection ticks stay aligned with rows above. */
 .mira-list:is(.mira-list--short,.mira-list--medium,.mira-list--tall) {
   scrollbar-gutter:stable;
@@ -275,7 +275,6 @@ button[data-conversation-row].mira-row--with-actions>.actions {
   display:grid;
   grid-template-columns:minmax(0,1fr) 22px;
 }
-.mira-list--selection {--mira-pane-item-padding:0 0 0 8px}
 
 .mira-page .mira-list:is(.mira-list--short,.mira-list--medium,.mira-list--tall,.mira-list--choices) {
   min-width:0;

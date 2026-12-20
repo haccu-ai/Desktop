@@ -1,3 +1,4 @@
+import {bindWorkspaceSearch} from "./workspace-search.js";
 import {styleActionButton} from "./control-button.js";
 import { annotateHeading } from "./annotation-hosts.js";
 import { createThreadSettings } from "./threads.js";
@@ -225,7 +226,9 @@ export function createProjectThreadView({ actions, removeConfirmed,
 export function wireProjectSections({projectDialog, projectReports, setNavigationItemActive, reportSession,
   currentProject, openThreadManager, onSourceSection, refreshAddTab}) {
   projectDialog.addEventListener("mira-heading-tag", event => selectProjectSection("tags",event.detail));
+  const trackSection = bindWorkspaceSearch(projectDialog,"threads",selectProjectSection);
   function selectProjectSection(name,headingTag) {
+    trackSection(name);
     refreshAddTab();
     projectDialog.classList.toggle("mira-page--fill-end",name === "sources");
     for (const button of projectDialog.querySelectorAll("[data-project-section]")) {
@@ -237,7 +240,7 @@ export function wireProjectSections({projectDialog, projectReports, setNavigatio
     reportSession.cancel();
     projectReports.replaceChildren();
     if (name === "add") openThreadManager();
-    if (["reports","tags","notes"].includes(name)) {
+    if (["reports","tags","notes","search"].includes(name)) {
       projectReports.hidden = false;
       void reportSession.startProject(currentProject(),name,headingTag);
     }

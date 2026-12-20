@@ -1,9 +1,10 @@
+import { bindWorkspaceSearch, searchProgress } from "./workspace-search.js";
 import { buildWorkspaceNav, WORKSPACE_SECTIONS } from "./workspace-nav.js";
 import { workspaceReviewData, storageScope } from "./workspace-review-data.js";
 import { createWorkspaceVisit } from "./workspace-visit.js";
 import { renderWorkspaceThreads } from "./workspace-threads.js";
 
-const REVIEW = new Set(["notes","tags","reports"]);
+const REVIEW = new Set(["notes","tags","reports","search"]);
 
 // Shared tabs, review hosts and scoped review for portfolios, shared sources and personas.
 export function createSavedWorkspace({api, ui, readThreadSnapshot, allThreadRecords, threadProjectIds, openConversation,
@@ -21,9 +22,12 @@ export function createSavedWorkspace({api, ui, readThreadSnapshot, allThreadReco
     const session = new AbortController();
     dialog.addEventListener("mira-heading-tag", event => select("tags",{headingTag:event.detail}), {signal:session.signal});
     let run;
+    const trackSection = bindWorkspaceSearch(dialog, WORKSPACE_SECTIONS[kind][0],
+      (name,query) => select(name,{query}), session.signal);
     const active = () => !session.signal.aborted;
     const host = name => {
       const element = document.createElement("section");
+      element.className = "mira-form__panel";
       element.dataset.workspaceHost = name;
       element.hidden = true;
       return element;
@@ -65,17 +69,25 @@ export function createSavedWorkspace({api, ui, readThreadSnapshot, allThreadReco
     }
 
     async function showReview(name,signal,selection) {
+      const progress = name === "search" ? searchProgress(review) : null;
       try {
+        const fields = progress && kind === "personas" ? [
+          ["instructions","Instructions",form.elements.instructions.value],
+          ["model","Model",form.elements.modelBinding.selectedOptions[0]?.textContent]
+        ] : [];
         const reviewItems = (request,section) => data.reviewItems(kind,record,request,section);
         const items = name === "reports" ? [] : await reviewItems(signal,name);
         if (signal.aborted) return;
-        await reportSession.startWorkspace({host:review,signal,kind,record,section:name,items,reviewItems,...selection,lookup,
+        await reportSession.startWorkspace({api,host:review,fields,signal,kind,record,section:name,items,reviewItems,...selection,lookup,
           storageScope:storageScope(kind,record.id),visitItem:visit.visitItem,selectSection:select});
       } catch (error) { if (!signal.aborted && error.name !== "AbortError") await showAppMessage(error.message); }
+      finally { progress?.remove(); }
     }
 
     function select(name,selection) {
-      if (!active() || !WORKSPACE_SECTIONS[kind].includes(name)) return;
+      if (!active() || (name !== "search" && !WORKSPACE_SECTIONS[kind].includes(name))) return;
+      if (name === "search" && !selection?.query) name = WORKSPACE_SECTIONS[kind][0];
+      trackSection(name);
       run?.abort();
       reportSession.cancel();
       run = new AbortController();

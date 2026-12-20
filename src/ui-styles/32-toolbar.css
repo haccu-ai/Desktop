@@ -63,7 +63,7 @@
   right:0;
   bottom:0;
   left:var(--mira-content-left,0px);
-  padding-inline:8px;
+  padding-inline:calc(var(--mira-column-inset) + var(--mira-scrollbar-size,0px));
   padding-bottom:var(--mira-composer-bottom-padding);
   padding-top:24px!important; /* Stock inline: bundle.CyiVVdYB.js | "padding-top":E(h)?void 0:"var(--chat-form-padding-top)" */
 }

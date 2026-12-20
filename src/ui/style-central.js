@@ -1,5 +1,7 @@
+import { buildInlineSearch } from "./control-search.js";
+export { buildInlineSearch };
 import { iconMarkup } from "./icons.js";
-import { embeddedFieldClass, styleFramedField, buildSearchLabel } from "./control-field.js";
+import { embeddedFieldClass, styleFramedField } from "./control-field.js";
 export * from "./control-notice.js";
 export * from "./control-tab.js";
 import { buildList, buildColumnRow, buildColumnCell } from "./control-list.js";
@@ -68,7 +70,7 @@ export function sidebarCollectionMarkup({group, item, icon, open, title, options
       </div>`;
 }
 
-export function createAreaOverview({ id, icon, title, action, addTooltip, search, uiHtml, createHouseSelect, inlineSearch = false }) {
+export function createAreaOverview({ id, icon, title, action, addTooltip, search, uiHtml, createHouseSelect }) {
   const page = document.createElement("section");
   page.id = id;
   page.className = "mira-page local-ui-management-page local-ui-collection-overview";
@@ -88,44 +90,7 @@ export function createAreaOverview({ id, icon, title, action, addTooltip, search
     ${buildList({className:"mira-list--grid local-ui-project-card-grid local-ui-pane-list"}).outerHTML}
   </div>`;
   mountDropdowns(page, createHouseSelect);
-  if (search) {
-    const sort = page.querySelector("select");
-    const filter = buildSearchLabel();
-    filter.classList.add("local-ui-project-search");
-    filter.hidden = true;
-    filter.append(buildTextField({variant:"areaSearch", type:"search", placeholder:search, label:search}));
-    if (inlineSearch) {
-      const button = buildButton("", {variant:"icon",className:"local-ui-thread-search"});
-      button.innerHTML = iconMarkup("search");
-      button.setAttribute("aria-label",search);
-      button.dataset.localUiTooltip = search;
-      button.setAttribute("aria-expanded","false");
-      const input = filter.firstElementChild;
-      const open = visible => {
-        filter.hidden = !visible;
-        button.setAttribute("aria-expanded",String(visible));
-        if (visible) input.focus();
-        else if (input.value) { input.value = ""; input.dispatchEvent(new Event("input")); }
-      };
-      input.addEventListener("focus", () => button.setAttribute("aria-expanded","true"));
-      input.addEventListener("keydown", event => {
-        if (event.key === "Escape") { event.stopPropagation(); open(false); button.focus(); }
-      });
-      button.addEventListener("click", () => open(filter.hidden));
-      page.querySelector(".local-ui-projects-overview-controls").prepend(filter,button);
-      return page;
-    }
-    page.querySelector("header").after(filter);
-    sort.insertAdjacentHTML("beforeend", `<option value="search">${search}</option>`);
-    let previous = sort.value;
-    sort.addEventListener("change", () => {
-      if (sort.value !== "search") { previous = sort.value; return; }
-      sort.value = previous;
-      filter.hidden = false;
-      queueMicrotask(() => filter.firstElementChild.focus());
-    });
-    filter.addEventListener("focusout", () => { if (!filter.firstElementChild.value) filter.hidden = true; });
-  }
+  page.querySelector(".local-ui-projects-overview-controls").prepend(buildInlineSearch(search));
   return page;
 }
 
