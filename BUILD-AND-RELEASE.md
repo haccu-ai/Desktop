@@ -8,7 +8,7 @@ To obtain the exact runtime inputs without a private registry, verify the Linux 
 
 ~~~sh
 work=$(mktemp -d)
-dpkg-deb -x /path/to/HACCUDesktop_0.1.1.72b_amd64.deb "$work"
+dpkg-deb -x /path/to/HACCUDesktop_0.1.1.73b_amd64.deb "$work"
 export XDG_CACHE_HOME="$work/cache"
 mkdir -p "$XDG_CACHE_HOME/mira/vendor"
 cp -a "$work/opt/local-llm-desktop/vendor-cache" "$XDG_CACHE_HOME/mira/vendor/v1"
@@ -16,6 +16,7 @@ node scripts/build-phase2.mjs
 ~~~
 
 Keep that environment for staging. Use the browser and source preparation procedures below for packaging. Do not commit extracted payloads or provide private tokens.
+
 ## Vendor versions for builds and reviews
 
 Start with the [dependency and vendor register](DEPENDENCIES.md) at the source commit being packaged. The inference engine, downloader and frozen presentation have independent pins. To recover a previous Pi installation, restore both the prior executable and its matching untouched pre-upgrade data backup while HACCU Desktop is closed. Never open a store written by the new Pi with the old executable. Use the API declarations and implementation from the selected packages when reviewing behaviour.
@@ -27,9 +28,9 @@ After selecting the manifest and staging its verified cache, run
 This replaces the historical F0 Pi repack and compatibility-module probe; those are not the 1.10 release procedure.
 
 
-The packaged runtime is identified by `vendor/active-artifacts.json`. The Windows MSI embeds the Linux runtime package.
+The packaged runtime is identified by `vendor/active-artifacts.json`. The Windows MSI embeds the Linux package.
 
-For an intentional change to a guarded UI file (including a string in `config/ui-text.json`), review the feature diff and append its before/after hashes to `config/frozen-ui-contract.json` in the same change. Record added and removed files as well. Keep the original inventory intact. Run the “frozen UI inventory” test in `test/contracts/frozen-ui.test.mjs` before handoff.
+For an intentional change to a guarded UI file (including a string in `config/ui-text.json`), review the feature diff and append its before/after hashes to `config/frozen-ui-contract.json` in the same change. Record added and removed files as well. Keep the original inventory intact.
 
 ## Beta installer revisions
 
@@ -138,6 +139,8 @@ Do not refresh to bypass an integrity failure.
 
 ## Windows source prerequisite
 
+For the transition from the Edge-based Windows desktop, put the backup requirement above the installer links in the release notes. Existing users must export a HACCU backup before installing, then import it and verify their chats and files. Test this with disposable data; retaining the runtime alone does not migrate browser storage.
+
 Before staging the Windows MSI, save the [WiX 3.14.1 source archive](https://codeload.github.com/wixtoolset/wix3/tar.gz/b40e9a32c24033e11b77baf2c91a704382f898ed) as
 `build/windows-source/wix3-wix3141rtm.tar.gz` (SHA-256 `d8f11d479cfacbeaf3bda133c2b00a200457fbc239d1e3b0edd6463fbb9853d9`).
 Run `python3 packaging/windows/wix-source.py`. The wrapper stages the pinned
@@ -167,7 +170,7 @@ The final builder without `--candidate` requires clean tracked source and known 
 
 On a clean supported Linux installation: install, start with no default chat target, select an existing small representative model or configured provider, chat, use a document/project, restart with history/settings intact, second launch, model switch/cancel, normal File/Exit and actual last-window cleanup. Verify update/repair/uninstall/reinstall retain byte-identical user sentinels and usable chats. Verify occupied-address refusal and changed payload rejection. Reuse exact unchanged owner tests and previous normal-model evidence; do not repeat model benchmarks or rebuild native vendors.
 
-On actual Windows 11/WSL2: build the WiX MSI around the verified internal WSL DEB, not the Linux desktop DEB, into a fresh empty output directory separate from its inputs; previous output/evidence is never automatically erased. Same-version repair reinstalls the frozen hash-verified package and compares its exact installed inventory before recording success. Close the app before update/repair; the existing AppProcess incarnation lease excludes new launches throughout replacement, and retained cleanup debt blocks admission. Normal close/repair does not force-stop WSL; Microsoft controls its idle lifetime. Explicit Remove Data confirms first and holds that same lease through unregister; Cancel never terminates a runtime. Then prove ownership refusal, prerequisites/reboot, custom location, Edge launch, native dialogs, repair/update and retained-data uninstall/reinstall, plus graceful owned-only shutdown. Linux syntax tests or fake command runners cannot supply those results. Test a real microphone and native desktop handoffs on the target platform. Missing credentials/hardware remains explicit, never a mocked PASS.
+On actual Windows 11/WSL2: build the WiX MSI around the verified internal WSL DEB, not the Linux desktop DEB, into a fresh empty output directory separate from its inputs; previous output/evidence is never automatically erased. Same-version repair reinstalls the frozen hash-verified package and compares its exact installed inventory before recording success. Close the app before update/repair; the existing AppProcess incarnation lease excludes new launches throughout replacement, and retained cleanup debt blocks admission. Normal close/repair does not force-stop WSL; Microsoft controls its idle lifetime. Explicit Remove Data confirms first and holds that same lease through unregister; Cancel never terminates a runtime. Then prove ownership refusal, prerequisites/reboot, custom location, WSLg Chromium launch, native dialogs, repair/update and retained-data uninstall/reinstall, plus graceful owned-only shutdown. Linux syntax tests or fake command runners cannot supply those results. Test a real microphone and native desktop handoffs on the target platform. Missing credentials/hardware remains explicit, never a mocked PASS.
 
 Build the DEB and Windows wrapper from the same HACCU Desktop commit. For a launchable Windows test installer, run `node scripts/stage-linux-package.mjs` without `--candidate`, then run `bash packaging/windows/build-msi.sh`. This stages the wrapper inputs; it does not produce the MSI on Linux. Transfer the entire contents of `build/windows-wsl-input` to a fresh Windows directory. With WiX 3.14 installed, run the following in Windows PowerShell from that directory, using a new output path outside the inputs:
 
@@ -193,7 +196,7 @@ The DEB uses dpkg version comparison and debconf before unpacking. A frontend th
 
 ## Desktop search
 
-Both installers use the shared search broker and the desktop browser in HACCU Desktop’s own search profile. Linux uses the same Chromium-family executable selection as the app window. Windows uses its native browser supervisor. Verify two searches by different personas in one chat, including both returned links.
+Both installers use the shared search broker with HACCU Desktop’s own search profile. Linux uses the same Chromium-family executable selection as the app window. Windows runs the bundled Chromium under the Linux supervisor in WSL2 with WSLg. Verify setup and a second launch with the same profile. Do not transfer Edge cookies. Verify two searches by different personas in one chat, including both returned links.
 
 ### Standard Linux DEB (#463)
 
@@ -208,7 +211,7 @@ update procedure. Record installed Mint/Ubuntu acceptance separately.
 
 #### Linux browser inputs and maintenance (#457)
 
-The unbranded Chromium fallback is Linux-only. Windows uses Edge. The
+Both packages ship the same unbranded Chromium. Windows runs the Linux desktop entrypoint under WSLg. The application and search use separate Chromium profiles. The
 archive below is a build input, **not** a download for users. The exact
 runtime and notices are pinned in packaging/linux/stage-browser.mjs.
 No system browser is replaced. The browser's libffmpeg.so and the separate

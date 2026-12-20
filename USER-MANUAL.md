@@ -10,6 +10,8 @@ Type a message and use Send. Stop interrupts the current response or tool wait. 
 
 Hover over a shortened thread tab to read its full title. When the tabs no longer fit, use the arrows at either end to scroll. Closing a tab is not deleting the conversation. Use **Home** between the navigation arrows to return to chat. Drag the sidebar divider left to collapse it to icons or right to expand it.
 
+Click the magnifying glass to search a list by name. Inside a workspace, type a word or phrase and press Enter or click the magnifying glass again to search across its tabs. Search includes filenames and indexed document text. Press Escape in the search box to return.
+
 An unsent draft stays with its thread while the app is running. Save important text before exiting. For a long chat, scroll up to load earlier messages. The saved transcript can be much longer than the model’s working context. When an imported conversation is too large to summarise in one local request, the model can continue from recent messages. For an older detail, ask about a distinctive name or phrase, or include the passage in your prompt.
 
 ## Connecting an OpenAI model
@@ -21,6 +23,10 @@ If you connected **ChatGPT Subscription** in an earlier version, your existing c
 Use **OpenAI Codex** for the existing Codex browser or device-code connection. Use **OpenAI Prepaid API** for an API key. Each connection has its own model choices and sign-out action.
 
 ## Backups and imports
+
+On Windows, use the Windows file or folder chooser. If a removable drive isn’t accessible to the Linux runtime, copy the backup to your Windows Downloads folder and choose it there.
+
+**Windows: switching from Edge to bundled Chromium** requires a HACCU backup. Complete steps 1 and 2 in the old app **before installing the update**, even if you choose to keep existing data. The new profile does not automatically transfer your chats. After updating, follow steps 3 and 4 and check your restored chats and files before discarding the backup.
 
 1. In **Settings → Import/export**, choose **Export**. Review the selected chats, files and settings. Save the backup somewhere private, outside the application folder.
 2. Before moving computers, check that the saved file is not empty. Keep the original until you have opened the restored chats and files on the other computer.
@@ -34,6 +40,8 @@ For a ChatGPT or Claude export, choose **From another app** instead. Import one 
 On Projects, Portfolios or Shared Sources, open **+ → Export**. Project and portfolio exports can include chats and documents. Review the ticked items before sharing. Expand projects to check their chats and sources, portfolios to check their projects, and shared libraries to check their documents. **Save** writes a HACCU Desktop backup (`.tar.gz`). Use the individual card’s **Export** action to save selected documents or transcripts.
 
 Use **+ → Import** on the corresponding page to restore that kind of item. Importing a portfolio can include its projects. Importing a shared library does not import the projects linked to it. In Settings, **Import** offers **From a backup file from this app** and **From another app**.
+
+To match your chats with your projects, HACCU uses Claude in Chrome, an official browser extension from Anthropic. Sign in with your Claude account when prompted. A paid Claude plan is required.
 
 When matching Claude chats to projects, **Show setup steps** reveals installation instructions if the extension was detected. Use **Copy**, then click the Claude toolbar icon (under Extensions if hidden) and paste the instructions into the extension panel. After choosing the project map, wait for the spinner in the drop box to clear. Review the project list before continuing.
 
@@ -49,7 +57,7 @@ When two or more speakers are selected, each message you send starts a discussio
 
 When you select personas in the prompt and click **OK**, HACCU Desktop warns that discussions may use more tokens. Tick **Do not show this warning again** before clicking **OK** to remember your choice on this device.
 
-When describing a persona, project, portfolio or shared source collection, **Help me write this** offers three optional questions. **Add to description** appends your answers to the editable description. Review it and use **Save** when ready. When creating a project, portfolio or persona, drop files into **Sources** and leave ticked only the files you want to add.
+When describing a persona, project, portfolio or shared source collection, **Help me write this** offers a guided set of questions. For a portfolio or project, choose what it covers first. Answer the questions that help, then click **OK** to add your answers to the editable description. Review it and use **Save** when ready. When creating a project, portfolio or persona, drop files into **Sources** and leave ticked only the files you want to add.
 
 On **Personas**, use **+ → Export** and select the personas to save. Persona exports are HACCU Desktop backups. Use **+ → Import** and review the selection. If a saved model is unavailable, choose **Connect** beside the affected persona. Reconnect its provider or choose another model. You can also change the model in the persona editor.
 
@@ -63,7 +71,9 @@ If the microphone is grey, click it to choose a speech-to-text model under **Mod
 
 Ask HACCU Desktop to search earlier chats by topic or keyword. A general chat can find other unfiled threads. Inside a project, the search covers other threads linked to that project. Matching results include the thread title and a short excerpt.
 
-Create a project, add its source files, and open a conversation in that project when you want project-scoped retrieval. A general conversation does not automatically gain access to every private project. Shared Sources must be explicitly attached. Review permission requests before authorizing tools. Chat, Ask and Full Access retain their existing boundaries; Full Access does not remove exclusions or give the model administrator rights.
+Create a project, add its source files, and open a conversation in that project when you want project-scoped retrieval. A general conversation does not automatically gain access to every private project. Shared Sources must be explicitly attached. Review permission requests before authorizing tools. **Chat Only** cannot access your computer’s files. **Ask** requests permission each time the agent lists, reads or writes files. **Full Access** allows those operations wherever your user account has permission, without adding folders first. Select it only for tasks you trust. The shield is one setting for all chats, existing and new. Change it from the shield button beside the prompt or from **Settings → Security**; both control the same choice, it applies to every chat immediately (a turn already using a wider level is stopped), and it stays in place after you restart. Choosing **Full Access** asks you to confirm because it applies to all chats. After upgrading from per-chat levels or the old folder-only policy, choose your shield once; earlier per-chat choices are ignored and start at **Chat Only**.
+
+In **Settings → Security → Protected Locations**, exclude folders from file tools. **Full Access also permits shell commands without adding folders first.** Commands can reach excluded or protected files. They run without elevation under the app’s account, using a Linux shell (WSL on Windows). Use Ask if you want file approval and no commands. Check **Settings → Tools** to disable a tool or turn off **Always allow**. Ask still requires approval even when Always allow is on. A download link is not confirmation that a file was saved to the folder you requested.
 
 A project's description, and the instructions, decisions and assumptions you save to the project or to a portfolio or Shared Source that holds it, are shown to the model in every chat of the project. Notes and other saved sources are not shown to the model. It finds them by search.
 
@@ -71,7 +81,7 @@ Open **Settings → MCP Servers** to manage tool servers.
 
 ## Web search
 
-HACCU Desktop uses its own search window on Windows and Linux. It remembers your Google sign-in in its search profile and returns result titles and links to the chat.
+HACCU Desktop uses its own search window on Windows and Linux. On Windows, the app and search use separate Chromium profiles inside WSL. If you used Edge for search before the update, sign in again for search if needed. It remembers your Google sign-in in its search profile and returns result titles and links to the chat.
 
 Ordinary web searches and public page reads run without a HACCU Desktop permission prompt at any shield level. To ask first, untick **Always allow** for the relevant web tool in **Settings → Tools**. To use your Google account, choose **File → Google sign-in for search…** or use **Settings → General**, sign in on Google’s page, then close that window. Google may still request verification.
 
@@ -107,7 +117,7 @@ Record the HACCU Desktop version, operating system, model filename/quantization,
 
 ## Working in a project
 
-Use a thread’s **… → Add to Project…** to file it in one or more projects. Inside a project, **Add** lets you tick existing threads. To start a new thread in that project, type in its prompt box.
+Use a thread’s **… → Add to Project…** to file it in one or more projects. Inside a project, **Add** only appears when there are threads to add. To start a new thread in that project, type in its prompt box.
 
 Click a thread row to read it alongside the project. Choose **Open** instead to continue the conversation. The reader lets you add notes and tags and tick passages for a report without editing the transcript. Click a source to read it; click again to close it. Use **… → Properties** to check linked projects, recorded thread references, date added and indexing status where available. **Show in folder** locates the file HACCU stores, not your original upload. Opening Settings collapses the reader; you can expand it again.
 
@@ -129,12 +139,12 @@ In **Tags**, use **Filter by tag(s)** for saved labels or **Try new tag(s)** to 
 
 ## Reports and sharing
 
-Tick a message to open Report Builder above the prompt. Tick individual prompts and replies to mix them. **Prompts** or **Responses** selects that kind of message in the loaded conversation; **None** clears the selection. For a whole thread, use its export action instead. Choose **Build report…** to save or share your selection. To make a report from tag matches, tick the results in **Tags** and choose **Build report…**. Open **Reports** to return to a saved report.
+Tick a message to open Report Builder above the prompt. Tick individual prompts and replies to mix them. Tick **Prompts**, **Responses** or both. **None** clears the selection. For a whole thread, use its export action instead. Choose **Build report…** to save or share your selection. To make a report from tag matches, tick the results in **Tags** and choose **Build report…**. Open **Reports** to return to a saved report.
 
 Check the selected evidence and the model shown before generating a report. A hosted model receives the passages you select. A persona report uses that speaker’s contributions, not every reply in the thread. It prefers the persona’s available model and falls back to the chat model rather than replacing a loaded local model. **Edit selection…** lets you work on the text without asking a model to write it.
 
-Choose PDF, Word, Markdown or plain text, then save to disk or share. For a thread in several projects, choose the named project that should receive a copy. Adding a copy is separate: cancelling the share does not remove a copy already saved. For a collection, **Export** starts with saving and **Share** starts with sharing. A ZIP or TAR.GZ of selected contents is not a replacement for a backup.
+Choose **Save/Share**, pick a format, then choose **Save to disk** or **Share**. Click one app icon. If prompted, choose a recipient and press Ctrl+V to paste the file. Some apps don’t accept every file type. Nothing is sent automatically. For a thread in several projects, choose the named project that should receive a copy. Adding a copy is separate: cancelling the share does not remove a copy already saved. For a collection, **Export** starts with saving and **Share** starts with sharing. A ZIP or TAR.GZ of selected contents is not a replacement for a backup.
 
-Choose one app at a time. On Windows, if Windows Share opens, choose the same app there to share the file. For a paired phone, choose Phone Link or My Phone. For Discord on Windows, click **OK** when the file is ready, choose a chat or channel and press Ctrl+V to attach the file. For X or Reddit, press Ctrl+V to paste the report text. Nothing is posted automatically. If the report window closes, reopen it to share again.
+Choose one app at a time. Choose **Email** to open a draft with the file attached. For a paired phone on Windows, select **Choose app**, then **Phone Link** or **My Phone**. If the report window closes, reopen it to share again.
 
 Opening an app does not mean the file was sent. Check the recipient and attachment there. If the result is uncertain, check the app before trying again. Cancelling sharing does not remove copies already saved to your project.

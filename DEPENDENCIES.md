@@ -17,7 +17,7 @@ Use this page for the dependencies **selected by this source revision**. It inde
 | Documents service, parsers, OCR and export libraries | [Direct dependencies](vendor/inputs/documents-public-beta/package.json), [full locked tree](vendor/inputs/documents-public-beta/package-lock.json), [selected service](config/distribution/documents.json) |
 | Development-only packages, including Playwright | [Development dependencies](package.json) and [full lockfile](package-lock.json); these are not a list of packages shipped to users |
 | Native runtime libraries and platform packages | Selected llama recipe and inventory; [Ubuntu](config/distribution/os-noble.json), [Mint](config/distribution/os-mint22.json), [TLS roots](config/distribution/tls.json), [FFmpeg corresponding source](config/distribution/ffmpeg-source.json) |
-| Linux-only Chromium fallback | [Browser build and notices](packaging/linux/CHROMIUM.md), [runtime pins](packaging/linux/stage-browser.mjs) and [source guide](legal/SOURCE-GUIDE.md). Windows uses Edge. |
+| Chromium (Linux and Windows via WSL) | [Browser build and notices](packaging/linux/CHROMIUM.md), [runtime pins](packaging/linux/stage-browser.mjs) and [source guide](legal/SOURCE-GUIDE.md). Windows uses WSLg for the main window. |
 | Windows setup downloads (WSL and Linux image) | [Windows setup inputs](packaging/windows/runtime-config.json), including versions, filenames and hashes |
 | Optional models | [Download catalogue](config/model-downloads.json) and [model provenance](legal/MODEL-PROVENANCE.md); user-selected weights and hosted services are not bundled dependency versions |
 

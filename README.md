@@ -1,6 +1,8 @@
 # HACCU Desktop
 
-**72b beta** · [Windows 11 x64 (.msi)](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.72b/HACCUDesktop_0.1.1.72b_amd64.msi) · [Linux x64 (.deb)](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.72b/HACCUDesktop_0.1.1.72b_amd64.deb) · [SHA256SUMS](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.72b/SHA256SUMS)
+**Windows upgrade: export a HACCU backup before installing. [Restore it after upgrading.](USER-MANUAL.md#backups-and-imports)**
+
+**73b beta** · [Windows 11 x64 (.msi)](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.73b/HACCUDesktop_0.1.1.73b_amd64.msi) · [Linux x64 (.deb)](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.73b/HACCUDesktop_0.1.1.73b_amd64.deb) · [SHA256SUMS](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.73b/SHA256SUMS)
 
 HACCU Desktop first-party code is licensed under Apache 2.0; third-party components retain their own licences.
 
@@ -10,12 +12,12 @@ HACCU Desktop lets you chat with local or hosted models, organise conversations 
 
 ## Choose an installer
 
-For published builds, use the [Releases](https://github.com/haccu-ai/Desktop/releases) section of the HACCU Desktop GitHub repository. Choose the installer for your system from the same release as its `SHA256SUMS`. The beta installers are unsigned. Compare the entire hash with the entry for your filename. If it differs, stop. Do not disable system protection to install the app.
+For published builds, use the **Releases** section of the HACCU Desktop GitHub repository. Choose the installer for your system from the same release as its `SHA256SUMS`. The beta installers are unsigned. Compare the entire hash with the entry for your filename. If it differs, stop. Do not disable system protection to install the app.
 
-| System | 72b installer | Check from the download folder |
+| System | 73b installer | Check from the download folder |
 | --- | --- | --- |
-| Windows 11 x64 | `HACCUDesktop_0.1.1.72b_amd64.msi` | PowerShell: `Get-FileHash .\HACCUDesktop_0.1.1.72b_amd64.msi` |
-| Ubuntu 24.04 or Linux Mint 22 x86-64 | `HACCUDesktop_0.1.1.72b_amd64.deb` | Terminal: `sha256sum HACCUDesktop_0.1.1.72b_amd64.deb` |
+| Windows 11 x64 | `HACCUDesktop_0.1.1.73b_amd64.msi` | PowerShell: `Get-FileHash .\HACCUDesktop_0.1.1.73b_amd64.msi` |
+| Ubuntu 24.04 or Linux Mint 22 x86-64 | `HACCUDesktop_0.1.1.73b_amd64.deb` | Terminal: `sha256sum HACCUDesktop_0.1.1.73b_amd64.deb` |
 
 No model is bundled. You can use an existing GGUF file or connect a provider. Before updating, [back up your work](USER-MANUAL.md#backups-and-imports). There is no macOS installer in this beta.
 
@@ -30,7 +32,7 @@ Target: x86-64 Ubuntu 24.04 or Linux Mint 22, and a compatible NVIDIA driver. Th
 Open the DEB in your package manager, or run this command from the download folder:
 
 ```sh
-sudo apt install ./HACCUDesktop_0.1.1.72b_amd64.deb
+sudo apt install ./HACCUDesktop_0.1.1.73b_amd64.deb
 ```
 
 On a fresh install, HACCU tries to open automatically when it can identify your unlocked Linux desktop. If it does not open, use the applications menu or run `local-llm-desktop`. The app looks for Chromium, Chrome or Edge on your system path, then falls back to its bundled Chromium. It does not change your default browser. For a browser you manage yourself, run `local-llm-desktop --no-browser` and open the displayed local URL; finish with File → Exit.
@@ -45,13 +47,23 @@ HACCU Desktop remembers the local browser address to preserve browser-stored his
 
 ## Windows
 
-Open the MSI and follow setup. You need internet access, Microsoft Edge and a computer capable of running WSL2 with virtualisation enabled. Setup may request administrator permission and a restart. After signing back in, setup resumes automatically. If it does not reappear, open HACCU Desktop from the Start menu to continue. HACCU Desktop runs in its own WSL2 distribution, with Edge displaying the app.
+**Upgrading from the Edge-based Windows app?** Before installing, [export a HACCU backup](USER-MANUAL.md#backups-and-imports). The new Chromium profile cannot see chats in the old Edge profile. Import the backup after upgrading.
+
+Open the MSI and follow setup. You need internet access, WSL graphics support (WSLg) and a computer capable of running WSL2 with virtualisation enabled. Setup may request administrator permission and a restart. After signing back in, setup resumes automatically. If it does not reappear, open HACCU Desktop from the Start menu to continue. HACCU Desktop runs in its own WSL2 distribution, using bundled Chromium for both the app and search.
 
 For an existing installation, review the update, repair or fresh-start choices carefully. Use the data-retaining option to keep your work. See [closing, updating and removing](USER-MANUAL.md#closing-updating-and-removing).
+
+## What changed in 73b
+
+Windows now uses bundled Chromium for both the app and Google search. Export a HACCU backup before upgrading and restore it afterwards.
+
+See the [73b release notes](https://github.com/haccu-ai/Desktop/releases/tag/v0.1.1.73b) for changes and known limitations.
 
 ## What changed in 72b
 
 - Read-only threads now load in sections. Successful imports clear automatically. Startup and installation handoff have been updated.
+
+## What changed in 71b
 
 - Very long threads load in sections. Scroll up to see older messages. Local models can continue oversized imported chats using recent messages without rewriting the transcript.
 - Thread tabs shorten as space runs out. Arrows appear only when you need to scroll. Message notes and tags are available after a response finishes.
@@ -65,4 +77,4 @@ For an existing installation, review the update, repair or fresh-start choices c
 - [Security](SECURITY.md): responsible reporting.
 - [Licence](LICENSE), [beta terms](legal/BETA-TERMS.md), and [third-party notices](legal/THIRD-PARTY-NOTICES.txt).
 
-For source development, use Node 22.24.0 and `npm ci`. `node scripts/build-phase2.mjs` consumes the exact selected vendor artifacts and builds HACCU Desktop's small process supervisor; it is not a new llama build. See [Build inputs](BUILD-AND-RELEASE.md#starting-from-the-release) for the verified cache.
+For source development, use Node 22.24.0 and `npm ci`. `node scripts/build-phase2.mjs` consumes the exact selected vendor artifacts and builds HACCU Desktop's small process supervisor; it is not a new llama build. While the repository and artifact releases are private, maintainers need their existing authorized artifact credential on a first cache miss. Never put that credential in source or release files. Once public, the resolver permits ordinary public GitHub retrieval. `node src/launcher.mjs --no-browser` uses the normal persistent data location unless overridden; set `MIRA_DATA_ROOT` to an empty private directory for isolated development.
