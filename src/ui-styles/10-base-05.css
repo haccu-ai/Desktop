@@ -52,6 +52,10 @@
 #local-ui-persona-menu>:is(.mira-action-menu__confirm,.mira-action-menu__footer-item) {
   grid-column:1/-1;
 }
+#local-ui-persona-menu:has(>[role="menuitemcheckbox"])>.mira-action-menu__confirm {
+  grid-column:3;
+  justify-self:start;
+}
 .local-ui-priority-heading,.local-ui-priority-control {
   grid-column:2;
   justify-self:center;

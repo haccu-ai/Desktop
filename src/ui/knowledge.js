@@ -5,9 +5,9 @@ import { buildStatus } from "./control-status.js";
 import { styleForm } from "./control-form.js";
 import { headingMarkup } from "./control-heading.js";
 import { sourcePanelMarkup, createSourcePanel } from "./source-panel.js";
-import { textFieldMarkup, descriptionFieldMarkup, editorMenuItems, infoButtonMarkup, buttonMarkup, buildButton, buildListRow, mountEditorSettingsButton } from "./style-central.js";
+import { textFieldMarkup, descriptionFieldMarkup, buttonMarkup, buildButton, buildListRow, mountEditorSettingsButton } from "./style-central.js";
 import { addDescriptionGuide } from "./persona-description.js";
-import { wireManagementTitleMenu } from "./management-title-menu.js";
+import { workspaceHeading, wireManagementTitleMenu } from "./management-title-menu.js";
 import { buildChoice } from "./style-central.js";
 // Libraries and portfolios share one browser-domain owner. Gateway routes stay
 // authoritative for collection and source data; this module only coordinates
@@ -145,12 +145,12 @@ export function createKnowledge({ api, ui, uiHtml, form, dialog, sources, savedW
 export function createKnowledgeEditorSurface(uiHtml, ui) {
     const knowledgeDialog = document.createElement("section");
     knowledgeDialog.id = "local-ui-knowledge-dialog";
-    knowledgeDialog.className = "mira-page local-ui-management-page";
+    knowledgeDialog.className = "mira-page mira-page--workspace local-ui-management-page";
     knowledgeDialog.hidden = true;
     knowledgeDialog.innerHTML = `
-      <div class="mira-dialog__body local-ui-persona-panel">
-        <div class="mira-dialog__header local-ui-model-heading"><div><div class="mira-dialog__title-row local-ui-title-line">${headingMarkup("panel", uiHtml("knowledge.newSharedSource"), {className:"local-ui-knowledge-title"})}${infoButtonMarkup(ui("knowledge.aboutSharedSources"), "local-ui-knowledge-help", "knowledgeInfo")}</div><p id="local-ui-knowledge-help" class="mira-status__help local-ui-info-text" hidden></p></div><div class="mira-menubar__end local-ui-management-title-menu" hidden><template data-editor-settings="${uiHtml("common.sectionSettings")}"></template><div class="local-ui-sidebar-group-menu" role="menu" hidden>${editorMenuItems(uiHtml)}</div></div></div>
-        <div class="mira-form mira-form--single-page local-ui-persona-layout">
+      <div class="mira-dialog__body mira-page__shell--conversation local-ui-persona-panel">
+        ${workspaceHeading(uiHtml, {title:uiHtml("knowledge.newSharedSource"), titleClass:"local-ui-knowledge-title", about:ui("knowledge.aboutSharedSources"), helpId:"local-ui-knowledge-help", info:"knowledgeInfo"})}
+        <div class="mira-form__sections local-ui-persona-layout">
           <form class="mira-form--new local-ui-create-form local-ui-knowledge-form" novalidate>
             <input type="hidden" name="kind"><input type="hidden" name="id">
             <label><span><span class="local-ui-knowledge-name-label">${uiHtml("common.title")}</span><span class="mira-field__required" aria-hidden="true">*</span></span>${textFieldMarkup({}, {"name":"name","maxlength":"80","required":""})}</label>
@@ -158,7 +158,7 @@ export function createKnowledgeEditorSurface(uiHtml, ui) {
             ${sourcePanelMarkup({prefix:"knowledge", ui, uiHtml, help:uiHtml("knowledge.sharedSourcesIndexHelp"), helpLabel:ui("knowledge.aboutSharedSources")})}
             <section class="mira-form__group--plain local-ui-knowledge-open" hidden>${buildList({className:"local-ui-knowledge-open-list local-ui-pane-list", dense:true, scroll:"tall"}).outerHTML}</section>
             <fieldset class="local-ui-knowledge-project-fieldset"><legend class="local-ui-right-pane-subheading">${uiHtml("knowledge.projects")}</legend>${buildList({className:"local-ui-knowledge-projects local-ui-pane-list local-ui-selectable-list", scroll:"short"}).outerHTML}</fieldset>
-            ${buildStatus({className:"local-ui-knowledge-error", tone:"error"}).outerHTML}
+            ${buildStatus({className:"local-ui-knowledge-error", tone:"error", collapse:true}).outerHTML}
             <div class="mira-dialog-actions mira-action-row local-ui-create-actions">${buttonMarkup(uiHtml("common.cancel"), {variant:"cancel"})}${buttonMarkup(uiHtml("common.save"), {variant:"save", type:"submit"})}</div>
           </form>
         </div>

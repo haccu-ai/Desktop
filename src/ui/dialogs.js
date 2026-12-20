@@ -27,18 +27,22 @@ export function buildPlanningDialog(copy) {
 
 export function buildGpuDialog(copy, action) {
   const {dialog, row, cancel, confirm} = modelPanel("local-ui-gpu-dialog", "startup.chooseGraphicsCards", copy, copy("common.continue"));
+  setDialogSize(dialog, "setup");
+  row.classList.add("mira-dialog-actions--end");
+  const gib = bytes => (bytes / 2 ** 30).toFixed(1);
   const help = document.createElement("p");
   help.textContent = copy("startup.gpuHelp");
   const rows = document.createElement("div");
   for (const device of action.devices) {
-    const label = buildChoice({row:true, attributes:{value:device.id}});
+    const label = buildChoice({row:"option", flush:true, attributes:{value:device.id}});
     label.querySelector("input").checked = action.selectedDeviceIds.includes(device.id);
-    label.append(`${device.name} (${device.availableBytes}/${device.totalBytes})`);
+    label.append(`${device.name} (${gib(device.availableBytes)} / ${gib(device.totalBytes)} GiB)`);
     rows.append(label);
   }
-  const rememberLabel = buildChoice({row:true});
+  const rememberLabel = buildChoice({row:"option", flush:true});
   rememberLabel.append(copy("startup.rememberChoice"));
   const choices = document.createElement("div");
+  choices.className = "mira-stack mira-stack--editor";
   choices.append(rows, rememberLabel);
   row.before(help, choices);
   return {dialog, rows, remember:rememberLabel.querySelector("input"), cancel, proceed:confirm};
@@ -122,7 +126,12 @@ export function createDialogs({ messageDialog, ui, sourceFiletypeList, sourceRem
     close(true);
     if (openProviders) openModelProvidersPage();
   });
-  messageDialog.addEventListener("cancel", (event) => { event.preventDefault(); close(false); });
+  messageDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    const setup = messageDialog.dataset.variant === "first-run-model-setup";
+    close(false);
+    if (setup) openModelProvidersPage();
+  });
   const openMessageDialog = ({ content, confirmLabel = "", cancelLabel = "", rememberRemoval = false, variant = "default", actions = true, signal }) => {
     if (resolveDialog) close(false);
     messageDialog.dataset.variant = variant;
@@ -193,7 +202,7 @@ export function createDialogs({ messageDialog, ui, sourceFiletypeList, sourceRem
       actions.append(button);
       return button;
     };
-    if (!recovery) addAction(ui("common.cancel"));
+    if (!recovery) addAction(ui("common.cancel"), openModelProvidersPage);
     const local = addAction(localLabel, () => void browse());
     const providers = addAction(providerLabel, openModelProvidersPage);
     if (recovery) addAction(ui("common.cancel"));

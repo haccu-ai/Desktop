@@ -48,7 +48,8 @@ export function showProjectReports(host,store,title,open,labels = {}) {
   header.className = "mira-stack mira-stack--flow local-ui-review-commands";
   const drafts = store.drafts();
   const heading = buildHeading("section");
-  heading.textContent = labels.heading || (drafts.length ? "Saved in this project" : "No reports have been created yet in this project.");
+  heading.textContent = drafts.length ? (labels.heading || "Saved in this project") :
+    (labels.empty || "No reports have been created yet in this project.");
   const start = buildButton("Build report…", {type:null, variant:"primary"});
   start.onclick = () => open(null);
   header.append(heading,start);

@@ -301,7 +301,7 @@ export function createPreferences({ googleSignin, api, ui, uiHtml, createHouseSe
     const label = target?.closest?.("aside[data-local-ui-expanded='true'] .mira-nav-section__children .mira-nav-row__label[aria-label]");
     return label ? { element: label, category: "child" } : null;
   };
-  const showSidebarTooltip = (target) => {
+  const showSidebarTooltip = (target, pointer) => {
     if (!target || !hoverTipsEnabled || tipDisabled(target.category)) return;
     const bounds = target.element.getBoundingClientRect();
     sidebarTooltip.textContent = target.element.dataset.localUiFloatingItem || target.element.dataset.localUiTooltip || target.element.getAttribute("aria-label");
@@ -311,12 +311,19 @@ export function createPreferences({ googleSignin, api, ui, uiHtml, createHouseSe
     const tooltipBounds = sidebarTooltip.getBoundingClientRect();
     const left = target.category !== "main" ? bounds.left : bounds.right + 8;
     const above = bounds.top - tooltipBounds.height - 4;
+    if (pointer && target.category === "item" && target.element.closest(".mira-card") &&
+        !target.element.closest("aside,.mira-tooltip--below-end,.mira-tooltip--beside,.mira-tooltip--below")) {
+      const below = pointer.clientY + 16;
+      sidebarTooltip.style.left = `${Math.round(Math.max(8, Math.min(pointer.clientX + 12, innerWidth - tooltipBounds.width - 8)))}px`;
+      sidebarTooltip.style.top = `${Math.round(below + tooltipBounds.height + 8 <= innerHeight ? below : Math.max(8, pointer.clientY - tooltipBounds.height - 8))}px`;
+      return;
+    }
     sidebarTooltip.style.left = `${Math.round(Math.min(left, innerWidth - tooltipBounds.width - 8))}px`;
     sidebarTooltip.style.top = `${Math.round(target.category === "control" ? bounds.bottom + 6 : target.category !== "main" ? (above >= 32 ? above : bounds.bottom + 4) : Math.max(8, bounds.top - 6))}px`;
   };
   document.addEventListener("scroll", hideSidebarTooltip, true);
   window.addEventListener("resize", hideSidebarTooltip);
-  document.addEventListener("pointerover", (event) => showSidebarTooltip(sidebarTooltipTarget(event.target)));
+  document.addEventListener("pointerover", (event) => showSidebarTooltip(sidebarTooltipTarget(event.target), event));
   document.addEventListener("pointerout", (event) => { const target = sidebarTooltipTarget(event.target); if (target && !target.element.contains(event.relatedTarget)) hideSidebarTooltip(); });
   document.addEventListener("focusin", (event) => showSidebarTooltip(sidebarTooltipTarget(event.target)));
   document.addEventListener("focusout", (event) => { if (sidebarTooltipTarget(event.target)) hideSidebarTooltip(); });

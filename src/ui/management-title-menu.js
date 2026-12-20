@@ -1,4 +1,19 @@
-import { buildTextField } from "./style-central.js";
+import { headingMarkup } from "./control-heading.js";
+import { buildTextField, editorMenuItems, infoButtonMarkup } from "./style-central.js";
+
+// All managed workspaces share the same header. Annotation controls are
+// inserted immediately before the settings menu, never by the theme switch.
+export function workspaceHeading(uiHtml, {title, titleClass = "", about, helpId, help = "", info, trail = ""}) {
+  return `<div class="mira-dialog__header mira-page__heading local-ui-model-heading">
+    <div>${trail}<div class="mira-dialog__title-row local-ui-title-line">
+      ${headingMarkup("panel", title, {className:titleClass})}${infoButtonMarkup(about, helpId, info)}
+      <div class="mira-menubar__end mira-menubar__end--inline local-ui-management-title-menu" hidden>
+        <template data-editor-settings="${uiHtml("common.sectionSettings")}"></template>
+        <div class="local-ui-sidebar-group-menu" role="menu" hidden>${editorMenuItems(uiHtml)}</div>
+      </div>
+    </div><p id="${helpId}" class="mira-status__help local-ui-info-text" hidden>${help}</p></div>
+  </div>`;
+}
 
 export function wireManagementTitleMenu(root, describe, rerender, showAppMessage) {
   const host = root.querySelector(".local-ui-management-title-menu");

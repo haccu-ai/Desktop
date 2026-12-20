@@ -38,6 +38,17 @@ function configureMenuSurface(surface, variant = "") {
   if (!surface) return surface;
   const locallyManaged = surface.id.startsWith("local-ui-") || [...surface.classList].some(name => name.startsWith("local-ui-"));
   styleActionMenu(surface, variant);
+  if (!surface.dataset.localUiPaneTheme) {
+    surface.dataset.localUiPaneTheme = "true";
+    surface.addEventListener("beforetoggle", event => {
+      if (event.newState !== "open") return;
+      const selector = surface.id ? `[aria-controls="${CSS.escape(surface.id)}"],[popovertarget="${CSS.escape(surface.id)}"]` : "";
+      const trigger = event.source || (selector && document.querySelector(selector)) || surface.parentElement?.querySelector(':scope > button[aria-haspopup="menu"]');
+      const pane = trigger?.closest(".mira-page--light,.mira-page--dark") || (trigger?.closest("#local-ui-controls") ? document.querySelector(".mira-page__chat-scroll") : null);
+      surface.classList.toggle("mira-page--light", !!pane?.classList.contains("mira-page--light"));
+      surface.classList.toggle("mira-page--dark", !!pane?.classList.contains("mira-page--dark"));
+    });
+  }
   if (surface.hidden && !surface.hasAttribute("popover") && surface.classList.contains("local-ui-sidebar-group-menu")) enrolRowPopup(surface);
   if (surface.id !== "local-ui-persona-menu" && surface.dataset.localUiPointerDismiss !== "true") {
     surface.dataset.localUiPointerDismiss = "true";
@@ -145,7 +156,8 @@ function createHouseSelect(select, variant = "card") {
       const style = getComputedStyle(trigger);
       const context = document.createElement("canvas").getContext("2d");
       context.font = style.font || `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      const widest = Math.max(0, ...options.map((option) => context.measureText(option.textContent.trim()).width));
+      const measured = select.hasAttribute("data-list-action") ? [selected].filter(Boolean) : options;
+      const widest = Math.max(0, ...measured.map((option) => context.measureText(option.textContent.trim()).width));
       const inline = (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
       const borders = (Number.parseFloat(style.borderLeftWidth) || 0) + (Number.parseFloat(style.borderRightWidth) || 0);
       const adornment = 14;

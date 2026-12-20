@@ -1,11 +1,12 @@
+import { workspaceHeading } from "./management-title-menu.js";
 import { fileDropMarkup } from "./control-field.js";
 import { addDescriptionGuide } from "./persona-description.js";
-import { sectionTabMarkup } from "./control-tab.js";
+import { workspaceStrip } from "./workspace-nav.js";
 import { buildList, prependBulkChoice } from "./control-list.js";
 import { buildStatus } from "./control-status.js";
 import { styleForm } from "./control-form.js";
 import { headingMarkup } from "./control-heading.js";
-import { textFieldMarkup, descriptionFieldMarkup, editorMenuItems, infoButtonMarkup, buttonMarkup, buildListRow, mountEditorSettingsButton } from "./style-central.js";
+import { textFieldMarkup, descriptionFieldMarkup, buttonMarkup, buildListRow, mountEditorSettingsButton } from "./style-central.js";
 import { buildChoice } from "./style-central.js";
 export function wireProjectCreation({
   projectCreateForm, projectDialog, ui, api, projectSourceStaging, projectsUi, knowledgeUi,
@@ -130,7 +131,7 @@ export function createProjectEditorSurfaces(uiHtml, ui) {
     projectDialog.hidden = true;
     projectDialog.innerHTML = `
       <div class="mira-dialog__body mira-page__shell--conversation local-ui-project-panel">
-        <div class="mira-dialog__header local-ui-model-heading"><div><span class="mira-heading__meta mira-page__intro" data-project-trail hidden>${uiHtml("export.project")}</span><div class="mira-dialog__title-row local-ui-title-line">${headingMarkup("panel", uiHtml("project.new"), {className:"local-ui-project-title"})}${infoButtonMarkup(ui("project.about"), "local-ui-project-help", "projectInfo")}</div><p id="local-ui-project-help" class="mira-status__help local-ui-info-text" hidden>${uiHtml("project.help")}</p></div><div class="mira-menubar__end local-ui-management-title-menu" hidden><template data-editor-settings="${uiHtml("common.sectionSettings")}"></template><div class="local-ui-sidebar-group-menu" role="menu" hidden>${editorMenuItems(uiHtml)}</div></div></div>
+        ${workspaceHeading(uiHtml, {title:uiHtml("project.new"), titleClass:"local-ui-project-title", about:ui("project.about"), helpId:"local-ui-project-help", help:uiHtml("project.help"), info:"projectInfo", trail:`<span class="mira-heading__meta mira-page__intro" data-project-trail hidden>${uiHtml("export.project")}</span>`})}
         <form class="mira-form--new local-ui-create-form local-ui-project-create" hidden novalidate>
           <label><span>${uiHtml("project.name")}<span class="mira-field__required" aria-hidden="true">*</span></span>${textFieldMarkup({}, {"name":"name","maxlength":"80","required":"","autofocus":""})}</label>
           ${descriptionFieldMarkup({id:"local-ui-project-create-description", label:uiHtml("project.summary"), attributes:{name:"summary", maxlength:"1000", rows:"5"}})}
@@ -140,10 +141,10 @@ export function createProjectEditorSurfaces(uiHtml, ui) {
             <fieldset data-project-create-membership="libraries"><legend class="local-ui-right-pane-subheading">${uiHtml("navigation.sharedSources")}</legend><div></div></fieldset>
             <fieldset data-project-create-membership="threads"><legend class="local-ui-right-pane-subheading">${uiHtml("project.threads")}</legend><div></div></fieldset>
           </div>
-          ${buildStatus({className:"local-ui-project-error", tone:"error"}).outerHTML}<div class="mira-dialog-actions mira-action-row local-ui-create-actions">${buttonMarkup(uiHtml("common.cancel"), {variant:"cancel"})}${buttonMarkup(uiHtml("common.save"), {variant:"save", type:"submit"})}</div>
+          ${buildStatus({className:"local-ui-project-error", tone:"error", collapse:true}).outerHTML}<div class="mira-dialog-actions mira-action-row local-ui-create-actions">${buttonMarkup(uiHtml("common.cancel"), {variant:"cancel"})}${buttonMarkup(uiHtml("common.save"), {variant:"save", type:"submit"})}</div>
         </form>
         <div class="mira-form__sections local-ui-project-settings">
-          <nav class="mira-tabs mira-tabs--sections" aria-label="${uiHtml("project.contents")}">${sectionTabMarkup(`${buttonMarkup(uiHtml("project.threads"), {attributes:{"data-project-section":"threads","aria-current":"page","data-local-ui-tooltip":ui("project.threadsTooltip")}})}`, {active:true})}${sectionTabMarkup(`${buttonMarkup(uiHtml("project.sources"), {attributes:{"data-project-section":"sources","data-local-ui-tooltip":ui("project.sourcesTooltip")}})}`)}${sectionTabMarkup(`${buttonMarkup(uiHtml("project.addTab"), {attributes:{"data-project-section":"add","data-local-ui-tooltip":ui("project.addTabTooltip")}})}`, {trailing:true})}${sectionTabMarkup(buttonMarkup("Notes",{attributes:{"data-project-section":"notes","data-local-ui-tooltip":"Find notes and return to a passage"}}))}${sectionTabMarkup(buttonMarkup("Tags",{attributes:{"data-project-section":"tags","data-local-ui-tooltip":"Manage tags and find tagged passages"}}))}${sectionTabMarkup(`${buttonMarkup(uiHtml("project.reports"), {attributes:{"data-project-section":"reports","data-local-ui-tooltip":ui("project.reportsTooltip")}})}`)}</nav>
+          ${workspaceStrip("projects",ui,uiHtml).outerHTML}
           <section data-project-target="add" hidden>${headingMarkup("section", uiHtml("project.addTabTooltip"))}${buildList({className:"local-ui-thread-manager-list local-ui-pane-list", scroll:"medium", dense:true}).outerHTML}<div class="mira-dialog-actions mira-dialog-actions--end mira-dialog-actions--after-list mira-action-row local-ui-dialog-actions">${buttonMarkup(uiHtml("common.cancel"), {variant:"membershipCancel"})}${buttonMarkup(uiHtml("project.addThreads"), {variant:"membershipAdd"})}</div></section>
           <section data-project-target="reports" hidden></section>
           <section class="mira-list--section" data-project-target="threads">${buildList({className:"mira-list--selection local-ui-project-thread-list local-ui-pane-list", scroll:"tall", dense:true}).outerHTML}</section>

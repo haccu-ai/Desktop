@@ -8,7 +8,7 @@
 
 .mira-action-menu {
   z-index:var(--mira-z-menu);
-  grid-template-columns:max-content;
+  grid-template-columns:minmax(0, max-content);
   width:max-content;
   min-width:0;
   max-width:calc(100vw - 16px);
@@ -28,6 +28,7 @@
   display:none;
 }
 .mira-action-menu .mira-action-menu__item {
+  overflow-wrap:anywhere;
   display:block;
   width:100%;
   min-width:0;
@@ -42,7 +43,7 @@
   box-shadow:none;
   letter-spacing:normal;
   text-align:left;
-  white-space:nowrap;
+  white-space:normal;
   cursor:pointer;
 }
 .mira-action-menu :is(.mira-action-menu__item,.mira-action-menu__heading) {
@@ -75,6 +76,8 @@
 }
 
 .mira-action-menu[popover] {
+  overflow-x:hidden;
+  overflow-y:auto;
   position:fixed;
   inset:auto;
   margin:0;
@@ -142,7 +145,8 @@
   inset:auto;
   margin:0;
   max-height:min(var(--mira-list-height-tall),calc(100vh - 16px));
-  overflow:auto;
+  overflow-x:hidden;
+  overflow-y:auto;
 }
 
 .mira-action-menu .mira-action-menu__item--separated {
@@ -162,6 +166,7 @@
 .mira-action-menu__heading {
   font:var(--mira-type-control);
 }
+.mira-action-menu:has(>[role="menuitemcheckbox"]) .mira-action-menu__confirm {margin-inline:0}
 .mira-action-menu .mira-action-menu__confirm {
   width:auto;
   margin:3px 0 0 auto;
@@ -215,6 +220,8 @@
 }
 
 .mira-action-menu[popover] {
+  overflow-x:hidden;
+  overflow-y:auto;
   position:fixed;
   inset:auto;
   margin:0;

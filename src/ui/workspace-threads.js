@@ -9,8 +9,7 @@ export function renderWorkspaceThreads(host,{ui,threads,counts,read,open}) {
     const title = buildButton("",{variant:"thread"});
     const caption = document.createElement("span");
     caption.textContent = record.name;
-    title.dataset.localUiItemTooltip = "true";
-    title.dataset.localUiTooltip = ui("project.readThreadTooltip",{name:record.name});
+    title.dataset.localUiFloatingItem = ui("project.readThreadTooltip",{name:record.name});
     title.onclick = () => read(record);
     const total = counts.get(record.id) || 0;
     title.append(caption,buildRowMeta(total + (total === 1 ? " contribution" : " contributions")));

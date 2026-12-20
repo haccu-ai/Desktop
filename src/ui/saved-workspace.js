@@ -15,6 +15,7 @@ export function createSavedWorkspace({api, ui, readThreadSnapshot, allThreadReco
     mounted.get(dialog)?.dispose();
     mounted.delete(dialog);
     for (const stale of dialog.querySelectorAll("[data-workspace-nav],[data-workspace-host]")) stale.remove();
+    form.hidden = false;
     if (!record || !WORKSPACE_SECTIONS[kind]) return () => {};
 
     const session = new AbortController();
@@ -82,6 +83,7 @@ export function createSavedWorkspace({api, ui, readThreadSnapshot, allThreadReco
       for (const [key,elements] of Object.entries(panels)) for (const element of elements) element.hidden = key !== name;
       threads.hidden = name !== "threads";
       review.hidden = !REVIEW.has(name);
+      form.hidden = !review.hidden || !threads.hidden;
       threads.replaceChildren();
       review.replaceChildren();
       onSelect?.(name);

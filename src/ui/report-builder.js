@@ -32,10 +32,7 @@ export async function showReportBuilder(title, passages, exportSelection, genera
   host.setAttribute("aria-label",heading.textContent);
   const scope = document.createElement("div");
   scope.textContent = title;
-  const model = buildStatus({tone:"muted"});
   const target = pane.target;
-  model.textContent = target ? "Model: " + [target.connection, target.name || target.identity].filter(Boolean).join(" / ") :
-    "Connect a chat model in Settings to generate reports or suggest tags.";
   const search = buildTextField({variant:"framed",placeholder:"Search passages", label:"Search passages"});
   const list = document.createElement("div");
   list.className = "local-ui-report-passages mira-stack mira-stack--editor";
@@ -49,10 +46,14 @@ export async function showReportBuilder(title, passages, exportSelection, genera
   const refs = document.createElement("div");
   const output = buildTextField({variant:"framed",multiline:true, label:"Report preview"});
   output.rows = 6; output.hidden = true;
-  const notesChoice = document.createElement("label");
-  const notes = buildChoice({surface:"native"});
-  notesChoice.append(notes," Include my notes");
+  const notesChoice = buildChoice({row:"option"});
+  const notes = notesChoice.children[0];
+  notesChoice.append(" Include my notes");
+  notesChoice.dataset.localUiTooltip = "Include notes attached to the selected passages.";
   const create = buildButton("Create report", {type:null, variant:"primary"});
+  create.setAttribute("aria-label","Create report");
+  create.dataset.localUiTooltip = target ? "Model: " + [target.connection, target.name || target.identity].filter(Boolean).join(" / ") :
+    "Connect a chat model in Settings to generate reports or suggest tags.";
   const edit = buildButton("Edit selection…", {type:null, variant:"action"});
   // A draft owns its reference order, independent of later thread activity.
   let evidence;
@@ -186,6 +187,7 @@ export async function showReportBuilder(title, passages, exportSelection, genera
       const row = document.createElement("section");
       row.dataset.passage = String(p.number); row.tabIndex = -1;
       const label = buildListRow("projectChoice");
+      label.dataset.localUiFloatingItem = "Select passages below, then choose Create report.";
       const box = buildChoice({flush:true}); box.checked = selected.has(p);
       box.onchange = () => { if (!current([p])) box.checked = false; if (box.checked) selected.add(p); else selected.delete(p); count(); };
       const caption = document.createElement("span");
@@ -281,14 +283,11 @@ export async function showReportBuilder(title, passages, exportSelection, genera
   const filters = document.createElement("div");
   filters.className = "mira-stack mira-stack--flow local-ui-review-commands mira-divider mira-divider--full";
   search.classList.add("mira-review-search");
-  filters.append(search,batch);
-  const commands = document.createElement("div");
-  commands.className = "mira-stack mira-stack--flow local-ui-review-commands";
-  commands.append(notesChoice,create);
+  filters.append(search,notesChoice);
   if (pane.editSelection) actions.append(edit);
-  actions.append(accept);
+  actions.append(batch,accept,create);
   panel.append(heading,scope);
-  panel.append(model,filters,commands,status,list);
+  panel.append(filters,status,list);
   if (controls) panel.append(controls.name);
   panel.append(output,refs);
   if (controls) actions.append(controls.save);

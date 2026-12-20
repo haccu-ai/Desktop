@@ -36,7 +36,7 @@
 .mira-dialog.mira-dialog--palette {
   inset:0;
   width:min(340px,calc(100vw - 28px));
-  height:auto;
+  height:fit-content;
   max-height:calc(100dvh - 28px);
 }
 .mira-dialog--palette .mira-dialog__body {

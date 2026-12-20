@@ -97,13 +97,6 @@ export function paneThemes(ui, shellBar) {
     wanted.forEach((node,index) => { if (slot.children[index] !== node) slot.insertBefore(node,slot.children[index] || null); });
     if (focused && focused !== document.activeElement && focused.isConnected) focused.focus({preventScroll:true});
 
-    const page = document.querySelector(".local-ui-management-page:not([hidden]),#local-ui-about-page:not([hidden])");
-    const line = page?.querySelector(".local-ui-title-line");
-    const gear = page?.querySelector(".local-ui-management-title-menu");
-    if (gear && line && gear.parentElement !== line) {
-      gear.classList.add("mira-menubar__end--inline");
-      line.append(gear);
-    }
   }
   window.addEventListener("mira-theme-reset", () => { choices = {}; save(); refresh(); });
   new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:["class"]});

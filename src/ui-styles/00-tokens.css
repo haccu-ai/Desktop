@@ -421,6 +421,7 @@
   --mira-report-hover:light-dark(#eee,#262626);
   --mira-report-accent:light-dark(#265a8e,#c9e4ff);
   --mira-report-email:light-dark(#176699,#72bffc);
+  --mira-thread-active:light-dark(#148346,#49cf83);
   --mira-report-whatsapp:light-dark(#148346,#49cf83);
   --mira-report-telegram:light-dark(#1674aa,#4cbbfa);
   --mira-report-discord:light-dark(#4e55b4,#949cff);

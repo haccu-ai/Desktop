@@ -16,7 +16,8 @@ select[data-local-ui-house-select-source="true"] {
 }
 .local-ui-house-select-menu {
   max-height:min(45vh,var(--mira-list-height-medium));
-  overflow:auto;
+  overflow-x:hidden;
+  overflow-y:auto;
 }
 
 /* This deliberately outranks the general line-item field padding.  The

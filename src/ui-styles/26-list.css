@@ -287,9 +287,10 @@ button[data-conversation-row].mira-row--with-actions>.actions {
   align-items:center;
   width:min(100%,var(--mira-pane-item-max-width));
   box-sizing:border-box;
+  min-height:var(--mira-pane-item-height);
+  column-gap:var(--mira-gap-menu-stack);
 }
-.mira-row--bulk-choice {column-gap:var(--mira-gap-toolbar)}
 .mira-row--bulk-choice>input {grid-column:2}
-.mira-row--bulk-choice>.mira-picker__field {justify-self:end}
+.mira-row--bulk-choice>.mira-picker__field {justify-self:end;width:fit-content}
 .mira-row--file-choice {grid-template-columns:minmax(0,1fr) 26px 22px}
 .mira-dialog-actions[data-list-submit][hidden] {display:none}

@@ -1,5 +1,5 @@
-import { buildButton, buildChoice, buildDropdown } from "./style-central.js";
-import { buildColumnRow, wireBulkChoice } from "./control-list.js";
+import { buildButton, buildDropdown } from "./style-central.js";
+import { buildBulkHeader, wireBulkChoice } from "./control-list.js";
 
 // One descriptor for the bulk Actions picker and any single-row menu.
 export const listActionChoices = Object.freeze([["Export","save"],["Share","share"],["Remove","remove"],["Delete","delete"]]);
@@ -34,8 +34,7 @@ export function listActions({createHouseSelect, openMessageDialog, showAppMessag
   function mount(list, rows, run, {minimum = 1} = {}) {
     if (list.nextElementSibling?.matches("[data-list-submit]")) list.nextElementSibling.remove();
     if (rows.length < minimum) return;
-    const header = buildColumnRow({header:true,className:"mira-row--bulk-choice"});
-    const master = buildChoice({flush:true});
+    const {header, master} = buildBulkHeader();
     const picker = buildDropdown(createHouseSelect,{label:"Actions",variant:"bounded",
       options:[["Actions",""],...listActionChoices]});
     const footer = document.createElement("div");

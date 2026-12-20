@@ -3,9 +3,8 @@ import { annotateHeading } from "./annotation-hosts.js";
 import { sourcePanelMarkup, createSourcePanel } from "./source-panel.js";
 import { buildStatus } from "./control-status.js";
 import { styleForm } from "./control-form.js";
-import { headingMarkup } from "./control-heading.js";
-import { textFieldMarkup, descriptionFieldMarkup, editorMenuItems, infoButtonMarkup, buttonMarkup, mountEditorSettingsButton } from "./style-central.js";
-import { wireManagementTitleMenu } from "./management-title-menu.js";
+import { textFieldMarkup, descriptionFieldMarkup, buttonMarkup, mountEditorSettingsButton } from "./style-central.js";
+import { workspaceHeading, wireManagementTitleMenu } from "./management-title-menu.js";
 import { createSpeakerBudgets } from "./speaker-budgets.js";
 import { confirmDiscussion, discussionTurn } from "./discussion.js";
 import { createPersonaDots } from "./persona-dots.js";
@@ -246,18 +245,18 @@ export function createPersonaPresentation({ openMessageDialog, savedWorkspace, s
 export function createPersonaEditorSurface(uiHtml, ui) {
     const personaManageDialog = document.createElement("section");
     personaManageDialog.id = "local-ui-persona-manage-dialog";
-    personaManageDialog.className = "mira-page local-ui-management-page";
+    personaManageDialog.className = "mira-page mira-page--workspace local-ui-management-page";
     personaManageDialog.hidden = true;
     personaManageDialog.innerHTML = `
-      <div class="mira-dialog__body local-ui-persona-panel">
-        <div class="mira-dialog__header local-ui-model-heading"><div><div class="mira-dialog__title-row local-ui-title-line">${headingMarkup("panel", uiHtml("persona.new"))}${infoButtonMarkup(ui("persona.about"), "local-ui-persona-manage-help")}</div><p id="local-ui-persona-manage-help" class="mira-status__help local-ui-info-text" hidden>${uiHtml("persona.manageHelp")}</p></div><div class="mira-menubar__end local-ui-management-title-menu" hidden><template data-editor-settings="${uiHtml("common.sectionSettings")}"></template><div class="local-ui-sidebar-group-menu" role="menu" hidden>${editorMenuItems(uiHtml)}</div></div></div>
-        <div class="mira-form mira-form--single-page local-ui-persona-layout">
+      <div class="mira-dialog__body mira-page__shell--conversation local-ui-persona-panel">
+        ${workspaceHeading(uiHtml, {title:uiHtml("persona.new"), about:ui("persona.about"), helpId:"local-ui-persona-manage-help", help:uiHtml("persona.manageHelp")})}
+        <div class="mira-form__sections local-ui-persona-layout">
           <form class="mira-form--new local-ui-create-form local-ui-persona-form" novalidate>
             <input type="hidden" name="id">
             <label><span>${uiHtml("persona.title")}<span class="mira-field__required" aria-hidden="true">*</span></span>${textFieldMarkup({placeholder:ui("persona.titlePlaceholder")}, {"name":"title","maxlength":"80","required":""})}</label>
             ${descriptionFieldMarkup({id:"local-ui-persona-description", label:uiHtml("persona.instructions"), required:true, options:{placeholder:ui("persona.instructionsPlaceholder")}, attributes:{name:"instructions", maxlength:"20000", required:"", rows:"12"}})}
             ${sourcePanelMarkup({prefix:"persona", ui, uiHtml})}
-            ${buildStatus({className:"local-ui-persona-error", tone:"error"}).outerHTML}
+            ${buildStatus({className:"local-ui-persona-error", tone:"error", collapse:true}).outerHTML}
             <div class="mira-dialog-actions mira-action-row local-ui-create-actions">${buttonMarkup(uiHtml("common.cancel"), {variant:"cancel"})}${buttonMarkup(uiHtml("common.save"), {variant:"save", type:"submit"})}</div>
           </form>
         </div>

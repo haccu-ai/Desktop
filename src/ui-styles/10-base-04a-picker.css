@@ -189,6 +189,7 @@ select.mira-picker--native:focus {
   color:var(--foreground,CanvasText);
 }
 
+.mira-picker--model[data-model-status="unconfigured"],
 .mira-picker--model[data-model-status="unavailable"] {
   color:var(--destructive,var(--mira-color-model-unavailable));
 }

@@ -60,7 +60,11 @@ export function createWorkspaceReports({modelFor, showReportBuilder, openExportF
         await open(work, {passages: work.passages, title: work.title});
       } else if (work.section === "reports") {
         showProjectReports(work.host, reportStorage(storageScope(work), []), work.record.name,
-          draft => open(work, {draft}), {heading: "Saved reports"});
+          draft => open(work, {draft}), {heading: "Saved reports", empty: {
+            personas:"No reports have been created yet for this persona.",
+            portfolios:"No reports have been created yet in this portfolio.",
+            libraries:"No reports have been created yet for this shared source."
+          }[work.kind]});
       } else if (work.section === "notes") {
         await showProjectNotes({host: work.host, signal: work.signal, items: scoped(work), visitItem: work.visitItem, context});
       } else if (work.section === "tags") {

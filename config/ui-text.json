@@ -208,7 +208,7 @@
   },
   "descriptionGuide": {
     "portfolio": ["What is this portfolio for?", "Which kinds of projects and material belong in it?", "What should be kept in mind across all of its projects?"],
-    "project": ["What is this project trying to achieve?", "What material does it draw on?", "What should the assistant pay particular attention to?"],
+    "project": ["What is this project trying to achieve?", "What material does it draw on?", "What should particular attention be paid to?"],
     "library": ["What does this collection contain?", "Where did the material come from?", "When should it be used?"]
   },
   "persona": {

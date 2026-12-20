@@ -356,6 +356,8 @@ details[open]>.mira-heading--disclosure>.mira-picker__chevron {
   --border:var(--mira-color-border);
   --card:var(--mira-control-canvas);
   --card-foreground:var(--mira-control-foreground);
+  --popover:var(--mira-control-canvas);
+  --popover-foreground:var(--mira-control-foreground);
   color:var(--mira-control-foreground);
   background:var(--mira-control-canvas);
 }

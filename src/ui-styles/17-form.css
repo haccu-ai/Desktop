@@ -219,3 +219,16 @@
   gap:var(--mira-gap-dialog-sections);
   padding:22px;
 }
+.mira-form--new {
+  padding-block-end:var(--mira-right-pane-section-gap);
+}
+.mira-form__sections > .mira-form--new {
+  padding-top:0;
+}
+.mira-form__sections > .mira-form--new:not([data-new="true"]) {
+  max-width:none;
+}
+.mira-form__actions--compact:not(.mira-dialog-actions) {
+  justify-content:flex-start;
+  flex-wrap:wrap;
+}

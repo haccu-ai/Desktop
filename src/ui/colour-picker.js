@@ -26,6 +26,7 @@ export function createColourPicker(ui, onChange) {
     const preview = document.createElement("span");
     preview.className = "mira-choice__sample"; heading.append(preview);
     const {row:footer, cancel, confirm} = buildDialogActions(ui("common.cancel"), ui("common.ok"), {submit:true});
+    footer.classList.add("mira-dialog-actions--end");
     form.append(footer);
     cancel.onclick = () => dialog.close();
     const channels = [];

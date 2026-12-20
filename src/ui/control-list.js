@@ -68,11 +68,16 @@ export function wireBulkChoice(master, inputs) {
   reflect();
 }
 
+export function buildBulkHeader() {
+  const header = buildColumnRow({header:true, className:"mira-row--bulk-choice"});
+  const master = buildChoice({flush:true});
+  return {header, master};
+}
+
 export function prependBulkChoice(list) {
   const rows = list.querySelectorAll('input[type="checkbox"]:enabled');
   if (rows.length < 2) return;
-  const header = buildColumnRow({header:true, className:"mira-row--bulk-choice"});
-  const master = buildChoice({flush:true});
+  const {header, master} = buildBulkHeader();
   wireBulkChoice(master, rows);
   header.append(master);
   list.prepend(header);

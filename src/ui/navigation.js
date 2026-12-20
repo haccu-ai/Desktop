@@ -118,8 +118,9 @@ export function createNavigation({ ui, vendorDom, configureMenuSurface, position
     return `${characters.slice(0, lower).join("")}...`;
   };
   const sidebarSuboptionDisplayTitle = displayTitle;
-  const createSidebarSuboption = ({ name, onOpen, actions, current = false }) => {
+  const createSidebarSuboption = ({ name, onOpen, actions, current = false, threadId = "" }) => {
     const row = buildNavigationRow(); setNavigationItemActive(row, current);
+    if (threadId) row.dataset.localUiThreadId = threadId;
     const label = buildButton("", {variant:"sidebarRecord"}); label.textContent = name; label.setAttribute("aria-label", name); queueMicrotask(() => { label.textContent = sidebarSuboptionDisplayTitle(name, label); }); label.addEventListener("click", onOpen);
     const menuButton = buildMenuButton({ surface: "sidebar", label: ui("threads.options", { name }) });
     const menu = document.createElement("div"); menu.className = "local-ui-sidebar-group-menu local-ui-sidebar-record-menu"; menu.setAttribute("role", "menu"); menu.popover = "auto";

@@ -93,6 +93,7 @@ export function showProjectSettingsPage(project, navigationButton, composerActiv
     projectTitle.setAttribute("aria-description", ui("project.help"));
   }
   projectDialog.querySelector(".local-ui-management-title-menu").hidden = !project;
+  if (!project) projectDialog.classList.remove("mira-page--fill-end");
   projectCreateForm.hidden = Boolean(project);
   projectDialog.querySelector(".local-ui-project-settings").hidden = !project;
   projectCreateForm.reset();

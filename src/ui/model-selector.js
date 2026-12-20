@@ -484,17 +484,20 @@ export function createModelSelector({
       return request.choice || null;
     } finally { personaBrowse = null; }
   }
+  let setupReview = false;
   async function browseForModel(trigger, rememberedId) {
+    const setup = !trigger && !rememberedId && !personaBrowse && !hasConfiguredModel();
     if (trigger) trigger.disabled = true;
     try {
       // Local pipes cover submission; the host still owns detached replies after reload.
       if (generationStopButton() || globalThis.__miraReplyHistory?.generating() || (await api("/_runtime/health")).replyActive) return showAppMessage(ui("model.finishResponse"));
       const headers = rememberedId ? {"x-mira-remembered-model": rememberedId} : {};
       const result = await api("/_runtime/models/browse", { method:"POST", headers });
-      if (result.cancelled) return;
+      if (result.cancelled) return setup && !hasConfiguredModel() ? openModelProvidersPage() : undefined;
       if (result.rememberedProfile) await loadLocalModel(result.file, result.rememberedProfile);
       else {
         configureLocalModel(result.catalogue.models.find(item => item.file === result.file));
+        setupReview = setup;
         if (Object.hasOwn(result, "rememberedProfile")) modelDialog.querySelector(".local-ui-model-error").textContent = ui("model.reviewContext");
       }
     }
@@ -507,9 +510,14 @@ export function createModelSelector({
   }
   modelContext.addEventListener("change", updateModelAssessment);
   const submittingPersona = () => personaBrowse && modelUse.hasAttribute("aria-busy");
-  modelDialog.addEventListener("cancel", event => { if (submittingPersona()) event.preventDefault(); });
+  function cancelReview() {
+    if (submittingPersona()) return;
+    modelDialog.close();
+    if (setupReview && !personaBrowse && !hasConfiguredModel() && !modelUse.hasAttribute("aria-busy")) openModelProvidersPage();
+  }
+  modelDialog.addEventListener("cancel", event => { event.preventDefault(); cancelReview(); });
   for (const button of modelDialog.querySelectorAll(".local-ui-model-close,.local-ui-model-cancel"))
-    button.addEventListener("click", () => { if (!submittingPersona()) modelDialog.close(); });
+    button.addEventListener("click", cancelReview);
   async function loadLocalModel(file, profile) {
     const chatId = choiceChat(), request = personaBrowse;
     const result = await api("/_runtime/models/select", {

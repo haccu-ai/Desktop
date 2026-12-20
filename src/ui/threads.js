@@ -354,14 +354,29 @@ export function createThreadSidebar({ projectActions, openReport, allRecords, th
       { label: ui("threads.settings"), run: () => openSettings(record.id, record.name) },
       { label: ui("common.delete"), run: () => requestThreadDeletion(record.id) }
     ],
-    current: activeId === record.id
+    current: activeId === record.id,
+    threadId: record.id
   });
+  const resumed = new Map(), running = new Set();
+  const syncRunning = (ids = []) => {
+    const store = globalThis.__miraReplyHistory;
+    for (const id of ids) {
+      const busy = Boolean(store?.busy?.(id));
+      if (busy && !running.has(id)) { running.add(id); resumed.delete(id); resumed.set(id, Date.now());
+        if (resumed.size > 10) resumed.delete(resumed.keys().next().value); }
+      else if (!busy) running.delete(id);
+    }
+    for (const row of document.querySelectorAll("[data-local-ui-thread-id]")) row.querySelector(".mira-nav-row__label")?.classList.toggle("mira-nav-row--running", running.has(row.dataset.localUiThreadId));
+  };
   const renderAllThreadSidebar = (snapshot) => {
     const recentList = document.querySelector(".local-ui-recent-thread-list");
     if (!recentList) return;
+    const effectiveTime = (record) => Math.max(new Date(threadRecordDate(record.metadata)).getTime() || 0, resumed.get(record.id) || 0);
     const records = allRecords(snapshot).filter(record => record.hasConversation);
+    syncRunning([...running, globalThis.__miraReplyHistory?.active?.()?.id].filter(Boolean));
+    records.sort((left, right) => effectiveTime(right) - effectiveTime(left));
     const activeId = activeConversationRow()?.dataset.conversationRow || "";
-    const signature = JSON.stringify({ activeId, records: records.slice(0,20).map((record) => [record.id, record.name, threadRecordDate(record.metadata)]) });
+    const signature = JSON.stringify({ activeId, records: records.slice(0,20).map((record) => [record.id, record.name, effectiveTime(record)]) });
     if (recentList.dataset.signature === signature) return;
     recentList.dataset.signature = signature;
     recentList.replaceChildren(...records.slice(0, 10).map(record => threadSidebarSuboption(record,activeId)));
@@ -369,6 +384,7 @@ export function createThreadSidebar({ projectActions, openReport, allRecords, th
       const emptyRecent = document.createElement("p"); emptyRecent.className = "mira-status__help mira-status__help--navigation local-ui-info-text"; emptyRecent.textContent = ui("project.noThreadsAnywhere");
       recentList.append(emptyRecent);
     }
+    syncRunning();
   };
   const configureThreadSections = (aside) => {
     if (!sidebarThreadSection) {

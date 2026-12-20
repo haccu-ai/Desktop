@@ -19,14 +19,30 @@ const TEXT = {
   reports:["Reports","Build and reopen saved reports"]
 };
 
-export function buildWorkspaceNav(kind,onSelect) {
+// One strip and one alignment boundary for every managed workspace.
+export function workspaceStrip(kind, ui, uiHtml) {
+  const project = kind === "projects";
+  const sections = project ? ["threads","sources","add","notes","tags","reports"] : WORKSPACE_SECTIONS[kind];
+  const trailing = sections.includes("add") ? "add" : "notes";
   const nav = document.createElement("nav");
   nav.className = "mira-tabs mira-tabs--sections";
+  nav.setAttribute("aria-label",project ? ui("project.contents") : "Workspace sections");
+  nav.innerHTML = sections.map(name => {
+    const key = name === "add" ? "addTab" : name;
+    const [label,hint] = project && !["notes","tags"].includes(name)
+      ? [uiHtml("project."+key),ui("project."+key+"Tooltip")] : TEXT[name];
+    const active = project && name === "threads";
+    const attributes = {"data-project-section":name,"data-local-ui-tooltip":hint};
+    if (active) attributes["aria-current"] = "page";
+    return sectionTabMarkup(buttonMarkup(label,{className:name === "reports" ? "mira-tooltip--below-end" : "",attributes}),
+      {active,trailing:name === trailing});
+  }).join("");
+  return nav;
+}
+
+export function buildWorkspaceNav(kind,onSelect) {
+  const nav = workspaceStrip(kind);
   nav.dataset.workspaceNav = "";
-  nav.setAttribute("aria-label","Workspace sections");
-  nav.innerHTML = WORKSPACE_SECTIONS[kind].map(name => sectionTabMarkup(
-    buttonMarkup(TEXT[name][0],{className:name === "reports" ? "mira-tooltip--below-end" : "",attributes:{"data-project-section":name,"data-local-ui-tooltip":TEXT[name][1]}}),
-    {trailing:name === "add"})).join("");
   for (const button of nav.querySelectorAll("[data-project-section]")) button.addEventListener("click",() => onSelect(button.dataset.projectSection));
   function activate(name) {
     for (const button of nav.querySelectorAll("[data-project-section]")) {

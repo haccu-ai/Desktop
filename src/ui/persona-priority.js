@@ -52,7 +52,7 @@ export function renderPriorityPicker({ budgets, menu, people, selected, ui, crea
     }
     if (order.length) {
       const header = menuHeading("Response", "Target length for this speaker’s replies in the next discussion.");
-      header.classList.add("local-ui-token-heading");
+      header.classList.add("local-ui-token-heading", "mira-tooltip--below-end");
       menu.append(header);
     }
     for (const persona of [...order.map(id => people.find(person => person.id === id)), ...people.filter(person => !order.includes(person.id))]) {

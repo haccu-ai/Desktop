@@ -69,6 +69,7 @@ export async function openDesktopWindow(url, dataRoot, assertStarting, pickInput
   const info = await lstat(profile);
   if (!info.isDirectory() || info.isSymbolicLink() || info.uid !== process.getuid()) throw Error('MIRA_BROWSER_PROFILE_UNSAFE');
   const args = [`--app=${url}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--disable-session-crashed-bubble'];
+  if (process.platform === "linux") args.push("--class=Haccu-desktop");
   if (!(await windowAlreadyRecorded(dataRoot))) {
     const workArea = await resolvePrimaryWorkArea().catch(() => null);
     const frame = process.platform === 'linux' && !process.env.MIRA_WINDOWS_BROWSER_HOST ? LINUX_TITLEBAR : 0;

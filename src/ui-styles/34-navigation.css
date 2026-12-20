@@ -204,6 +204,19 @@
   white-space:nowrap;
   cursor:pointer;
 }
+.mira-nav-row--running::before {
+  content:"";
+  display:inline-block;
+  width:.5em;
+  height:.5em;
+  margin-inline-end:.4em;
+  border-radius:var(--mira-radius-pill);
+  background:var(--mira-thread-active);
+  vertical-align:baseline;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .mira-nav-row--running::before { animation:local-ui-provider-connection-pulse 1.4s ease-in-out infinite; }
+}
 .mira-nav-section {
   width:100%;
   min-width:0;
