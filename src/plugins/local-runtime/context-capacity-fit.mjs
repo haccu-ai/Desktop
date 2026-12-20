@@ -1,6 +1,6 @@
 import { reserveFailure } from "./reserve-diagnostic.mjs";
 import { reusableProfile } from "./remembered-models.mjs";
-import { assessCycleAProfiles, projectContextProfiles } from "./profile-policy.mjs";
+import { assessCycleAProfiles, contextMenuProfiles, projectContextProfiles } from "./profile-policy.mjs";
 import {
   buildNativeArguments,
   fitsBudgets,
@@ -45,7 +45,7 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
     const names = before.selectedDeviceIds.map(id => before.devices.find(device => device.id === id)?.name);
     return Object.freeze({ rows: parseNativeMemoryEstimate(Buffer.from(result.output.stdout), names), stdout: Buffer.from(result.output.stdout), stderr: result.output.stderr, requestArgs: result.args });
   }
-  async function qualifyExact({ facts, devices, selectedDeviceIds, context, stored = false, token, signal, onProgress }) {
+  async function qualifyExact({ reuseFit, facts, devices, selectedDeviceIds, context, stored = false, token, signal, onProgress }) {
     progress(onProgress, "checking-resources");
     // Current-primary publication path: coherent with the loaded primary's
     // selection, so it is allowed to set the auxiliary topology basis.
@@ -53,13 +53,17 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
     if (!before.admission.admitted || !before.practical) unavailable();
     const cap = Math.floor(before.facts.nativeContext / 256) * 256, floor = Math.min(8192, cap);
     if (!aligned(context) || (stored ? context > cap : context < floor || context > cap)) unavailable();
-    const fitted = await fit({ mode: "EXACT", context, floor, before, token, signal, onProgress });
+    // Reuse a server-side vendor plan only for the identical model, placement,
+    // context and configuration. Capacity is live: revalidate before and after.
+    const reuse = reuseFit?.context === context && same(reuseFit.basis, stable(before)) &&
+      fitsBudgets(reuseFit.rows, before.budgets);
+    const fitted = reuse ? reuseFit.fitted : await fit({ mode: "EXACT", context, floor, before, token, signal, onProgress });
     if (fitted.context !== context) unavailable();
-    const estimated = await measure({ fitted, before, token, signal, onProgress });
+    const estimated = reuse ? reuseFit : await measure({ fitted, before, token, signal, onProgress });
     const after = await snapshot({ facts: before.facts, devices: before.devices, selectedDeviceIds, token, signal, primaryBasis: true });
     if (!same(stable(before), stable(after)) || !after.practical || !fitsBudgets(estimated.rows, before.budgets) || !fitsBudgets(estimated.rows, after.budgets)) unavailable();
     progress(onProgress, "preparing-options");
-    return Object.freeze({ ...fitted, fitArgs: Object.freeze([...fitted.fitArgs, "--parallel", "1", "--batch-size", "2048", "--ubatch-size", "512", "--flash-attn", "auto", "--split-mode", "layer", "--main-gpu", "0"]), qualification: Object.freeze({ rows: estimated.rows, snapshot: after, basis: "CP" }) });
+    return Object.freeze({ ...fitted, reuseFit: { context, fitted, rows: estimated.rows, basis: stable(after) }, fitArgs: Object.freeze([...fitted.fitArgs, "--parallel", "1", "--batch-size", "2048", "--ubatch-size", "512", "--flash-attn", "auto", "--split-mode", "layer", "--main-gpu", "0"]), qualification: Object.freeze({ rows: estimated.rows, snapshot: after, basis: "CP" }) });
   }
   async function planProfiles({ facts, devices, selectedDeviceIds, topology, ownedMemory, signal, token, onProgress, remembered } = {}) {
     progress(onProgress, "checking-resources");
@@ -110,8 +114,19 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
     // Try the model limit first, then bisect in the native 256-token
     // quantum. Reuse earlier measurements, including failed larger fits.
     // A failed optional probe cannot invalidate an already measured fit.
-    const probe = async candidate => {
-      try { return await measureContext(candidate); }
+    // With no layers placed on a single GPU, ask llama.cpp for memory
+    // estimates using its original placement. Probes are not load receipts.
+    const placement = maximum.fitted;
+    const reuse = selectedDeviceIds.length === 1 && placement.gpuLayers === 0 &&
+      placement.tensorSplit === undefined && placement.overrideTensor === undefined;
+    const probe = async (candidate, confirm = false) => {
+      try {
+        if (confirm || !reuse || cache.has(candidate)) return await measureContext(candidate);
+        const { rows } = await measure({ fitted: { ...placement, context: candidate }, before: initial, token, signal, onProgress });
+        const estimate = { context: candidate, rows, available: fitsBudgets(rows, initial.budgets), provisional: true };
+        cache.set(candidate, estimate);
+        return estimate;
+      }
       catch (error) {
         valid(token, signal);
         if (!["PHASE3_CYCLE_B_FIT_FAILED", "PHASE3_CYCLE_B_FIT_OUTPUT_INVALID",
@@ -135,20 +150,36 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
         else upper = middle - 256;
       }
     }
-    const final = await snapshot({ facts: initial.facts, devices: initial.devices, selectedDeviceIds, token, signal });
-    if (!same(stable(initial), stable(final))) unavailable();
-    if (!final.practical) unavailable();
+    // Refit the winning estimate, never publish a speculative placement.
+    // If placement changed or failed, retain fully verified smaller fits.
+    const candidates = [...cache.values()].filter(item => item.available).sort((a,b) => b.context - a.context);
+    let final;
+    maximum = undefined;
+    for (let item of candidates) {
+      if (final && !fitsBudgets(item.rows, final.budgets)) continue;
+      if (item.provisional) {
+        cache.delete(item.context);
+        item = await probe(item.context, true);
+        if (!item.available) continue;
+        final = undefined;
+      }
+      final ??= await snapshot({ facts: initial.facts, devices: initial.devices, selectedDeviceIds, token, signal });
+      if (!same(stable(initial), stable(final)) || !final.practical) unavailable();
+      if (fitsBudgets(item.rows, final.budgets)) { maximum = item; break; }
+    }
+    if (!maximum) throw Object.assign(new Error("LOCAL_MODEL_CONTEXT_UNAVAILABLE"), { code: "LOCAL_MODEL_MEMORY_INSUFFICIENT" });
     // Derive the menu from the measured ceiling. A choice is not a load
     // receipt: qualifyExact still fits and measures the actual selection.
-    const choices = projectContextProfiles(maximum.context);
+    const choices = contextMenuProfiles(maximum.context);
     const profiles = choices.map(({ id, context }) => {
-      const evidence = cache.get(context) ?? maximum;
+      const prior = cache.get(context);
+      const evidence = prior && !prior.provisional ? prior : maximum;
       const available = evidence.available && fitsBudgets(evidence.rows, final.budgets);
       return Object.freeze({ id, context, available,
         ...(available && hybrid(evidence.rows) ? { usesSystemRam: true } : {}) });
     });
     progress(onProgress, "preparing-options");
-    return result(profiles, final);
+    return { ...result(profiles, final), reuseFit: { ...maximum, basis: stable(final) } };
   }
   async function recheck({ qualification, facts, devices, selectedDeviceIds, context, basis, stage, signal, token } = {}) {
     // Current-primary recheck path: coherent with the loaded primary's

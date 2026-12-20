@@ -44,3 +44,14 @@ export function assessCycleAProfiles({ capacity = 0, availability = new Map(), .
   const { admission, practical } = assessCycleAResources(resources);
   return { admission, practical, profiles: admission.admitted && practical ? projectContextProfiles(capacity, availability) : projectContextProfiles(0) };
 }
+
+// Fixed choices are lease identifiers only. Persist the exact token count
+// with the existing fixed-profile class; "long" remains the Auto sentinel.
+export function contextMenuProfiles(ceiling) {
+  const choices = [];
+  for (let context = 8192; context < ceiling; context *= 2) {
+    const id = context === 8192 ? "quick" : context === 16384 ? "everyday" : `fixed-${context}`;
+    choices.push({ id, context });
+  }
+  return [...choices, {id:"long", context:ceiling}];
+}

@@ -22,9 +22,10 @@ export async function readCycleADevices({ runFacts, signal } = {}) {
 }
 
 function nvidiaQuery(args, { signal, spawnImpl = spawn } = {}) {
+  if (signal?.aborted) return Promise.resolve(null);
   return new Promise((resolveQuery) => {
     let stdout = ""; let stderr = ""; let settled = false;
-    const child = spawnImpl("nvidia-smi", args, { shell: false, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawnImpl("nvidia-smi", args, { shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     const finish = (value) => { if (settled) return; settled = true; clearTimeout(timer); signal?.removeEventListener("abort", abort); resolveQuery(value); };
     const abort = () => { try { child.kill("SIGKILL"); } catch {} };
     const timer = setTimeout(abort, 5000);
@@ -55,4 +56,23 @@ export async function readCycleAOwnedMemory(devices, { payloadPid, ...options } 
   for (const [pid, uuid, memory] of csv(appText, 3)) { const bytes = exactInteger(memory); const id = idsByUuid.get(uuid); if (Number(pid) === payloadPid && id && bytes !== null) owned.set(id, bytes * 1024 * 1024); }
   return owned;
 }
+const normalizePci = (value) => {
+  const match = /^(?:([0-9a-f]{4}|[0-9a-f]{8}):)?([0-9a-f]{2}):([0-9a-f]{2})\.([0-7])$/i.exec(String(value).trim());
+  return match ? `${(match[1] || "0000").padStart(8, "0")}:${match[2]}:${match[3]}.${match[4]}`.toLowerCase() : null;
+};
+
+export async function readCycleADisplayLabels(devices, options = {}) {
+  const labels = new Map();
+  if (!Array.isArray(devices) || devices.length === 0) return labels;
+  const rows = csv(await nvidiaQuery(queryGpu, options), 3).map(([index, , pci]) => ({ index: exactInteger(index), pci: normalizePci(pci) }));
+  const pciCounts = new Map();
+  for (const device of devices) { const pci = normalizePci(device.id); if (pci) pciCounts.set(pci, (pciCounts.get(pci) || 0) + 1); }
+  for (const device of devices) {
+    const pci = normalizePci(device.id);
+    const hits = pci && pciCounts.get(pci) === 1 ? rows.filter((row) => row.pci === pci && row.index !== null) : [];
+    if (hits.length === 1 && rows.filter((row) => row.index === hits[0].index).length === 1) labels.set(device.id, `GPU ${hits[0].index} · ${device.description || device.name}`);
+  }
+  return labels;
+}
+
 export const cycleAGpuSupplementCommands = Object.freeze({ queryGpu, queryTopology, queryApps });

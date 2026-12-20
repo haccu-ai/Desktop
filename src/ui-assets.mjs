@@ -80,6 +80,7 @@ export const UI_MODULE_NAMES = Object.freeze([
   "compatible-model-row.js",
   "model-selector.js",
   "model-loading.js",
+  "model-review.js",
   "model-menu.js",
   "navigation.js",
   "page-history.js",

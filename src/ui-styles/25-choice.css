@@ -118,6 +118,9 @@
 }
 .mira-choice-row--option > input { flex:none; margin:0; }
 
+.mira-choice-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mira-choice-detail { flex:none; white-space:nowrap; }
+
 .mira-choice-row--center {
   display:flex;
   align-items:center;

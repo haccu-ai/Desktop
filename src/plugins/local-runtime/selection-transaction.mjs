@@ -125,7 +125,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
   };
   const qualify = async (selection, raw, operation = active) => {
     check(operation);
-    const value = await qualifyStoredSelection({ onFit: running => { operation.activity = running ? "FITTING" : undefined; },
+    const value = await qualifyStoredSelection({ reuseFit: operation.reconfigureFit, onFit: running => { operation.activity = running ? "FITTING" : undefined; },
       selection, expectedRaw: raw, readSelection: () => readSelectionSnapshot({ dataRoot, signal: operation.controller.signal }),
       artifacts, runFacts, runFit, payloadPid, capacity, token: operation.token, signal: operation.controller.signal,
       assertCurrent: () => check(operation), resolveQualification: executionQualification });
@@ -291,7 +291,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
         check(operation);
       } else { await observeOwnedModels({ router, owned: [], signal: operation.controller.signal }); check(operation); }
       await publishPhase(operation, "PREVIOUS_UNLOADED"); model = { ...model, message: ui("model.preparing") };
-      const fitted = await during(operation, "FITTING", () => fitCycleBSelection({ facts: operation.facts, profile: operation.profile, devices: operation.devices, selectedDeviceIds: operation.lease.selectedDeviceIds, runFit, runFacts, payloadPid, intent: { basis: "CP", context: operation.context, stored: false }, capacity, token: operation.token, signal: operation.controller.signal })); check(operation);
+      const fitted = await during(operation, "FITTING", () => fitCycleBSelection({ facts: operation.facts, profile: operation.profile, devices: operation.devices, selectedDeviceIds: operation.lease.selectedDeviceIds, runFit, runFacts, payloadPid, intent: { basis: "CP", context: operation.context, stored: false, reuseFit: operation.reuseFit }, capacity, token: operation.token, signal: operation.controller.signal })); check(operation);
       const qualified = { v: 1, file: operation.facts.canonicalFile, fileFactDigest: fileFactDigest(operation.facts), profile: operation.profile, context: fitted.context, devices: [...operation.lease.selectedDeviceIds], fitOutputDigest: fitted.fitOutputDigest, artifactIdentity: artifacts.llama.artifactId };
       const execution = operation.execution ?? await resolveForwardExecution({ operation, fitted, artifacts, payloadPid, resolveQualification: executionQualification, check });
       const selection = await buildFittedSelection({ qualified, execution, fitArgs: fitted.fitArgs, artifacts, operation, rememberedModels });
@@ -344,7 +344,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
       check(operation);
       await remember(candidate, fitted.qualification);
       check(operation);
-      publishReady({ candidate, handle: operation.handle, facts: terminalCurrent.facts, projected, reasoning }); active = undefined;
+      publishReady({ candidate, reuseFit: fitted.reuseFit, handle: operation.handle, facts: terminalCurrent.facts, projected, reasoning }); active = undefined;
     } catch (error) {
       failure = error;
       if (operation.reconfigure) {
@@ -384,9 +384,9 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
       if (!selectedLease || selectedLease.consumed || typeof metadata.lease !== "string" || metadata.lease !== selectedLease.token || metadata.incarnationId !== incarnationId || (!operation.startup && metadata.uiRevision !== revision()) || metadata.uiRevision !== selectedLease.uiRevision || !body || Object.keys(body).sort().join(",") !== "file,profile" || body.file !== selectedLease.facts.canonicalFile || typeof body.profile !== "string" || !selectedLease.profiles.some((item) => item.id === body.profile && item.available)) return rejection(409, "PHASE3_CYCLE_B_SELECTION_STALE");
       const leasedProfile = selectedLease.profiles.find((item) => item.id === body.profile && item.available === true);
       if (!leasedProfile || !Number.isSafeInteger(leasedProfile.context) || leasedProfile.context <= 0 || leasedProfile.context % 256 !== 0) return rejection(409, "PHASE3_CYCLE_B_SELECTION_STALE");
-      operation.lease = selectedLease; operation.profile = body.profile; operation.context = leasedProfile.context;
+      operation.lease = selectedLease; operation.profile = leasedProfile.id.startsWith("fixed-") ? "everyday" : leasedProfile.id; operation.context = leasedProfile.context;
       const abort = () => operation.controller.abort(metadata.signal?.reason); if (metadata.signal?.aborted) abort(); else metadata.signal?.addEventListener("abort", abort, { once: true }); detach = () => metadata.signal?.removeEventListener("abort", abort);
-      let evidence = await assertCycleBFitInputsCurrent({ facts: selectedLease.facts, profile: body.profile, devices: selectedLease.devices, selectedDeviceIds: selectedLease.selectedDeviceIds, runFacts, payloadPid, intent: { basis: "CP", context: operation.context }, capacity, token: operation.token, stage: "IDENTITY", signal: operation.controller.signal }); check(operation);
+      let evidence = await assertCycleBFitInputsCurrent({ facts: selectedLease.facts, profile: operation.profile, devices: selectedLease.devices, selectedDeviceIds: selectedLease.selectedDeviceIds, runFacts, payloadPid, intent: { basis: "CP", context: operation.context }, capacity, token: operation.token, stage: "IDENTITY", signal: operation.controller.signal }); check(operation);
       operation.executionIntent = captureExecutionIntent ? captureExecutionIntent(targetKeyFor(fileFactDigest(evidence.facts))) : null;
       operation.executionIntent?.assertCurrent?.();
       let state = await readState(); check(operation); let superseding = false;
@@ -404,8 +404,8 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
       }
       // With a journal, recovery owns the router state. Preflight uses the
       // capacity actually available until prepareSupersession reconciles it.
-      const preflight = await capacity.qualifyExact({ facts: evidence.facts, devices: evidence.devices, selectedDeviceIds: selectedLease.selectedDeviceIds, context: operation.context, stored: false, token: operation.token, signal: operation.controller.signal });
-      operation.qualification = preflight.qualification;
+      const preflight = await capacity.qualifyExact({ reuseFit: selectedLease.reuseFit, facts: evidence.facts, devices: evidence.devices, selectedDeviceIds: selectedLease.selectedDeviceIds, context: operation.context, stored: false, token: operation.token, signal: operation.controller.signal });
+      operation.qualification = preflight.qualification; operation.reuseFit = preflight.reuseFit;
       checkLease();
       if (state.journalSnapshot.kind !== "absent") {
         operation.executionIntent?.assertCurrent?.();
@@ -414,7 +414,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
         if (result.state === "blocked") { state = { ...state, selectionSnapshot: await recoveryContext(operation).prepareBlockedSupersession() }; superseding = true; }
         else if (state.journalSnapshot.kind !== "absent") fail("LOCAL_MODEL_TRANSACTION_BLOCKED");
       }
-      const refreshPreflight = () => assertCycleBFitInputsCurrent({ facts: selectedLease.facts, profile: body.profile, devices: selectedLease.devices, selectedDeviceIds: selectedLease.selectedDeviceIds, runFacts, payloadPid, intent: { basis: "CP", context: operation.context }, capacity, token: operation.token, qualification: operation.qualification, stage: "PRE_LOAD", signal: operation.controller.signal });
+      const refreshPreflight = () => assertCycleBFitInputsCurrent({ facts: selectedLease.facts, profile: operation.profile, devices: selectedLease.devices, selectedDeviceIds: selectedLease.selectedDeviceIds, runFacts, payloadPid, intent: { basis: "CP", context: operation.context }, capacity, token: operation.token, qualification: operation.qualification, stage: "PRE_LOAD", signal: operation.controller.signal });
       evidence = await refreshPreflight(); checkLease();
       const previous = superseding ? previousFromSnapshot(state.selectionSnapshot, false) : await planning.capturePrevious(state.selectionSnapshot, evidence, operation);
       evidence = await refreshPreflight(); checkLease();
@@ -513,7 +513,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
         check(operation);
         if (JSON.stringify(stableRecoveryDevices(devices)) !== JSON.stringify(readyCandidate.candidate.recovery.devices)) fail("MIRAGE_STALE");
         if (readyCandidate.candidate.v < 2 || !readyCandidate.facts || readyCandidate.candidate.devices.some(id => !devices.some(device => device.id === id))) fail("MIRAGE_EXECUTION_INTENT_INVALID");
-        operation.lease = { selectedDeviceIds: [...readyCandidate.candidate.devices] };
+        operation.lease = { selectedDeviceIds: [...readyCandidate.candidate.devices] }; operation.reconfigureFit = operation.reuseFit = readyCandidate.reuseFit;
         operation.profile = readyCandidate.candidate.profile; operation.context = readyCandidate.candidate.context;
         operation.facts = readyCandidate.facts; operation.devices = devices; operation.previousReady = readyCandidate;
         const evidence = { facts: operation.facts, devices: operation.devices };
@@ -569,7 +569,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
   }, assertCurrent: captured => { if (retiring || ready !== captured.ready || active || admission || targetKeyFor(captured.candidate.fileFactDigest) !== captured.targetKey || captured.candidate.qualifiedSelectionDigest !== captured.selectionDigest || targetGeneration !== captured.expectedGeneration) fail("MIRA_EXECUTION_QUALIFICATION_UNAVAILABLE"); }, payloadPid, signal: controller.signal, artifacts });
 
   const use = createSelectionUse({ view: () => ({ retiring, blocked, active, admission, ready, model, qualificationGate, targetGeneration }), exactPi, getPi, capacity, visibleModel, setBlocked });
-  function issueLease({ facts, devices, selectedDeviceIds, topology, ownedMemory, profiles, basis = "CP" }) { if (retiring) fail("PHASE3_CYCLE_C_RETIRED"); lease = { token: randomBytes(32).toString("base64url"), facts, devices, selectedDeviceIds: [...selectedDeviceIds], topology, ownedMemory, basis, profiles: profiles.map(({ id, context, available }) => Object.freeze({ id, context, available: available === true })), uiRevision: revision(), consumed: false }; return { selectionLease: lease.token, incarnationId, uiRevision: lease.uiRevision }; }
+  function issueLease({ reuseFit, facts, devices, selectedDeviceIds, topology, ownedMemory, profiles, basis = "CP" }) { if (retiring) fail("PHASE3_CYCLE_C_RETIRED"); lease = { reuseFit, token: randomBytes(32).toString("base64url"), facts, devices, selectedDeviceIds: [...selectedDeviceIds], topology, ownedMemory, basis, profiles: profiles.map(({ id, context, available }) => Object.freeze({ id, context, available: available === true })), uiRevision: revision(), consumed: false }; return { selectionLease: lease.token, incarnationId, uiRevision: lease.uiRevision }; }
   return {
     get failure() { return failure; }, get phase() { return phase; }, get effects() { return Object.freeze({ ...effects }); },
     canBindExecutionIntent() { return !retiring && !admission && !active; },

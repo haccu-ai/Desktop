@@ -90,5 +90,5 @@ export function createModelLoadingDialog({ api, ui, uiHtml, createAppModal, mode
     return modelLoadPoll;
   }
   modelLoading.querySelector("button").addEventListener("click", hideLoadingDialog);
-  return { modelLoading, showLoadingDialog, renderModelLoading, monitorModelLoad };
+  return { modelLoading, hideLoadingDialog, showLoadingDialog, renderModelLoading, monitorModelLoad };
 }

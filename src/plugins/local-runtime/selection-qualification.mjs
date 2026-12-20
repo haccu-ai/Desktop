@@ -79,7 +79,7 @@ async function assertRestorableExecution({ current, checked, payloadPid, signal,
   return Object.freeze({ basis, qualification: Object.freeze({ ...resolved, extraGpuUpperBytes: Object.freeze([]) }) });
 }
 
-export async function qualifyStoredSelection({ onFit, selection, expectedRaw, readSelection, artifacts, runFacts, runFit, payloadPid, capacity, token, signal, assertCurrent, resolveQualification }) {
+export async function qualifyStoredSelection({ reuseFit, onFit, selection, expectedRaw, readSelection, artifacts, runFacts, runFit, payloadPid, capacity, token, signal, assertCurrent, resolveQualification }) {
   let current;
   try { current = durableSelectionRecord(selection); }
   catch (error) { throw nonrestorable("PHASE3_CYCLE_C_SELECTION_NONRESTORABLE", error); }
@@ -88,7 +88,7 @@ export async function qualifyStoredSelection({ onFit, selection, expectedRaw, re
     const checked = await currentStoredInputs({ current, expectedRaw, readSelection, artifacts, runFacts, payloadPid, capacity, token, signal });
     let fitted;
     onFit?.(true);
-    try { fitted = await fitCycleBSelection({ facts: checked.facts, profile: current.profile, devices: checked.devices, selectedDeviceIds: current.devices, runFit, runFacts, payloadPid, intent: { basis, context: current.context, stored: true }, capacity, token, signal }); }
+    try { fitted = await fitCycleBSelection({ facts: checked.facts, profile: current.profile, devices: checked.devices, selectedDeviceIds: current.devices, runFit, runFacts, payloadPid, intent: { basis, context: current.context, stored: true, reuseFit }, capacity, token, signal }); }
     finally { onFit?.(false); }
     if (fitted.context !== current.context || JSON.stringify(fitted.fitArgs) !== JSON.stringify(current.fitArgs) || fitted.fitOutputDigest !== current.fitOutputDigest) {
       // Only a fresh, successful exact fit with different placement is a

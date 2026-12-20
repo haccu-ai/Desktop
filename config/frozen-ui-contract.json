@@ -10578,5 +10578,61 @@
         "85ae0bc2fabec45e96841210ac7acacc3e4b9a199730b8ad79bc6c261b004630"
       ]
     }
+  },
+  "gpuContext661": {
+    "files": {
+      "src/ui-styles/16-dialog.css": [
+        "c44a77738cd461071bf3c87f4172db9958706fcd5b9d814ab0f07812d081eb32",
+        "8ba7d0488eb4646ee041f2d35f6bd1a83fb9e1c976f7cc085f10d2d44bdd8cb4"
+      ],
+      "src/ui-styles/25-choice.css": [
+        "0103c58916c4ba6b15832d557a638cdb5ea8e21cd12b1f922833efc6ba448f77",
+        "9ef8870560917cdd9ca3fc9db9f2a9ec54e23403f2316c5360fdafd9436b62a0"
+      ],
+      "src/ui/dialogs.js": [
+        "d4a31eff3136c2c9b79b00e6130649192fe650d6e5bb59ea0f3fec760742daa2",
+        "0cc09e337bad7e0f845b1d03840f107879d7546e1483dae30c8a7b635237167b"
+      ],
+      "src/ui/mira-css.generated.js": [
+        "85ae0bc2fabec45e96841210ac7acacc3e4b9a199730b8ad79bc6c261b004630",
+        "71d81964a76352a163d1f05f8d8fa4740740c4d85da7e259012636d2ad45ba0d"
+      ],
+      "src/ui/model-selector.js": [
+        "39890507626f7c59972bb329ac1fc717d86e80a545d375fc5a46f39dfa313d2f",
+        "c5435d712792f138ecca62c16de41ce6ffa6d4601129222b1fcd2dc8d434305a"
+      ]
+    }
+  },
+  "modelSettings662": {
+    "files": {
+      "src/ui-assets.mjs": [
+        "3b3be71b4f4586f8aa4391957a1d0e3667593df23ba83f48080154621684ea8c",
+        "4216bd7c73a7f3fad7bb5fc11d7d1668635b639900b7c82b193d3ad9cef7f509"
+      ],
+      "config/ui-text.json": [
+        "d3fb2f5225130b82443caefda41ad3fe5269a823e0cf964472fbbf682d415ba9",
+        "cd831d380624a7d813fed3cf4390524273a3d5696230f096cc0215403580c0fb"
+      ],
+      "src/ui-styles/16-dialog.css": [
+        "8ba7d0488eb4646ee041f2d35f6bd1a83fb9e1c976f7cc085f10d2d44bdd8cb4",
+        "ef0376f4e0feeadd596158cb76bd3455fe19231743fceed92dac1c1a1e88b7bc"
+      ],
+      "src/ui/mira-css.generated.js": [
+        "71d81964a76352a163d1f05f8d8fa4740740c4d85da7e259012636d2ad45ba0d",
+        "7a30c6a0b72d2a0666f27d61ba613ece249b64ecbbd999663fb094afcf7c78dd"
+      ],
+      "src/ui/model-selector.js": [
+        "c5435d712792f138ecca62c16de41ce6ffa6d4601129222b1fcd2dc8d434305a",
+        "ffcc57369870662e335e93dba9ee3232755bfadd25ae7cf7e38ace0f5b535d2c"
+      ],
+      "src/ui/model-review.js": [
+        null,
+        "c92577c84ca4d5310d853eafa02d0dc49337705d030723debd8312f9df8cdffb"
+      ],
+      "src/ui/model-loading.js": [
+        "6b8b1084bafa7a0e00c5545338358d40ed87e3543cb05cd785302e373cad3ddf",
+        "08cc4200acd0f389beaa5fcddc74644ea0ebaba675f9ceeed092cbf052162625"
+      ]
+    }
   }
 }

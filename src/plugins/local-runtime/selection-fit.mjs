@@ -48,7 +48,7 @@ export async function assertCycleBFitInputsCurrent({ facts, profile, devices, se
 }
 
 export async function fitCycleBSelection({ facts, profile, devices, selectedDeviceIds, runFit, runFacts, payloadPid, signal, intent = { basis: "LEGACY" }, capacity, token } = {}) {
-  if (intent?.basis === "CP") return capacity.qualifyExact({ facts, devices, selectedDeviceIds, context: intent.context, stored: intent.stored === true, signal, token });
+  if (intent?.basis === "CP") return capacity.qualifyExact({ reuseFit: intent.reuseFit, facts, devices, selectedDeviceIds, context: intent.context, stored: intent.stored === true, signal, token });
   const freshDevices = await readCycleADevices({ runFacts, signal });
   const before = selectedDevices(devices, selectedDeviceIds), selected = selectedDevices(freshDevices, selectedDeviceIds);
   if (before.some((device, index) => device.name !== selected[index].name || device.totalBytes !== selected[index].totalBytes)) throw new Error("gpu_environment_changed");

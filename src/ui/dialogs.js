@@ -18,7 +18,14 @@ function modelPanel(id, title, copy, proceed) {
 
 export function buildPlanningDialog(copy) {
   const {dialog, row, cancel} = modelPanel("local-ui-model-planning-dialog", "modelPlanning.title", copy);
+  setDialogSize(dialog, "compact");
   dialog.classList.add("mira-dialog--checking");
+  const heading = dialog.querySelector("h2");
+  const spinner = document.createElement("span");
+  spinner.className = "mira-spinner mira-spinner--sm";
+  spinner.setAttribute("aria-hidden", "true");
+  heading.classList.add("mira-spinner--group");
+  heading.prepend(spinner);
   const stage = buildStatus();
   stage.setAttribute("aria-live", "polite");
   row.before(stage);
@@ -28,6 +35,7 @@ export function buildPlanningDialog(copy) {
 export function buildGpuDialog(copy, action) {
   const {dialog, row, cancel, confirm} = modelPanel("local-ui-gpu-dialog", "startup.chooseGraphicsCards", copy, copy("common.continue"));
   setDialogSize(dialog, "setup");
+  dialog.classList.add("mira-dialog--equipment");
   row.classList.add("mira-dialog-actions--end");
   const gib = bytes => (bytes / 2 ** 30).toFixed(1);
   const help = document.createElement("p");
@@ -36,7 +44,13 @@ export function buildGpuDialog(copy, action) {
   for (const device of action.devices) {
     const label = buildChoice({row:"option", flush:true, attributes:{value:device.id}});
     label.querySelector("input").checked = action.selectedDeviceIds.includes(device.id);
-    label.append(`${device.name} (${gib(device.availableBytes)} / ${gib(device.totalBytes)} GiB)`);
+    const name = document.createElement("span");
+    name.className = "mira-choice-name";
+    name.textContent = device.label || device.name;
+    const memory = document.createElement("span");
+    memory.className = "mira-choice-detail";
+    memory.textContent = ` (${gib(device.availableBytes)} / ${gib(device.totalBytes)} GiB)`;
+    label.append(name, memory);
     rows.append(label);
   }
   const rememberLabel = buildChoice({row:"option", flush:true});

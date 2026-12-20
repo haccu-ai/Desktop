@@ -58,10 +58,13 @@
   border-radius:var(--mira-radius-editor);
   box-shadow:var(--mira-shadow-editor);
 }
-.mira-dialog--checking .mira-dialog__body { text-align:center; }
+.mira-dialog--setup.mira-dialog--equipment { width:min(520px,calc(100vw - 32px)); }
+.mira-dialog--compact.mira-dialog--checking { width:min(240px,calc(100vw - 32px)); }
+.mira-dialog--checking .mira-heading { margin:0; }
+.mira-dialog--checking .mira-dialog__body { text-align:center; gap:var(--mira-gap-form-actions); }
 .mira-dialog--checking .mira-dialog-actions {
   display:flex;
-  justify-content:flex-end;
+  justify-content:center;
 }
 .mira-dialog--standard.mira-dialog--report:has(>.mira-dialog__body) {
   width:min(506px,calc(100vw - 24px));
@@ -120,7 +123,7 @@
 }
 .mira-dialog--report .mira-dialog__summary,
 .mira-dialog--model-settings .mira-dialog__header > div { min-width:0; }
-.mira-dialog--standard:is(.mira-dialog--checking,.mira-dialog--model-settings):has(>.mira-dialog__body) {
+.mira-dialog--standard.mira-dialog--model-settings:has(>.mira-dialog__body) {
   width:min(360px,calc(100vw - 28px));
   height:fit-content;
 }
@@ -162,6 +165,7 @@
 .mira-dialog__header h2,.mira-dialog__header p {
   margin:0;
 }
+.mira-dialog--model-settings .mira-dialog__header p + .mira-heading { margin-top:var(--mira-gap-form-actions); }
 .mira-dialog__header p {
   opacity:.7;
 }

@@ -1,7 +1,5 @@
 import { generationStopButton } from "./response-view.js";
-import { buildStatus } from "./control-status.js";
-import { headingMarkup } from "./control-heading.js";
-import { buttonMarkup, mountDropdowns } from "./style-central.js";
+import { createModelReview } from "./model-review.js";
 import { catalogueChoices, modelPickerStatus, connectModelCatalogue } from "./conference-models.js";
 import { createModelLoadingDialog } from "./model-loading.js";
 import { createModelMenu } from "./model-menu.js";
@@ -120,18 +118,8 @@ export function createModelSelector({
     runtimeInfo: () => runtimeInfo, activeConversationId: () => resolvedActiveId,
     chooseTarget, compactModelName, browseForModel, usePrimaryModel
   });
-  const modelDialog = createAppModal("local-ui-model-dialog");
-  modelDialog.classList.add("mira-dialog--model-settings");
-  modelDialog.innerHTML = `
-    <div class="mira-dialog__body local-ui-model-panel">
-      <div class="mira-dialog__header local-ui-model-heading"><div>${headingMarkup("panel", uiHtml("model.settings"))}<p class="local-ui-model-choice"></p></div>${buttonMarkup("×", {variant:"closeModel", attributes:{"aria-label":ui("common.close")}})}</div>
-      <label class="mira-field__label">${uiHtml("model.contextSize")}<template data-dropdown class="local-ui-model-context" aria-label="${uiHtml("model.contextSize")}"></template></label>
-      ${buildStatus({className:"local-ui-model-context-note", collapse:true}).outerHTML}
-      ${buildStatus({className:"local-ui-model-error", tone:"error", collapse:true}).outerHTML}
-      <div class="mira-dialog-actions mira-form__actions--compact local-ui-dialog-actions">${buttonMarkup(uiHtml("common.cancel"), {variant:"modelCancel"})}${buttonMarkup(uiHtml("model.load"), {variant:"loadModel"})}</div>
-    </div>`;
-  mountDropdowns(modelDialog, createHouseSelect);
-  const { modelLoading, showLoadingDialog, renderModelLoading, monitorModelLoad } = createModelLoadingDialog({
+  const { modelDialog, describe } = createModelReview({ createAppModal, ui, uiHtml, createHouseSelect, formatGiB });
+  const { modelLoading, hideLoadingDialog, showLoadingDialog, renderModelLoading, monitorModelLoad } = createModelLoadingDialog({
     api, ui, uiHtml, createAppModal, modelFullName, activeModelName: () => activeModelFullName,
     onLoadReady: async (current) => {
       if (current.error && pendingLocalChoice?.persona) pendingLocalChoice = null;
@@ -439,30 +427,31 @@ export function createModelSelector({
   let pendingModel = null;
   const modelContext = modelDialog.querySelector(".local-ui-model-context");
   const modelUse = modelDialog.querySelector(".local-ui-model-use");
+  const selectedProfileForAuto = profiles => profiles.filter(p => !p.limitedReply && p.available).sort((a,b) => b.context - a.context)[0];
   function selectedProfile() {
     const profiles = pendingModel?.profiles.filter(item => !item.limitedReply) || [];
     if (modelContext.value !== "auto") return profiles.find(item => item.id === modelContext.value && item.available);
-    return profiles.reduce((best, item) => item.available && (!best || item.context > best.context || (item.context === best.context && item.id === "long")) ? item : best, null);
+    return selectedProfileForAuto(profiles);
   }
   function updateModelAssessment() {
     const profile = selectedProfile();
     modelUse.disabled = modelUse.hasAttribute("aria-busy") || !profile?.available;
-    modelDialog.querySelector(".local-ui-model-context-note").textContent = !profile && pendingModel?.profiles.some(item => item.limitedReply) ? ui("model.limitedReply") :
-      profile?.usesSystemRam ? ui("model.sharedMemory") : "";
+    modelDialog.querySelector(".local-ui-model-context-note").textContent = !profile && pendingModel?.profiles.some(item => item.limitedReply) ? ui("model.limitedReply") : "";
+    if (pendingModel) describe(pendingModel, profile?.context, compactModelName(pendingModel.name || pendingModel.file));
   }
   function configureLocalModel(model) {
     pendingModel = model;
     if (!pendingModel || pendingModel.error) throw new Error(pendingModel?.error || `${productName} could not inspect that GGUF model.`);
-    modelDialog.querySelector(".local-ui-model-choice").textContent = `${compactModelName(pendingModel.name || pendingModel.file)} · ${formatGiB(pendingModel.bytes)}`;
     // Preserve the original profile ids for selection leases, but show each
     // distinct context once. A fractional K must not round up to a larger offer.
     const choices = new Map();
     for (const profile of pendingModel.profiles) {
-      if (!profile.available || profile.limitedReply) continue;
+      if (profile.id === "long" || !profile.available || profile.limitedReply) continue;
       const prior = choices.get(profile.context);
       if (!prior) choices.set(profile.context, profile);
     }
-    modelContext.replaceChildren(new Option(ui("model.autoContext"), "auto"), ...Array.from(choices.values(), profile => {
+    const ceiling = selectedProfileForAuto(pendingModel.profiles);
+    modelContext.replaceChildren(new Option(ui("model.autoContext") + (ceiling ? ` (${ceiling.context.toLocaleString()})` : ""), "auto"), ...[...choices.values()].sort((a,b) => b.context - a.context).map(profile => {
       const option = new Option(`${profile.context / 1024}K`, profile.id);
       option.disabled = !profile.available;
       return option;
@@ -478,7 +467,10 @@ export function createModelSelector({
     personaBrowse = request;
     try {
       await browseForModel(trigger,id);
-      if (modelDialog.open) await new Promise(resolve => modelDialog.addEventListener("close",resolve,{once:true}));
+      while (modelDialog.open) {
+        await new Promise(resolve => modelDialog.addEventListener("close",resolve,{once:true}));
+        await request.admission;
+      }
       await request.loading;
       if (modelLoading.open) await new Promise(resolve => modelLoading.addEventListener("close",resolve,{once:true}));
       return request.choice || null;
@@ -532,7 +524,7 @@ export function createModelSelector({
       request.loading = loading;
       if (modelDialog.open) modelDialog.close();
     }
-    if (!result.loadRequired) await loading;
+    if (!result.loadRequired) { hideLoadingDialog(); await loading; }
   }
   modelUse.addEventListener("click", async () => {
     const profile = selectedProfile();
@@ -540,16 +532,21 @@ export function createModelSelector({
     modelContext.disabled = modelUse.disabled = true;
     modelContext.localUiHouseSelectAdapter?.sync();
     modelUse.setAttribute("aria-busy","true");
-    modelUse.textContent = ui("startup.preparing");
+    modelDialog.close();
+    renderModelLoading({state:"loading",file:pendingModel.file});
     const error = modelDialog.querySelector(".local-ui-model-error");
     error.textContent = "";
-    try { await loadLocalModel(pendingModel.file, profile.id); }
-    catch (reason) { error.textContent = reason.message; }
+    const admission = loadLocalModel(pendingModel.file, profile.id).catch(reason => {
+      hideLoadingDialog();
+      error.textContent = reason.message;
+      if (!modelDialog.open) modelDialog.showModal();
+    });
+    if (personaBrowse) personaBrowse.admission = admission;
+    try { await admission; }
     finally {
       modelUse.removeAttribute("aria-busy");
       modelContext.disabled = false;
       modelContext.localUiHouseSelectAdapter?.sync();
-      modelUse.textContent = ui("model.load");
       updateModelAssessment();
     }
   });

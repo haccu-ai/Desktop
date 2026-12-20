@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { inspectCycleAModel, assertCycleAModelFactsCurrent } from "./model-facts.mjs";
-import { readCycleADevices, readCycleATopologySupplement, readCycleAOwnedMemory } from "./gpu-facts.mjs";
+import { readCycleADevices, readCycleATopologySupplement, readCycleAOwnedMemory, readCycleADisplayLabels } from "./gpu-facts.mjs";
 import { createGpuPreferenceOwner, recommendGpuSet, deviceReserveBytes } from "./gpu-policy.mjs";
 import { stableRecoveryDevices } from "./selection-qualification.mjs";
 import { admitCycleAModel } from "./profile-policy.mjs";
@@ -16,6 +16,18 @@ const keys = (value, expected) => !!value && typeof value === "object" && !Array
 const projectDevice = ({ id, name, description, freeBytes, totalBytes }) => ({ id, name, description, availableBytes: freeBytes, totalBytes });
 const { ui } = createCopy(uiText);
 const replyBusy = () => ({ status:409, body:{ error:{ code:"LOCAL_MODEL_REPLY_ACTIVE", message:ui("model.finishResponse") } } });
+
+// llama.cpp reports per-device model, KV and compute buffers. Exclude the
+// admission rounding allowance and every unrelated process on the machine.
+export function modelMemory({ context, rows }) {
+  let gpuMiB = 0, hostMiB = 0;
+  for (const {name, modelMiB, contextMiB, computeMiB} of rows) {
+    const total = modelMiB + contextMiB + computeMiB;
+    if (name === "Host") hostMiB += total;
+    else gpuMiB += total;
+  }
+  return { context, gpuMiB, hostMiB };
+}
 
 export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts, runZenity, payloadPid, incarnationId = randomUUID(), revision, preferenceOwner, onFinal, capacity, planProfiles, findRemembered } = {}) {
   if (!capacity) throw new Error("PHASE3_CYCLE_B_CAPACITY_MISSING");
@@ -120,14 +132,23 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
       // operation and publication of a selection lease.  Once it is crossed,
       // a concurrent cancel is stale: it cannot make a successfully published
       // final look cancelled or leave a second final outcome.
+      const labels = planned.selectedDeviceIds?.length && !planned.rememberedProfile
+        ? await readCycleADisplayLabels(planned.devices, { signal }) : new Map();
+      if (operation?.record.cancelRequested) return { status: 200, body: { cancelled: true } };
       if (operation) operation.record.finalizing = true;
       if (retired || signal?.aborted) return stale();
       if (operation?.record.cancelRequested) return { status: 200, body: { cancelled: true } };
       const profiles = planned.profiles.map(profile => profile.available &&
         singleTokenContext(profile.context)
         ? {...profile, limitedReply:true} : profile);
+      if (!profiles.some(p => p.available && !p.limitedReply)) return insufficientMemory();
+      const gpuNames = (planned.selectedDeviceIds || []).map(id => {
+        const card = planned.devices.find(d => d.id === id);
+        return labels.get(id) || [card.name, card.description].filter(Boolean).join(" · ");
+      });
+      const memory = planned.reuseFit && modelMemory(planned.reuseFit);
       const correlation = await onFinal?.({ ...planned, profiles: planned.profiles }) || {};
-      return { status: 200, body: { cancelled: false, file: planned.facts.canonicalFile, ...(remembered?.profile && { rememberedProfile: planned.rememberedProfile ?? null }), catalogue: { models: [{ file: planned.facts.canonicalFile, name: planned.facts.description || planned.facts.canonicalFile, bytes: planned.facts.fileBytes, profiles }] }, ...correlation } };
+      return { status: 200, body: { cancelled: false, file: planned.facts.canonicalFile, ...(remembered?.profile && { rememberedProfile: planned.rememberedProfile ?? null }), catalogue: { models: [{ file: planned.facts.canonicalFile, name: planned.facts.description || planned.facts.canonicalFile, bytes: planned.facts.fileBytes, profiles, gpuNames, memory }] }, ...correlation } };
     } catch (error) {
       if (operation?.record.cancelRequested) return expectedCancellation(operation.record, error) ? { status: 200, body: { cancelled: true } } : retainCleanupDebt(error);
       if (retired || signal?.aborted) return stale();
@@ -136,7 +157,12 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
       return { status: 409, body: { error: { code: "LOCAL_MODEL_CONTEXT_UNAVAILABLE", message: ui("model.unavailable") } } };
     } finally { if (token) await capacity.release(token); }
   };
-  const response = (action, selectedDeviceIds = recommendGpuSet(action.devices)) => ({ status: 202, body: { kind: "gpu-choice", actionToken: action.token, incarnationId, uiRevision: revision(), devices: action.devices.map(projectDevice), recommendedDeviceIds: recommendGpuSet(action.devices), selectedDeviceIds, remember: false } });
+  const response = async (action, selectedDeviceIds = recommendGpuSet(action.devices)) => {
+    action.labels ??= await readCycleADisplayLabels(action.devices, { signal: action.controller.signal });
+    if (retired || action.controller.signal.aborted) return stale();
+    return responseBody(action, selectedDeviceIds);
+  };
+  const responseBody = (action, selectedDeviceIds) => ({ status: 202, body: { kind: "gpu-choice", actionToken: action.token, incarnationId, uiRevision: revision(), devices: action.devices.map((device) => action.labels.has(device.id) ? { ...projectDevice(device), label: action.labels.get(device.id) } : projectDevice(device)),recommendedDeviceIds: recommendGpuSet(action.devices), selectedDeviceIds, remember: false } });
   const createAction = (values) => { const action = { ...values, uiRevision: revision(), accepted: false, token: token(), controller: new AbortController() }; action.timeout = setTimeout(() => { actions.delete(action.token); action.controller.abort(); }, 900000); action.timeout.unref?.(); actions.set(action.token, action); return action; };
   const freshEvidence = async (action) => {
     const devices = await readCycleADevices({ runFacts, signal: action.controller.signal });
@@ -259,7 +285,7 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
     if (!ids) {
       unsettleStartup();
       const action = await ensureStartupAction(controller);
-      return response(action);
+      return await response(action);
     }
     const [topology, ownedMemory] = await Promise.all([readCycleATopologySupplement(devices, { signal: controller.signal }), readCycleAOwnedMemory(devices, { payloadPid: typeof payloadPid === "function" ? payloadPid() : payloadPid, signal: controller.signal })]);
     if (hasLiveReply?.()) return replyBusy();
@@ -277,7 +303,7 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
       // the shared gpu-choice action without touching zenity or the model.
       await ensureStartupDecision(controller);
       if (retired || controller.signal.aborted) return stopped();
-      if (startup.state !== "SELECTED") return response(await ensureStartupAction(controller));
+      if (startup.state !== "SELECTED") return await response(await ensureStartupAction(controller));
       return await runBrowseAfterDecision(controller, operation, rememberedId, hasLiveReply);
     } catch (error) {
       if (operation?.record.cancelRequested) return expectedCancellation(operation.record, error) ? { status: 200, body: { cancelled: true } } : retainCleanupDebt(error);
@@ -296,7 +322,7 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
       if (retired || controller.signal.aborted) return stale();
       if (startup.state === "SELECTED") return { status: 200, body: { kind: "selected", incarnationId, uiRevision: revision(), selectedDeviceIds: [...startup.selectedDeviceIds] } };
       const action = await ensureStartupAction(controller);
-      return response(action);
+      return await response(action);
     } catch (error) {
       if (retired || controller.signal.aborted) return stale();
       return { status: 409, body: { error: { code: "LOCAL_MODEL_CONTEXT_UNAVAILABLE", message: ui("model.unavailable") } } };
@@ -336,7 +362,7 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
       if (retired || action.controller.signal.aborted) return stale();
       const settled = await commitActionDecision(action, body.selectedDeviceIds, body.remember, evidence, continuing);
       if (!settled.accepted && (retired || action.controller.signal.aborted)) return stale();
-      if (settled.refresh) return response(settled.action, settled.recommendation);
+      if (settled.refresh) return await response(settled.action, settled.recommendation);
       // F00-A15 — the accepted choice is irrevocable: a late abort/retire
       // stops the (absent here) model step, never the GPU preference. The
       // truthful response for a dead peer is the existing unavailable 409,
@@ -388,7 +414,7 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
         if (cancelled()) return stopped();
         const settled = await commitActionDecision(action, body.selectedDeviceIds, body.remember, evidence, continuing);
         if (!settled.accepted && cancelled()) return stopped();
-        if (settled.refresh) return response(settled.action, settled.recommendation);
+        if (settled.refresh) return await response(settled.action, settled.recommendation);
         // F00-A15 — the accepted GPU choice is irrevocable, but the model
         // work it was chained to is still cancellable: a late abort/retire
         // stops the load (no fit, no router/Pi mutation) and reports the
@@ -402,7 +428,7 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
       if (cancelled()) return stopped();
       const settled = await commitActionDecision(action, body.selectedDeviceIds, body.remember, evidence, continuing);
       if (!settled.accepted && cancelled()) return stopped();
-      if (settled.refresh) return response(settled.action, settled.recommendation);
+      if (settled.refresh) return await response(settled.action, settled.recommendation);
       // F00-A15 — same irrevocability for the startup-origin branch: the
       // accepted GPU choice stands; only the model browse/load is stopped
       // by a late abort/retire.
