@@ -520,6 +520,13 @@
     return response;
   };
 
+  globalThis.__miraToolWireInstall.finish((conversationId, token, group) => {
+    if (!token || turnTokens.get(conversationId) !== token) return;
+    const calls = group.filter(call => managedHostToolNames.has(call.name))
+      .map(({ id, name, args }) => ({ id, name, arguments: structuredClone(args) }));
+    pendingManagedHostCalls.set(conversationId, calls);
+  });
+
   const managedCallSubscribers = new Set();
   notifyManagedPermissionCards = (conversationId, calls) => {
     for (const subscriber of managedCallSubscribers) subscriber(conversationId, structuredClone(calls || pendingManagedHostCalls.get(conversationId) || []));

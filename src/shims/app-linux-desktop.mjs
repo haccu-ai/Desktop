@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { createClaudeBrowser } from "./claude-browser.mjs";
 import { desktopWindowPid } from "./desktop-window.mjs";
 import { browserPresentation } from './linux-browser-presentation.mjs';
-import { linuxTargets } from "./share-targets.mjs";
+import { linuxTargets, sendLinuxMail } from "./share-targets.mjs";
 import { spawn } from "node:child_process";
 import { access, constants as fsConstants } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -117,12 +117,12 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
       throw new Error("MIRA_WSLPATH_OUTPUT_INVALID");
     return converted;
   };
-  const singleLine = async (command, args, signal, errorPrefix) => {
+  const singleLine = async (command, args, signal, errorPrefix, env = desktopEnvironment) => {
     const result = await runCycleAChild(command, args, {
       timeout: 10000,
       signal,
       rawStdout: true,
-      context: { env: desktopEnvironment },
+      context: { env },
       errorPrefix,
     });
     let text;
@@ -135,6 +135,8 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
       throw new Error(`${errorPrefix}_OUTPUT_INVALID`);
     return text.slice(0, -1);
   };
+  const mailLookup = signal => env => singleLine("/usr/bin/xdg-mime",
+    ["query","default","x-scheme-handler/mailto"],signal,"MIRA_MAIL_DISCOVERY",env);
   const openDesktopItem = async (target, signal, mode = "open") => {
     await runCycleAChild("/usr/bin/python3", [browserPresentation, mode, target], {
       // GIO may pass stdout/stderr on to the browser. Wait for the helper's
@@ -175,7 +177,7 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
   };
   return Object.freeze({
     claudeBrowser: options => createClaudeBrowser({ ...options, launch: desktopHandoff }),
-    shareTargets: signal => linuxTargets({defaultMail: () => singleLine("/usr/bin/xdg-mime", ["query","default","x-scheme-handler/mailto"],signal,"MIRA_MAIL_DISCOVERY")}),
+    shareTargets: signal => linuxTargets({mailEnv:desktopEnvironment, defaultMail:mailLookup(signal)}),
     sendDocument: (desktop,path,signal) => desktopHandoff("/usr/bin/gio",["launch",desktop,path],signal),
     runCycleAZenity: modelPicker,
     runLinuxDirectoryChooser: ({ signal } = {}) =>
@@ -290,22 +292,8 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
         timeout: 3000, context: { env: desktopEnvironment }, signal, errorPrefix: "MIRA_FOCUS_RESTORE",
       }).catch(() => {});
     },
-    async runLinuxMail({ path, subject, signal } = {}) {
-      if (
-        !isAbsolute(path || "") ||
-        path.includes("\0") ||
-        typeof subject !== "string" ||
-        subject.length > 1000 ||
-        /[\0\r\n]/.test(subject)
-      )
-        throw new Error("MIRA_DESKTOP_MAIL_INVALID");
-      await runCycleAChild("/usr/bin/xdg-email", ["--subject", subject, "--attach", path], {
-        timeout: 60000,
-        signal,
-        context: { env: desktopEnvironment, stdio: ["ignore", "ignore", "ignore"] },
-        errorPrefix: "MIRA_DESKTOP_MAIL",
-      });
-      return Object.freeze({ handedOff: true });
+    runLinuxMail(options = {}) {
+      return sendLinuxMail(options, desktopEnvironment, mailLookup(options.signal), runCycleAChild);
     },
   });
 }

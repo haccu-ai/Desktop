@@ -178,19 +178,30 @@ export async function writeHost({ policy, path, content, overwrite = false, leas
         if (!result.bytesWritten) throw error("HOST_WRITE_FAILED");
         written += result.bytesWritten;
       }
+      await assertParent();
+      const existing = await lstat(destination, { bigint: true }).catch((value) =>
+        value.code === "ENOENT" ? null : Promise.reject(value),
+      );
+      if (existing && (!existing.isFile() || (overwrite && existing.nlink !== 1n)))
+        throw error("HOST_SCOPE_DENIED");
+      if (existing && !overwrite) throw error("HOST_WRITE_EXISTS");
+      // Carry ordinary permissions only. Never grant set-id bits to replacement content.
+      if (existing) await handle.chmod(Number(existing.mode & 0o777n));
       await handle.sync();
+      const staged = await lstat(temporary, { bigint: true });
+      if (staged.dev !== stat.dev || staged.ino !== stat.ino || staged.nlink !== 1n)
+        throw error("HOST_SCOPE_DENIED");
+      if (existing) {
+        const current = await lstat(destination, { bigint: true });
+        if (existing.dev !== current.dev || existing.ino !== current.ino ||
+            existing.ctimeNs !== current.ctimeNs || current.nlink !== 1n)
+          throw error("HOST_SCOPE_DENIED");
+      }
     } finally {
       await handle.close();
     }
     await assertParent();
-    const existing = await lstat(destination).catch((value) =>
-      value.code === "ENOENT" ? null : Promise.reject(value),
-    );
-    if (existing?.isSymbolicLink() || (existing && !existing.isFile()))
-      throw error("HOST_SCOPE_DENIED");
-    await assertParent();
     if (!overwrite) {
-      if (existing) throw error("HOST_WRITE_EXISTS");
       await link(temporary, destination);
       committed = true;
       await unlinkOwnedTemporary();

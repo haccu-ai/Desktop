@@ -1,6 +1,6 @@
 // Discover desktop registrations that explicitly accept documents. A URL
 // handler alone cannot carry a generated PDF or Word attachment.
-import { access, readFile, readdir, mkdir, mkdtemp, copyFile, lstat, rmdir, unlink, stat } from "node:fs/promises";
+import { realpath, access, readFile, readdir, mkdir, mkdtemp, copyFile, lstat, rmdir, unlink, stat } from "node:fs/promises";
 import { constants } from "node:fs";
 import { basename, isAbsolute, join } from "node:path";
 import { homedir } from "node:os";
@@ -8,20 +8,21 @@ import { homedir } from "node:os";
 import { targetIds } from "../lib/share-destinations.mjs";
 export { targetIds };
 const unavailable = () => new Error("This app is no longer available to receive the document.");
-async function hasExecutable(entry, env) {
+async function hasExecutable(entry, env, attachment = false) {
   const command = /^TryExec=(.+)$/m.exec(entry)?.[1]?.trim() || /^Exec=(?:"([^"]+)"|(\S+))/m.exec(entry)?.slice(1).find(Boolean);
   if (!command || (!isAbsolute(command) && command.includes("/"))) return false;
   const paths = isAbsolute(command) ? [command] : (env.PATH || "/usr/local/bin:/usr/bin:/bin").split(":").filter(isAbsolute).map(dir => join(dir,command));
   for (const path of paths) {
-    try { await access(path,constants.X_OK); if ((await stat(path)).isFile()) return true; }
+    try { await access(path,constants.X_OK); if ((await stat(path)).isFile())
+      return !attachment || /^(?:thunderbird|icedove)(?:-bin)?$/.test(basename(await realpath(path))); }
     catch { /* Try the remaining search path. */ }
   }
   return false;
 }
-export async function linuxTargets({home = homedir(), env = process.env, defaultMail} = {}) {
+export async function linuxTargets({home = homedir(), env = process.env, mailEnv = env, defaultMail} = {}) {
   const targets = new Map();
   const dirs = [env.XDG_DATA_HOME || join(home,".local/share"), ...(env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":")];
-  const mail = (await defaultMail?.().catch(() => "") || "").trim();
+  const mail = (await defaultMail?.(mailEnv).catch(() => "") || "").trim();
   for (const root of dirs) {
     const dir = join(root,"Thunar/sendto");
     for (const name of await readdir(dir).catch(() => [])) {
@@ -35,11 +36,34 @@ export async function linuxTargets({home = homedir(), env = process.env, default
       if (id && !targets.has(id) && await hasExecutable(entry,env)) targets.set(id,{desktop:path});
     }
   }
-  if (mail && await attachmentMailClient(mail,dirs,env) && await hasMailAccount(home)) targets.set("email",{mail:true});
+  if (mail && await attachmentEnvironment(mail, home, mailEnv, defaultMail)) targets.set("email",{mail:true});
   return targets;
 }
-// Inspect registrations only. Leave invocation to xdg-email, including
-// vendor-packaged Thunderbird launchers. Never execute a desktop entry here.
+// XFCE's xdg-email sends a bare mailto link through exo-open. Use the
+// vendor generic attachment route only if it resolves the same default.
+async function attachmentEnvironment(mail, home, env, defaultMail) {
+  const dirs = [env.XDG_DATA_HOME || join(home,".local/share"), ...(env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":")];
+  if (!await attachmentMailClient(mail,dirs,env) || !await hasMailAccount(home)) return null;
+  const generic = {...env, XDG_CURRENT_DESKTOP:"X-Generic"};
+  return await defaultMail(generic).catch(() => "") === mail ? generic : null;
+}
+
+export async function sendLinuxMail({path,subject,signal}, env, defaultMail, run) {
+  if (!isAbsolute(path || "") || path.includes("\0") || typeof subject !== "string" ||
+      subject.length > 1000 || /[\0\r\n]/.test(subject))
+    throw new Error("MIRA_DESKTOP_MAIL_INVALID");
+  const mail = await defaultMail(env);
+  const contextEnv = await attachmentEnvironment(mail, homedir(), env, defaultMail);
+  if (!contextEnv) throw unavailable();
+  await run("/usr/bin/xdg-email", ["--subject",subject,"--attach",path], {
+    timeout:60000, signal, context:{env:contextEnv, stdio:["ignore","ignore","ignore"]},
+    errorPrefix:"MIRA_DESKTOP_MAIL",
+  });
+  return Object.freeze({handedOff:true});
+}
+
+// xdg-email resolves the first Exec word. env, snap and flatpak wrappers
+// can silently fall back to bare mailto and lose the file. Never run Exec here.
 async function attachmentMailClient(desktopId, dirs, env) {
   if (desktopId !== basename(desktopId) || !desktopId.endsWith(".desktop")) return false;
   for (const root of dirs) {
@@ -48,14 +72,8 @@ async function attachmentMailClient(desktopId, dirs, env) {
     if (!/^Type=Application\s*$/m.test(entry) || /^Hidden=true/m.test(entry) || !/^MimeType=(?:.*;)?x-scheme-handler\/mailto(?:;|\s*$)/m.test(entry)) return false;
     const exec = /^Exec=(.+)$/m.exec(entry)?.[1] || "";
     const command = /^(?:"([^"]+)"|(\S+))/.exec(exec)?.slice(1).find(Boolean);
-    if (!command || !(await hasExecutable(entry,env))) return false;
-    if (/^(?:thunderbird|icedove)(?:-bin)?$/.test(basename(command))) return true;
-    if (desktopId === "thunderbird_thunderbird.desktop" && basename(command) === "env") {
-      const snap = /^(?:\/usr\/bin\/)?env\s+(?:\w+=\S+\s+)+(\/snap\/bin\/thunderbird)(?:\s|$)/.exec(exec);
-      return Boolean(snap && await hasExecutable("Exec="+snap[1],env));
-    }
-    return desktopId === "org.mozilla.Thunderbird.desktop" && basename(command) === "flatpak" &&
-      /\srun\s+(?:--\S+\s+)*org\.mozilla\.Thunderbird(?:\s|$)/.test(exec);
+    return Boolean(command && /^(?:thunderbird|icedove)(?:-bin)?$/.test(basename(command)) &&
+      await hasExecutable(entry,env) && await hasExecutable("Exec="+exec,env,true));
   }
   return false;
 }

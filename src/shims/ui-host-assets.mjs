@@ -116,7 +116,7 @@ export async function prepareUiHostAssets({ repoRoot, router, toolInventory, ver
     mediaBridge, sourceBridge, cancellationBridge, turnPath, wireParser,
     `globalThis.__miraToolWireNames=Object.freeze(${JSON.stringify(wireNames)});`,
     wireAdapter, persistedReceipt, stockToolSettings, modules["bootstrap.js"],
-    "globalThis.__miraToolWireInstall.finish();delete globalThis.__miraToolWireInstall;",
+    "delete globalThis.__miraToolWireInstall;",
   ].join("\n"));
   // X02.5 — the shared revision over the exact ordered inputs, computed
   // before transformSw; no timestamps or model/credential cache inputs.

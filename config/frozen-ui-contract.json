@@ -10394,5 +10394,25 @@
         "df3f694f1ecef3c17de543a52ca1db1ecc5ffeb0035c929e9c86dcc09d8cbcdc"
       ]
     }
+  },
+  "sharing477": {
+    "files": {
+      "src/ui/export-controls.js": [
+        "23be2e2d6a523865c41e38f53d620d5fe25a026dd3a1bb70884a7a227ef24f36",
+        "30dfb82fff340ccb4fce83935550e89d3389a6c9b6fda41234fb7b066fcdb86e"
+      ],
+      "src/ui/exports.js": [
+        "8eef4507f1e6fdf379fcd18848076169ec8552d98c10c3b4285676c65507f919",
+        "76499aa9205106972070ec641db422aab3f510e60192307e27f07f0569333906"
+      ]
+    }
+  },
+  "permissionContinuation654": {
+    "files": {
+      "src/ui/bootstrap.js": [
+        "3f040cfae7ddcd8b851a730fbce56f0c014fa8dad9fb9e06ad7b4bdcd3e77e67",
+        "4a353d2886c5e0dfc83dca9a046af0c534803076eb043507f2d0af3fff89dd13"
+      ]
+    }
   }
 }

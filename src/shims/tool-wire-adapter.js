@@ -10,7 +10,7 @@
   const raw = window.fetch.bind(window), runs = new Map();
   const names = new Set(globalThis.__miraToolWireNames || []);
   delete globalThis.__miraToolWireNames;
-  let provisional = 0, timer, finished = false;
+  let provisional = 0, timer, observeContinuation, finished = false;
   const now = () => Math.floor(performance.now());
   const chat = path => path.endsWith('/v1/chat/completions');
   const pathOf = input => { const url = new URL(input instanceof Request ? input.url : input, location.href); return url.origin === location.origin ? url.pathname : ''; };
@@ -151,6 +151,8 @@
             if (!Number.isSafeInteger(deadline)) throw new Error('Invalid tool deadline');
             run.deadline = deadline;
           }
+          // This verified continuation bypasses the first-response observer.
+          if (livePath && run.calls.length) observeContinuation?.(run.conversationId, run.token, run.calls);
           pump.settled = true; run.abortCleanups.delete(releaseSource);
           try { source.releaseLock(); } catch {}
           try { recoverySource?.releaseLock(); } catch {}
@@ -310,8 +312,9 @@
     }
   };
   window.fetch = observedFetch;
-  globalThis.__miraToolWireInstall = Object.freeze({ finish() {
+  globalThis.__miraToolWireInstall = Object.freeze({ finish(observer) {
     if (finished) throw new Error('Tool wire installed twice'); finished = true;
+    observeContinuation = observer;
     const frozenFetch = window.fetch.bind(window);
     window.fetch = async (input, init) => {
       const path = pathOf(input);

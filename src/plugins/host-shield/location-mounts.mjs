@@ -24,5 +24,5 @@ export function mountIdentity(path, mounts) {
 }
 export function aliasesForIdentity(identity, mounts) {
   if (!identity?.device || !Array.isArray(mounts)) throw invalid();
-  return Object.freeze([...new Set(mounts.filter((mount) => mount.device === identity.device && (identity.filesystemPath === mount.root || identity.filesystemPath.startsWith(`${mount.root}/`))).map((mount) => resolve(mount.mountPoint, posix.relative(mount.root, identity.filesystemPath))))]);
+  return Object.freeze([...new Set(mounts.filter((mount) => mount.device === identity.device && (mount.root === "/" || identity.filesystemPath === mount.root || identity.filesystemPath.startsWith(`${mount.root}/`))).map((mount) => resolve(mount.mountPoint, posix.relative(mount.root, identity.filesystemPath))))]);
 }
