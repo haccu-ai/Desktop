@@ -3,6 +3,10 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $miraDialog = $null
+# Unsupported user selections are cancellations, not failures of the native bridge.
+function Test-MiraInputPath([string]$item) {
+    return ($item.Length -le 4096 -and $item -match '^[A-Za-z]:[\\/]')
+}
 try {
     $miraKeys = ($miraRequest.PSObject.Properties.Name | Sort-Object) -join ','
     if ($miraKeys -cne 'fileName,kind,operationId,version' -or
@@ -21,8 +25,13 @@ try {
         $miraPaths = @()
         if ($miraSelected) {
             $miraPaths = @($miraDialog.FileNames)
-            if ($miraPaths.Count -lt 1 -or $miraPaths.Count -gt 100) { throw 'Invalid selection' }
+            if ($miraPaths.Count -lt 1) { throw 'Invalid selection' }
             foreach ($miraItem in $miraPaths) {
+                if ($miraPaths.Count -gt 100 -or -not (Test-MiraInputPath $miraItem)) {
+                    $miraSelected = $false
+                    $miraPaths = @()
+                    break
+                }
                 if ([string]::IsNullOrEmpty($miraItem) -or -not [IO.Path]::IsPathRooted($miraItem)) { throw 'Invalid selection' }
             }
         }
@@ -62,7 +71,10 @@ try {
     if ($miraSelected) {
         if ($miraRequest.kind -ceq 'directory') { $miraPath = $miraDialog.SelectedPath }
         else { $miraPath = $miraDialog.FileName }
-        if ([string]::IsNullOrEmpty($miraPath) -or -not [IO.Path]::IsPathRooted($miraPath)) { throw 'Invalid selection' }
+        if ($miraRequest.kind -ceq 'directory' -and -not (Test-MiraInputPath $miraPath)) {
+            $miraSelected = $false
+            $miraPath = $null
+        } elseif ([string]::IsNullOrEmpty($miraPath) -or -not [IO.Path]::IsPathRooted($miraPath)) { throw 'Invalid selection' }
     }
     $miraReply = @{version=1;operationId=$miraRequest.operationId;status=$(if($miraSelected){'selected'}else{'cancelled'});path=$miraPath;code=$null}
     [Console]::Out.WriteLine(($miraReply | ConvertTo-Json -Compress))

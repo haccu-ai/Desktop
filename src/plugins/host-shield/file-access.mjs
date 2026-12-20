@@ -6,7 +6,7 @@ import { aliasesForIdentity } from "./location-mounts.mjs";
 
 const inside = (path, root) => root === "/" || path === root || path.startsWith(root + "/");
 const secrets = [".config/haccu", ".local/share/local-llm-desktop", ".ssh", ".gnupg", ".aws", ".azure", ".kube", ".netrc", ".git-credentials",
-  ".config/gh", ".config/chromium", ".config/google-chrome", ".mozilla/firefox",
+  ".config/gh", ".config/chromium", ".config/haccu-claude-browser", ".config/google-chrome", ".mozilla/firefox",
   "AppData/Local/Microsoft/Edge/User Data", "AppData/Local/Google/Chrome/User Data", ".config/gcloud", ".docker/config.json", ".pi/agent/auth.json",
   "AppData/Local/Microsoft/Credentials", "AppData/Roaming/Microsoft/Credentials",
   "AppData/Roaming/Microsoft/Protect", "AppData/Local/Programs/HACCU Desktop"];

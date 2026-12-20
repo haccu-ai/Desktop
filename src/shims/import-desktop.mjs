@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { lstat, opendir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { claudeStore } from "./claude-browser.mjs";
 import { encodedRequest } from "./native-files.mjs";
 
 const fail = (code) => { const error = new Error(code); error.code = code; throw error; };
@@ -50,7 +51,7 @@ async function hasClaudeExtension(root, signal) {
 
 // `linuxDesktop` is the app's Linux desktop (app-linux-desktop.mjs); `loadWindowsDesktop` (on Windows only)
 // loads the fixed `windows-import-desktop.ps1` with its supervisor.
-export function createImportDesktop({ appProcess, linuxDesktop = appProcess?.linuxDesktop, loadWindowsDesktop = null, addresses = [], home = homedir() } = {}) {
+export function createImportDesktop({ repoRoot, appProcess, linuxDesktop = appProcess?.linuxDesktop, loadWindowsDesktop = null, addresses = [], home = homedir() } = {}) {
   if (!appProcess || !linuxDesktop) fail("MIRA_IMPORT_DESKTOP_INVALID");
   const allowed = new Set(addresses);
   const windows = typeof loadWindowsDesktop === "function";
@@ -63,7 +64,13 @@ export function createImportDesktop({ appProcess, linuxDesktop = appProcess?.lin
     if (reply?.operationId !== operationId || reply.status !== "done") fail("MIRA_DESKTOP_HANDOFF_FAILED");
     return reply;
   }
-  return Object.freeze({
+  const bundled = repoRoot && linuxDesktop.claudeBrowser?.({repoRoot,home,downloadsFolder: options => desktop.downloadsFolder(options)});
+  async function setup(browsers, extensionBrowser, signal) {
+    if (extensionBrowser || !await bundled?.available()) return { browsers, extensionBrowser };
+    const present = await hasClaudeExtension(bundled.profile, signal);
+    return { browsers: ["bundled", ...browsers], extensionBrowser: present ? "bundled" : null };
+  }
+  const desktop = Object.freeze({
     // `{ path, display }`: the path MIRA reads it at, and the path as the owner's system writes it.
     async downloadsFolder({ signal } = {}) {
       if (!windows) { const path = await linuxDesktop.runLinuxDownloadsFolder({ signal }); return { path, display: path }; }
@@ -86,19 +93,27 @@ export function createImportDesktop({ appProcess, linuxDesktop = appProcess?.lin
       if (windows) {
         const reply = await ask("find-browsers", { target: "claude-extension", signal });
         const browsers = (Array.isArray(reply.browsers) ? reply.browsers : []).filter((name) => BROWSERS.has(name));
-        return { browsers, extensionBrowser: browsers.includes(reply.extensionBrowser) ? reply.extensionBrowser : null };
+        return setup(browsers, browsers.includes(reply.extensionBrowser) ? reply.extensionBrowser : null, signal);
       }
       const browsers = Object.keys(await linuxDesktop.findLinuxBrowsers()).filter((name) => BROWSERS.has(name));
       for (const [browser, relative] of LINUX_PROFILE_ROOTS) {
         if (browsers.includes(browser) && await hasClaudeExtension(join(home, relative), signal)) return { browsers, extensionBrowser: browser };
       }
-      return { browsers, extensionBrowser: null };
+      return setup(browsers, null, signal);
+    },
+    async resumeClaude({signal} = {}) {
+      if (!bundled || !allowed.has(claudeStore)) fail("MIRA_IMPORT_DESKTOP_INVALID");
+      const installed = await hasClaudeExtension(bundled.profile, signal);
+      await bundled.open({url:claudeStore, signal, resume:installed});
+      return {opened:true};
     },
     async openInBrowser({ browser, url, signal } = {}) {
+      if (browser === "bundled" && bundled && allowed.has(url)) return bundled.open({url,signal});
       if (!BROWSERS.has(browser) || !allowed.has(url)) fail("MIRA_IMPORT_DESKTOP_INVALID");
       if (windows) { if (browser === "chromium") fail("MIRA_IMPORT_DESKTOP_INVALID"); return ask("open-in-browser", { target: url, browser, signal }); }
       if (browser === "edge") fail("MIRA_IMPORT_DESKTOP_INVALID");
       return linuxDesktop.runLinuxOpenInBrowser({ browser, url, signal });
     },
   });
+  return desktop;
 }

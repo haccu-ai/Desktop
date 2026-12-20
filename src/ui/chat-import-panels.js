@@ -15,48 +15,6 @@ export function sourceChoices(apps, ui) {
   return list;
 }
 
-// Every file under what was dropped or chosen, with the path it has inside a dropped folder.
-export async function filesOf(transfer, signal) {
-  const out = [];
-  const read = async start => {
-    signal?.throwIfAborted();
-    let abort;
-    try {
-      return await new Promise((resolve, reject) => {
-        abort = () => reject(signal.reason);
-        signal?.addEventListener("abort", abort, { once: true });
-        start(resolve, reject);
-      });
-    } finally { signal?.removeEventListener("abort", abort); }
-  };
-  const walk = async (entry, base) => {
-    if (entry.isFile) { const file = await read((resolve, reject) => entry.file(resolve, reject)); out.push({ path: `${base}${entry.name}`, file }); return; }
-    const reader = entry.createReader();
-    for (;;) {
-      const batch = await read((resolve, reject) => reader.readEntries(resolve, reject));
-      if (!batch.length) break;
-      for (const child of batch) await walk(child, `${base}${entry.name}/`);
-    }
-  };
-  const entries = [...(transfer.items ?? [])].map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
-  if (entries.length) { for (const entry of entries) await walk(entry, ""); return out; }
-  return [...(transfer.files ?? [])].map((file) => ({ path: file.webkitRelativePath || file.name, file }));
-}
-
-// An empty native backup is not an unrecognised third-party chat export.
-export async function prepareInput(files, { state, panel, text, say, host, check, resetInput }) {
-  const empty = state.group === "backupFile" && files.length === 1 && files[0].file.size === 0;
-  if (!empty && !state.preview?.manifest) return true;
-  const old = state.job;
-  resetInput(state);
-  if (old) await host.cancel(old);
-  check();
-  if (!empty) return true;
-  panel.show([{ name: files[0].path, text: text("reason.empty"), layout: "stacked" }], null);
-  say(text("backupFile.empty"), true);
-  return false;
-}
-
 // Only an incomplete result or a required next step needs review.
 // Chosen overwrites, merges, copies and unchanged records are normal outcomes.
 const LISTED = ["notImported", "missing", "notFiled", "unusedNames", "notHere", "numberedProjects", "ambiguous"];
@@ -173,8 +131,11 @@ export function createPanels({ ui, createRightPaneElement, createRightPaneAction
   // D18: how to ask an app for its export, and the drop area for the file it sends.
   function request({ guide, steps: keys, openGuide, openDownloads, onFiles }) {
     const element = stack(), area = dropArea(guide.request, onFiles);
-    element.append(...(guide.site?[]:[paragraph(text(guide.request+(guide.discover?".missing":".text")))]), steps(guidedSteps(keys, guide, { openGuide, openDownloads })), ...area.nodes);
-    return { element, drop: area.nodes[0], show: area.show };
+    if (!guide.site && !guide.discover) element.append(paragraph(text(guide.request+".text")));
+    element.append(steps(guidedSteps(keys, guide, { openGuide, openDownloads })), ...area.nodes);
+    let missing;
+    const showMissing = () => element.prepend(missing ??= paragraph(text(guide.request+".missing")));
+    return { element, drop: area.nodes[0], show: area.show, showMissing };
   }
   // A manifest's files, each with its own Download link (opened only on a click), then the one Downloads check.
   function download({ guide, cards, downloads, openLink, choosePart, failure }) {
@@ -242,9 +203,16 @@ export function createPanels({ ui, createRightPaneElement, createRightPaneAction
   function fork({ guide }) { const element = stack(); element.append(paragraph(text(`${guide.fork}.text`))); return { element }; }
   // O18, D19: the steps that make the app's project map, and the drop area for it; with no browser to run them
   // in, the app's first step comes first.
-  function map({ guide, address, projects, info, detect, openGuide, copy, openDownloads, onFiles }) {
+  function map({ guide, address, projects, info, detect, openGuide, copy, copyAndOpen, openDownloads, onFiles }) {
     const at = guide.map, element = stack(), area = dropArea(at, onFiles);
-    const list = keys => steps(guidedSteps(keys, guide, { openGuide, copy, openDownloads }));
+    const list = (keys, bundled = false) => {
+      const items = guidedSteps(keys, guide, { openGuide, copy, openDownloads });
+      if (bundled) {
+        const step = items.find(item => guide.links[item.key]?.label === "copy");
+        if (step) step.controls = [link(text("link.copy"), () => copyAndOpen(guide.links[step.key].target))];
+      }
+      return steps(items);
+    };
     const instructions = stack();
     let state;
     function render(result) {
@@ -256,7 +224,7 @@ export function createPanels({ ui, createRightPaneElement, createRightPaneAction
         const details = document.createElement("details");
         const setup = key => guide.links[key]?.target === "extension";
         details.append(buildDisclosureSummary(text(at+".setup")), list(guide.mapSteps.filter(setup)));
-        instructions.replaceChildren(list(guide.mapSteps.filter(key => !setup(key))), details);
+        instructions.replaceChildren(list(guide.mapSteps.filter(key => !setup(key)), result.bundled), details);
       } else if (state === "browser") {
         instructions.replaceChildren(paragraph(text(at+".noBrowser")),list([guide.firstStep,...guide.mapSteps]));
       } else instructions.replaceChildren(list(guide.mapSteps));

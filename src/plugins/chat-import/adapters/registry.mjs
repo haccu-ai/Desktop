@@ -102,7 +102,7 @@ export function createRegistry(adapters = DELIVERED) {
     if (orders.has(manifest.order)) throw new AdapterContractError(manifest.id, "order is used twice");
     ids.add(manifest.id); orders.add(manifest.order);
     for (const link of Object.values(manifest.guide?.links ?? {})) {
-      if (link.label === "copy") continue;
+      if (link.label === "copy" && !isText(link.target)) continue;
       if (targets.has(link.target) && targets.get(link.target) !== manifest.guide)
         throw new AdapterContractError(manifest.id, "guide target belongs to another adapter");
       targets.set(link.target, manifest.guide);

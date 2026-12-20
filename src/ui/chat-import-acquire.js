@@ -1,8 +1,50 @@
 import {buildEditorStack,buildChoice,buildList,fileDropMarkup} from "./style-central.js";
 import {longDate,withoutZeros} from "./chat-import-backup.js";
 
+// Every file under what was dropped or chosen, with the path it has inside a dropped folder.
+export async function filesOf(transfer, signal) {
+  const out = [];
+  const read = async start => {
+    signal?.throwIfAborted();
+    let abort;
+    try {
+      return await new Promise((resolve, reject) => {
+        abort = () => reject(signal.reason);
+        signal?.addEventListener("abort", abort, { once: true });
+        start(resolve, reject);
+      });
+    } finally { signal?.removeEventListener("abort", abort); }
+  };
+  const walk = async (entry, base) => {
+    if (entry.isFile) { const file = await read((resolve, reject) => entry.file(resolve, reject)); out.push({ path: `${base}${entry.name}`, file }); return; }
+    const reader = entry.createReader();
+    for (;;) {
+      const batch = await read((resolve, reject) => reader.readEntries(resolve, reject));
+      if (!batch.length) break;
+      for (const child of batch) await walk(child, `${base}${entry.name}/`);
+    }
+  };
+  const entries = [...(transfer.items ?? [])].map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
+  if (entries.length) { for (const entry of entries) await walk(entry, ""); return out; }
+  return [...(transfer.files ?? [])].map((file) => ({ path: file.webkitRelativePath || file.name, file }));
+}
+
+// An empty native backup is not an unrecognised third-party chat export.
+export async function prepareInput(files, { state, panel, text, say, host, check, resetInput }) {
+  const empty = state.group === "backupFile" && files.length === 1 && files[0].file.size === 0;
+  if (!empty && !state.preview?.manifest) return true;
+  const old = state.job;
+  resetInput(state);
+  if (old) await host.cancel(old);
+  check();
+  if (!empty) return true;
+  panel.show([{ name: files[0].path, text: text("reason.empty"), layout: "stacked" }], null);
+  say(text("backupFile.empty"), true);
+  return false;
+}
+
 // D7, D11, D21. These pages choose one source for the existing job and grid.
-export function createAcquisitionPages({run,host,store,text,button,panels,show,previous,reading,ensureJob,say,proceed,showRequest,showFile,
+export function createAcquisitionPages({failure,ask,ui,readManifest,guided,run,host,store,text,button,panels,show,previous,reading,ensureJob,say,proceed,showRequest,showFile,
   createRightPaneElement,createRightPaneField,createRightPaneAction,attachSecretToggle}) {
   const stack=()=>buildEditorStack(createRightPaneElement);
   const back=()=>button(text("wizard.back"),"action",previous);
@@ -147,7 +189,14 @@ export function createAcquisitionPages({run,host,store,text,button,panels,show,p
       return;
     }
     if(!r.summary) {
-      await showRequest(app);
+      if (replace && state.phase === group && state.frame.panel.retry) {
+        state.frame.panel.retry.remove();
+        state.frame.panel.show([]);
+        if (!r.reason) state.frame.panel.showMissing();
+        if (r.reason) say(text(r.reason,{App:app.label}),true);
+        return;
+      }
+      await showRequest(app,!r.reason);
       if(r.reason) say(text(r.reason,{App:app.label}),true);
       return;
     }
@@ -159,7 +208,13 @@ export function createAcquisitionPages({run,host,store,text,button,panels,show,p
   function choose(choice,app) {
     if(choice.id==="program") return program();
     if(choice.id==="site"||app?.routes.includes("site")) return site(app??run().apps.find(a=>a.routes.includes("site")));
-    if(app?.guide?.discover) return find(app);
+    if(app?.guide?.discover) {
+      const group=app.guide.request;
+      const routes=["local","export"].map(id=>({id,label:text(group+"."+id)}));
+      const panel=panels.source(routes,()=>{go.disabled=false;});
+      const go=next(()=>panel.selected().id==="local"?find(app):showRequest(app),true);
+      return show("discoveryChoice",group+".title",panel,[back()],[go],{narrow:true});
+    }
     return app?.guide?.request?showRequest(app):showFile(choice);
   }
   function feedback(panel,preview) {
@@ -171,6 +226,35 @@ export function createAcquisitionPages({run,host,store,text,button,panels,show,p
     retry.append(panels.paragraph(text(app.guide.again)),action);
     panel.element.append(retry);panel.retry=retry;
   }
-  return {choose,accounts,feedback};
+  async function showDownload(guide) {
+    const info = await readManifest();
+    if (!info) return;
+    const panel = panels.download({ guide, cards: info.cards, downloads: info.downloads, failure,
+      choosePart: (index, file) => reading(async (state, signal, check) => {
+        await host.choosePart(state.job, index, file, signal);
+        check(); (state.manualParts ??= new Map()).set(index, file);
+        say(""); return true;
+      }), openLink: index => guided((job, signal) => host.manifestLink(job, index, signal)) });
+    const next = button(text("wizard.next"), "primary", async () => {
+      const ready = await reading(async (state, signal, check) => {
+        const checked = await host.manifestCheck(state.job, null, check, signal);
+        check();
+        panel.showCheck(checked);
+        say("");
+        if (checked.missing.length || checked.needsChoice.length) return false;
+        const preview = await host.scan(state.job, signal);
+        check();
+        const states = await store.compare(preview.chats.filter(chat => chat.conversationId));
+        check();
+        if (!await ask(text(`${guide.download}.found`, { n: checked.found.length }), ui("common.ok"))) return false;
+        check();
+        Object.assign(state, { preview, states, downloaded: true });
+        return true;
+      });
+      if (ready) proceed();
+    });
+    show(guide.download, `${guide.download}.title`, panel, [button(text("wizard.back"), "action", previous)], [next]);
+  }
+  return {choose,accounts,feedback,showDownload};
 
 }

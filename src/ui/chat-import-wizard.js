@@ -1,7 +1,7 @@
-import { createAcquisitionPages } from "./chat-import-acquire.js";
+import { createAcquisitionPages, filesOf, prepareInput } from "./chat-import-acquire.js";
 import { showDialogConfirmation, buildOptionalActions, buildProgressStatus, buildScrollingBody, buildButton, buildHeading, buildStatus, updateStatus, setDialogNarrow } from "./style-central.js";
 import { createSelectPanel, fillText } from "./chat-import-select.js";
-import { readPanel, createPanels, filesOf, prepareInput, sourceChoices } from "./chat-import-panels.js";
+import { readPanel, createPanels, sourceChoices } from "./chat-import-panels.js";
 
 // The import dialog (O23, D14, Appendix F): one dialog from the first question to the report, one panel at a time.
 // Routes for apps that need their own request panels arrive with those apps' steps; every route here ends select, progress, report.
@@ -48,17 +48,22 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
   }
   async function previous() {
     const state = run, frame = state.history.at(-1);
-    if (!frame || state.busy) return;
+    if (!frame || state.busy || state.goingBack) return;
+    state.goingBack = true;
+    try { await goBack(state, frame); } finally { state.goingBack = false; }
+  }
+  async function goBack(state, frame) {
     state.frame.panel.clear?.();
     if (frame.phase==="source" || frame.phase==="site") state.origin=undefined;
     if (state.acquired && frame.phase===state.group && state.job) {
       const job=state.job;
       if(!await ask(text("stop.text"),text("stop.abort"),text("stop.continue"))||run!==state||state.job!==job) return;
       await host.cancel(state.job).catch(()=>{});
+      if (state !== run) return;
       Object.assign(state,{job:null,preview:null,acquired:false,selection:null,map:null,skipMap:false,files:[]});
 
     }
-    if (frame.phase === "source" && state.job) {
+    if (["source", "discoveryChoice"].includes(frame.phase) && state.job) {
       if (state.preview && !await ask(text("stop.text"), text("stop.abort"), text("stop.continue"))) return;
       if (state !== run) return;
       const job = state.job;
@@ -83,7 +88,11 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
     signal.throwIfAborted();
   }
 
-  const acquire=createAcquisitionPages({run:()=>run,host,store,text,button,panels,show,previous,reading,ensureJob,say,proceed,showRequest,showFile,
+  const guided = action => reading(async (state, signal, check) => {
+    await ensureJob(state, signal); check(); const result = await action(state.job, signal); check(); say(""); return result;
+  });
+  const readManifest = () => reading((state, signal) => host.manifest(state.job, signal));
+  const acquire=createAcquisitionPages({failure,ask,ui,readManifest,guided,run:()=>run,host,store,text,button,panels,show,previous,reading,ensureJob,say,proceed,showRequest,showFile,
     createRightPaneElement,createRightPaneField,createRightPaneAction,attachSecretToggle});
   function showSource() {
     const choices = sourceChoices(run.apps, ui);
@@ -112,53 +121,25 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
   function proceed() {
     const preview = run.preview, guide = appOf(preview.app)?.guide;
     if(preview.accounts) return acquire.accounts(appOf(preview.app),preview.accounts);
-    if (guide?.download && preview.manifest && !run.downloaded && !preview.chats.some((chat) => chat.conversationId)) return showDownload(guide);
+    if (guide?.download && preview.manifest && !run.downloaded && !preview.chats.some((chat) => chat.conversationId)) return acquire.showDownload(guide);
     if (guide?.fork && preview.needsMap) return showFork(guide);
     return showSelect();
   }
   // D18: the app's request steps; the drop area moves on by itself once the file is read.
-  async function showRequest(app) {
+  async function showRequest(app, missing = false) {
     if (!await reading(async (state, signal, check) => { await ensureJob(state, signal); check(); return true; })) return;
     run.group = app.guide.request;
     const field=app.guide.site&&!run.origin?createRightPaneField(text("site.placeholder"),"url"):null;
     const guideOrigin=()=>app.guide.site?run.origin??field?.value.trim():undefined;
-    const panel = panels.request({ guide: app.guide, steps: app.getExport.steps, onFiles: async (files) => { if (await accept(files, panel, null)) proceed(); },
+    const next = button(text("wizard.next"), "primary", proceed, true);
+    const panel = panels.request({ guide: app.guide, steps: app.getExport.steps, onFiles: async (files) => { if (await accept(files, panel, next)) proceed(); },
       openGuide: target => field&&!guideOrigin()?field.focus():guided((job, signal) => host.guide(job, target, signal,guideOrigin())), openDownloads: () => guided((job, signal) => host.downloads(job, signal)) });
-    if(field) panel.element.prepend(panels.fieldRow("site.address",field));
-    show(app.guide.request, `${app.guide.request}.title`, panel, [button(text("wizard.back"), "action", previous)], [button(text("wizard.next"), "primary", proceed, true)]);
-  }
-  const guided = action => reading(async (state, signal, check) => {
-    await ensureJob(state, signal); check(); const result = await action(state.job, signal); check(); say(""); return result;
-  });
-  const readManifest = () => reading((state, signal) => host.manifest(state.job, signal));
-  async function showDownload(guide) {
-    const info = await readManifest();
-    if (!info) return;
-    const panel = panels.download({ guide, cards: info.cards, downloads: info.downloads, failure,
-      choosePart: (index, file) => reading(async (state, signal, check) => {
-        await host.choosePart(state.job, index, file, signal);
-        check(); (state.manualParts ??= new Map()).set(index, file);
-        say(""); return true;
-      }), openLink: index => guided((job, signal) => host.manifestLink(job, index, signal)) });
-    const next = button(text("wizard.next"), "primary", async () => {
-      const ready = await reading(async (state, signal, check) => {
-        const checked = await host.manifestCheck(state.job, null, check, signal);
-        check();
-        panel.showCheck(checked);
-        say("");
-        if (checked.missing.length || checked.needsChoice.length) return false;
-        const preview = await host.scan(state.job, signal);
-        check();
-        const states = await store.compare(preview.chats.filter(chat => chat.conversationId));
-        check();
-        if (!await ask(text(`${guide.download}.found`, { n: checked.found.length }), ui("common.ok"))) return false;
-        check();
-        Object.assign(state, { preview, states, downloaded: true });
-        return true;
-      });
-      if (ready) proceed();
-    });
-    show(guide.download, `${guide.download}.title`, panel, [button(text("wizard.back"), "action", previous)], [next]);
+    if (missing) panel.showMissing();
+    if (field) {
+      panel.element.prepend(panels.fieldRow("site.address",field));
+      panel.guideAddress = field;
+    }
+    show(app.guide.request, `${app.guide.request}.title`, panel, [button(text("wizard.back"), "action", previous)], [next]);
   }
   // O18: the fork, at D15's narrower width, then the map; skipping either goes straight to select.
   async function selectWithMap(skipMap) {
@@ -187,15 +168,25 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
     const projects = run.preview.projects.filter((project) => !project.starter).length;
     let next = null;
     const field=guide.site&&!run.origin?createRightPaneField(text("site.placeholder"),"url"):null;
+    if (field) field.value = run.history.findLast(frame => frame.phase === guide.request)?.panel.guideAddress?.value.trim() ?? "";
     const address=field?panels.fieldRow(guide.map+".address",field):null;
-    const panel = panels.map({ guide, address, projects, info, detect: signal => host.mapSetup(run.job,signal), openGuide: target => (!field || field.value.trim()) && guided((job, signal) => host.guide(job,target,signal,guide.site?run.origin??field?.value.trim():undefined)),
-      copy: () => navigator.clipboard.writeText(ui(`chatImportInstructions.${guide.copy}`)).catch(failure), openDownloads: () => guided((job, signal) => host.downloads(job, signal)),
+    const copyInstructions = () => navigator.clipboard.writeText(ui(`chatImportInstructions.${guide.copy}`));
+    const panel = panels.map({ guide, address, projects, info, detect: signal => host.mapSetup(run.job,signal), openGuide: target => field && !field.value.trim() ? field.focus() : guided((job, signal) => host.guide(job,target,signal,guide.site?run.origin??field?.value.trim():undefined)),
+      copy: () => copyInstructions().catch(failure),
+      copyAndOpen: target => guided(async (job, signal) => {
+        await copyInstructions();
+        signal.throwIfAborted();
+        return host.guide(job, target, signal);
+      }),
+      openDownloads: () => guided((job, signal) => host.downloads(job, signal)),
       onFiles: async (files) => { if (await accept(files, panel, next, true)) panel.added(run.preview.map, projects); } });
     const skip = createRightPaneAction(text("wizard.skip"), { surface: "text" });
     skip.addEventListener("click", () => selectWithMap(true));
     next = button(text("wizard.next"), "primary", () => selectWithMap(false), !run.map);
     if (run.map) panel.added(run.map, projects);
     show(guide.map, `${guide.map}.title`, panel, [button(text("wizard.back"), "action", previous)], [skip, next]);
+    if (info.bundled && !info.extensionInstalled)
+      await guided((job, signal) => host.guide(job, "extension", signal));
   }
 
   // Sends what was dropped to the host, which says whether one app's files are among them (D23).
@@ -222,7 +213,8 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
         if(!quiet) acquire.feedback(panel,preview);
         if (preview.none || (state.group === "backupFile" && !preview.backup)) {
           panel.show(preview.none ? panels.inputRows(preview) : [], null);
-          say(text(preview.none ? "file.none" : "backupFile.text"), true);
+          if (preview.none && panel.retry?.isConnected) say("");
+          else say(text(preview.none ? "file.none" : "backupFile.text"), true);
           if (!preview.none) { const job = state.job; state.job = null; await host.cancel(job); }
           return false;
         }

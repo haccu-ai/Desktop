@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import { createClaudeBrowser } from "./claude-browser.mjs";
 import { desktopWindowPid } from "./desktop-window.mjs";
 import { browserPresentation } from './linux-browser-presentation.mjs';
 import { linuxTargets } from "./share-targets.mjs";
@@ -173,6 +174,7 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
     });
   };
   return Object.freeze({
+    claudeBrowser: options => createClaudeBrowser({ ...options, launch: desktopHandoff }),
     shareTargets: signal => linuxTargets({defaultMail: () => singleLine("/usr/bin/xdg-mime", ["query","default","x-scheme-handler/mailto"],signal,"MIRA_MAIL_DISCOVERY")}),
     sendDocument: (desktop,path,signal) => desktopHandoff("/usr/bin/gio",["launch",desktop,path],signal),
     runCycleAZenity: modelPicker,

@@ -120,7 +120,7 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
   const backupAction = Object.freeze({ ...vendorLoginAction, kind: "backup-export" });
   const saveBackup = ({ jobId, fileName, signal }) => nativeFiles.saveArtifact({ action: backupAction, artifactId: jobId, fileName, signal });
   // The import's desktop needs and guide links (D18, D19): the Windows script only when MIRA runs on Windows.
-  const importDesktop = createImportDesktop({ appProcess: app, loadWindowsDesktop: loadWindowsImportDesktop ?? null, addresses: [GUIDE_ADDRESSES.extension] });
+  const importDesktop = createImportDesktop({ repoRoot, appProcess: app, loadWindowsDesktop: loadWindowsImportDesktop ?? null, addresses: [GUIDE_ADDRESSES.extension] });
   const guideAction = Object.freeze({ ...vendorLoginAction, kind: "chat-import-guide" });
   importGuide = createImportGuide({ openUrl: (url, signal) => nativeFiles.openUrl({ action: guideAction, url, signal }), importDesktop });
   chatImport = createChatImport({ dataRoot, fetchFn: fetch, windowsHome:process.env.MIRA_WINDOWS_USER_HOME, listWindowsPrograms:nativeFiles.listWindowsPrograms, chooseDirectory:nativeFiles.chooseDirectory, projects: projectsRag.importWriter, resolvePublic: projectsRag.archiveDependencies, startupFailures,

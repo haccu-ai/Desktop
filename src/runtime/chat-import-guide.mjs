@@ -1,8 +1,8 @@
 // The chat import's guide links (D18, D19, O18): the only addresses the import
 // opens, each only on the owner's click. Every link opens in the default browser
 // except the project map's Install, which opens in a browser Claude's
-// extension runs in (D19): Google Chrome when it is installed, otherwise Edge on
-// Windows or Chromium on Linux. A manifest's download links are opened only
+// extension runs in (D19): an existing extension first, otherwise the
+// isolated bundled browser before system browsers. A manifest's download links are opened only
 // once a job has recognised that manifest. MIRA never drives, clicks in or
 // reads a browser.
 
@@ -25,7 +25,7 @@ export function createImportGuide({ openUrl, importDesktop }) {
     const {browsers,extensionBrowser} = importDesktop.findClaudeSetup
       ? await importDesktop.findClaudeSetup({signal})
       : {browsers:await importDesktop.findBrowsers({signal})};
-    const found = ["chrome","edge","chromium"].filter(name => browsers.includes(name));
+    const found = ["bundled","chrome","edge","chromium"].filter(name => browsers.includes(name));
     const installed = found.includes(extensionBrowser);
     const browser = installed ? extensionBrowser : found[0];
     return {browser, mapFirstStep: browser ? null : "chrome-download", extensionInstalled:installed};
@@ -36,8 +36,8 @@ export function createImportGuide({ openUrl, importDesktop }) {
     // The map panel's first step: Chrome's download page when no browser that runs the extension is found.
     async mapFirstStep(options) { return (await setup(options)).mapFirstStep; },
     async mapSetup(options) {
-      const {mapFirstStep, extensionInstalled} = await setup(options);
-      return {mapFirstStep, extensionInstalled};
+      const {browser, mapFirstStep, extensionInstalled} = await setup(options);
+      return {mapFirstStep, extensionInstalled, ...(browser === "bundled" ? {bundled:true} : {})};
     },
     async openImportGuide(target, { link, signal, origin } = {}) {
       if (target==="openwebui-site" || target==="openwebui-folders") {
@@ -56,6 +56,7 @@ export function createImportGuide({ openUrl, importDesktop }) {
         try { await openUrl(link, signal); return { opened: true }; }
         finally { links.delete(link); }
       }
+      if (target === "claude-browser") return importDesktop.resumeClaude({signal});
       const url = Object.hasOwn(GUIDE_ADDRESSES,target) && GUIDE_ADDRESSES[target];
       if (!url) fail("MIRA_CHAT_IMPORT_INPUT");
       if (target !== "extension") { await openUrl(url, signal); return { opened: true }; }

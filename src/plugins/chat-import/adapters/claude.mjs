@@ -25,7 +25,7 @@ export const manifest = Object.freeze({
     request: "claudeRequest", download: "claudeDownload", fork: "claudeFork", map: "claudeMap",
     mapSteps: ["claudeMap.stepInstall", "claudeMap.stepCopy", "claudeMap.stepSave"], firstStep: "claudeMap.stepChrome", copy: "claudeMap",
     links: { "claudeRequest.step1": { label: "open", target: "claude-export" }, "claudeMap.stepChrome": { label: "download", target: "chrome-download" },
-      "claudeMap.stepInstall": { label: "install", target: "extension" }, "claudeMap.stepCopy": { label: "copy" } },
+      "claudeMap.stepInstall": { label: "install", target: "extension" }, "claudeMap.stepCopy": { label: "copy", target: "claude-browser" } },
   },
   version: "1",
 });

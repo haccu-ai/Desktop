@@ -10374,5 +10374,25 @@
         "8189b9a369cd1cc4ca50768ea96bace39454b671857ba6443fdad67c7d7c2e8b"
       ]
     }
+  },
+  "claude637andImports647": {
+    "files": {
+      "config/ui-text.json": [
+        "ad4f90befc2acece0a74bbc8d33826943f11cf5bf146bcc89aaaeadbd6e3dd17",
+        "ec07e2053c46516fdf1ea719ad444edbb0132bdc625606767236ea00c9d7427b"
+      ],
+      "src/ui/chat-import-acquire.js": [
+        "c8e3690e6a0a97d31391cfe573256df7f006d4918244c0c6678778fb9c1225ab",
+        "9b14f96c5bfcabc0fdff1b77b924d100a0631999ee9257cade9c6d55e43e8f8b"
+      ],
+      "src/ui/chat-import-panels.js": [
+        "3d3cfbdbc1d4f1d807644da438173de46d2a12a0ff3839bd149cb6926b3dce55",
+        "6a070b8047318cc431fd600298e850ab7fc944df22ad9f4b18f1fad07a4ee8fa"
+      ],
+      "src/ui/chat-import-wizard.js": [
+        "fbfc5883f0945bb515f3be2371afbc752f24c7d71b896d8897089ff4440a6403",
+        "df3f694f1ecef3c17de543a52ca1db1ecc5ffeb0035c929e9c86dcc09d8cbcdc"
+      ]
+    }
   }
 }

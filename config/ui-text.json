@@ -886,7 +886,7 @@
     },
     "claudeMap": {
       "title": "Matching your chats with their projects",
-      "text": "Your export has <n> projects, but Claude's export function does not provide information about which chats belong in which project. Yes, we were surprised by that too. The workaround is to use Claude's official browser extension, but it needs a paid Claude plan: unfortunately it doesn't work with a free account.",
+      "text": "To match your chats with your projects, HACCU uses Claude in Chrome, an official browser extension from Anthropic. Sign in with your Claude account when prompted. A paid Claude plan is required.",
       "noBrowser": "You need to install Google Chrome to run the official Claude for Chrome browser extension. Please follow the steps below to continue.",
       "setup": "Show setup steps",
       "stepChrome": "Download and install Google Chrome",
@@ -1087,7 +1087,7 @@
     },
     "chatgptRequest": {
       "title": "Get your ChatGPT export",
-      "text": "ChatGPT sends your export as a download link by email, on request. Please bear in mind that these links take longer to arrive than some other providers' do, and you may not receive yours for up to 7 days.",
+      "text": "ChatGPT emails you a download link. It can take up to 7 days to arrive.",
       "step1": "Open ChatGPT's Data controls settings",
       "step2": "Scroll down to Export data, click the Export button and go through the authentication process",
       "step3": "Wait for ChatGPT's email saying your export is ready",
@@ -1106,7 +1106,7 @@
       "step1": "Open ChatGPT and start a new chat, outside any project",
       "step2": "Click Copy to copy the instructions for ChatGPT, then paste them into ChatGPT's message box and press Enter",
       "step3": "When ChatGPT has finished, it gives you a file to download. Save it to your default <Downloads> folder, then drag and drop it on to the box below",
-      "dropTitle": "Drag and drop the file from ChatGPT here",
+      "dropTitle": "Drag and drop your ChatGPT project list here",
       "dropHint": "…or click to select it",
       "added": "Project list",
       "addedMeta": "<n> projects, all named"
@@ -1154,16 +1154,16 @@
     },
     "owuiFork": {
       "title": "Your Open WebUI folders",
-      "text": "Open WebUI-format export files detected. Some or all of your chats are in folders. However, Open WebUI does not supply the folder names inside its export file. If you want to recover your folder names, you will have to go through an extra step. If you choose to skip this step, your folders will come in as projects automatically named ‘Project 001, Project 002…’ etc.",
+      "text": "Open WebUI’s export leaves out folder names. Each folder becomes a project. If you skip this step, projects will be named Project 001, Project 002 and so on.",
       "next": "Get folder names"
     },
     "owuiFolders": {
       "title": "Open WebUI folder names",
-      "text": "Open WebUI-format export files detected. In Open WebUI, chats are kept in folders, and each folder becomes a project here. Open WebUI does not include folder names in its export file, so please follow the instructions below to extract them from the app you are transferring this data from.",
+      "text": "Use the folder list to give your projects their original names.",
       "address": "Address you use to open your chats in your browser",
-      "step1": "Open the folder listing in the app you are transferring this data from",
+      "step1": "Open your Open WebUI folder list",
       "step2": "Press Ctrl+S to save the page to your default <Downloads> folder, then drag and drop it on to the box below",
-      "dropTitle": "Drag and drop the saved page here",
+      "dropTitle": "Drag and drop your folder list here",
       "dropHint": "…or click to select it",
       "added": "Folder list",
       "addedMeta": "<n> folders, all named"
@@ -1172,7 +1172,9 @@
       "title": "AnythingLLM",
       "found": "AnythingLLM is on this computer. Press Next to see what's in it.",
       "foundMeta": "<n> workspaces · <n> chats",
-      "missing": "AnythingLLM isn't on this computer, so please export your chats from it as “JSON”, following the steps below. Other export formats cannot be imported.",
+      "local": "Read from AnythingLLM on this computer",
+      "export": "Use an export file",
+      "missing": "Couldn’t find AnythingLLM on this computer. You can still import a JSON export.",
       "step1": "In AnythingLLM, open Settings and choose Chats",
       "step2": "Click Export, then “JSON”",
       "step3": "AnythingLLM gives you a file to download. Save it to your default <Downloads> folder, then drag and drop it on to the box below",
