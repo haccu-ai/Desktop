@@ -5,6 +5,8 @@ import { populateProjectChoices } from "./project-editor.js";
 import { buildButton, buildListRow, buildChoice, prependBulkChoice, buildMenuButton } from "./style-central.js";
 import {openProjectDocument} from "./project-documents.js";
 import { projectCheckbox, projectThreadActions } from "./project-selection.js";
+import { eligibleAddThreads } from "./project-add-eligibility.js";
+import { createAddTabAvailability } from "./project-add-tab.js";
 export function renderProjectThreadList(projectDialog, projectId, {
   actions, allThreadRecords, threadInProject, openConversationId, ui, closeProjectThreadMenus,
    selectionAction, configureMenuSurface, positionRowMenu, createRightPaneElement, enrolRightPane,
@@ -130,7 +132,7 @@ export function wireAddThreadsPane({addThreadsPane, currentProject, readThreadSn
       syncSave();
       const snapshot = await readThreadSnapshot({catalogueOnly:true});
       if (request !== opening || addThreadsPane.hidden || currentProject()?.id !== project.id) return;
-      const records = allThreadRecords(snapshot.records).filter(record => firstPrompts.has(record.id) && !threadInProject(record.id, project.id));
+      const records = eligibleAddThreads({records:allThreadRecords(snapshot.records), firstPrompts, threadInProject, projectId:project.id});
       list.replaceChildren(...records.map((record) => {
         const label = buildListRow("projectChoice");
         const title = document.createElement("span");
@@ -221,8 +223,10 @@ export function createProjectThreadView({ actions, removeConfirmed,
 }
 
 export function wireProjectSections({projectDialog, projectReports, setNavigationItemActive, reportSession,
-  currentProject, openThreadManager, onSourceSection}) {
-  function selectProjectSection(name) {
+  currentProject, openThreadManager, onSourceSection, refreshAddTab}) {
+  projectDialog.addEventListener("mira-heading-tag", event => selectProjectSection("tags",event.detail));
+  function selectProjectSection(name,headingTag) {
+    refreshAddTab();
     projectDialog.classList.toggle("mira-page--fill-end",name === "sources");
     for (const button of projectDialog.querySelectorAll("[data-project-section]")) {
       const active = button.dataset.projectSection === name;
@@ -235,7 +239,7 @@ export function wireProjectSections({projectDialog, projectReports, setNavigatio
     if (name === "add") openThreadManager();
     if (["reports","tags","notes"].includes(name)) {
       projectReports.hidden = false;
-      void reportSession.startProject(currentProject(),name);
+      void reportSession.startProject(currentProject(),name,headingTag);
     }
     onSourceSection(name === "sources");
   }
@@ -254,8 +258,13 @@ export function mountProjectPanes({
     addThreadsPane, currentProject, readThreadSnapshot, allThreadRecords, firstPrompts, threadInProject,
     projectsUi, api, selectProjectSection: name => selectProjectSection(name), projectDialog, renderProjectThreads, showAppMessage, ui
   });
+  const addTab = createAddTabAvailability({
+    projectDialog, currentProject, readThreadSnapshot, allThreadRecords, firstPrompts, threadInProject,
+    selectProjectSection: name => selectProjectSection(name)
+  });
   const selectProjectSection = wireProjectSections({
-    projectDialog, projectReports, setNavigationItemActive, reportSession, currentProject, openThreadManager, onSourceSection
+    projectDialog, projectReports, setNavigationItemActive, reportSession, currentProject, openThreadManager, onSourceSection,
+    refreshAddTab: addTab.refresh
   });
   function renderProjectCreateChoices() {
     populateProjectChoices({projectCreateForm, knowledgeUi, allThreadRecords, enrolRightPaneElement});
@@ -267,7 +276,7 @@ export function mountProjectPanes({
       renderProjectCreateChoices, readThreadSnapshot, markNewItemDraftPristine, showManagementPage, refreshProjectOptions
     });
   }
-  return {selectProjectSection, renderProjectCreateChoices, showProjectSettings};
+  return {selectProjectSection, renderProjectCreateChoices, showProjectSettings, refreshAddTab:addTab.refresh};
 }
 
 export function mountProjectThreads({ actions, removeConfirmed,

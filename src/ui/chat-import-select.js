@@ -105,7 +105,11 @@ export function createSelectPanel({ pendingFolders, ui, createRightPaneElement, 
       model.refresh.push(() => {
         input.disabled = !eligible.some(enabled);
         input.checked = !input.disabled && targets.every(target => !enabled(target) || target.choice === slot);
-        if (applicable) holder.hidden = !eligible.some(applicable);
+        // The cell stays so later columns keep their place; only the radio leaves it.
+        if (applicable) {
+          if (!eligible.some(applicable)) input.remove();
+          else if (!input.parentNode) holder.append(input);
+        }
       });
       holder.append(input);
       return holder;
@@ -135,7 +139,7 @@ export function createSelectPanel({ pendingFolders, ui, createRightPaneElement, 
     return [...radioCells(id, label, [...targets], owned(active), owned(selected)), holder];
   }
   function grid() {
-    const grid = buildChoiceGrid(text("conflicts"), text("select"), SLOTS.map(key => text(key)));
+    const grid = buildChoiceGrid(text("conflicts"), "", SLOTS.map(key => text(key)));
     const cells = controlCells(model.rows, text("select"), "all-choices");
     grid.captions.forEach((caption, index) => caption.append(cells[index]));
     model.refresh.push(() => grid.setConflictVisibility(model.rows.some(row => row.conflict && selected(row))));
@@ -152,13 +156,13 @@ export function createSelectPanel({ pendingFolders, ui, createRightPaneElement, 
     const tick = document.createElement("span");
     tick.append(input);
     const own = row.offers.length ? [row] : row.inlineChat ? row.children : [];
-    actions.append(...radioCells(row.id, row.name || row.label, own, () => selected(row)), tick);
+    actions.append(...radioCells(row.id, row.name || row.label, own, () => selected(row), () => selected(row)), tick);
     if (!row.children.length || row.inlineChat) return heading;
     const block = document.createElement("div");
     block.append(heading);
     for (const child of row.children) {
       const sub = buildLineItemCard(createRightPaneElement, identityOf(child.name, child.description, model.backup), { layout: "choice-grid", depth: depth + 1 });
-      sub.actions.append(...radioCells(JSON.stringify([row.id, child.id]), child.name, [child], () => active(row)), document.createElement("span"));
+      sub.actions.append(...radioCells(JSON.stringify([row.id, child.id]), child.name, [child], () => active(row), () => selected(row)), document.createElement("span"));
       block.append(sub.heading);
     }
     return block;

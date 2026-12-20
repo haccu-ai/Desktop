@@ -15,11 +15,11 @@ export function sourceChoices(apps, ui) {
   return list;
 }
 
-// Only an incomplete result or a required next step needs review.
-// Chosen overwrites, merges, copies and unchanged records are normal outcomes.
-const LISTED = ["notImported", "missing", "notFiled", "unusedNames", "notHere", "numberedProjects", "ambiguous"];
+// Only an incomplete result needs review. Chosen overwrites, merges, copies, unchanged records,
+// settings that apply at next start and items absent from this computer are normal outcomes.
+const LISTED = ["notImported", "missing", "notFiled", "unusedNames", "numberedProjects", "ambiguous"];
 const hasRows = (value) => Array.isArray(value) ? value.length > 0 : value && typeof value === "object" ? Object.values(value).some((n) => n > 0) : Boolean(value);
-const isPlain = (done) => !done.settingsNextStart && !LISTED.some((key) => hasRows(done[key]));
+const isPlain = (done) => !LISTED.some((key) => hasRows(done[key]));
 
 export function createPanels({ ui, createRightPaneElement, createRightPaneAction }) {
   const text = (key, values) => fillText(ui(`chatImport.${key}`), values);

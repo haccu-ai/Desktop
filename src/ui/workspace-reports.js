@@ -1,6 +1,7 @@
 import { reportStorage } from "./report-storage.js";
 import { editSelectionReport, projectEvidence, resolveEvidence, showProjectReports } from "./project-review-reports.js";
 import { showProjectNotes } from "./project-review-notes.js";
+import { showHeadingTagResults } from "./heading-tag-results.js";
 import { showProjectTags } from "./project-review-tags.js";
 
 const singular = {portfolios:"portfolio", libraries:"library", personas:"persona"};
@@ -68,7 +69,8 @@ export function createWorkspaceReports({modelFor, showReportBuilder, openExportF
       } else if (work.section === "notes") {
         await showProjectNotes({host: work.host, signal: work.signal, items: scoped(work), visitItem: work.visitItem, context});
       } else if (work.section === "tags") {
-        await showProjectTags({host: work.host, signal: work.signal, items: scoped(work), visitItem: work.visitItem, showAppMessage, context,
+        if (work.kind === "personas" && work.headingTag) return await showHeadingTagResults({...work,items:scoped(work),showAppMessage,clear:()=>work.selectSection("tags")});
+        await showProjectTags({initialTag: work.headingTag, host: work.host, signal: work.signal, items: scoped(work), visitItem: work.visitItem, showAppMessage, context,
           openEvidenceFor: (title, passages) => open(work, {title, passages, close: () => work.selectSection?.("tags")})});
       }
     } catch (error) { if (error.name !== "AbortError") await showAppMessage(error.message); }

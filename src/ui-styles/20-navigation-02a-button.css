@@ -161,11 +161,12 @@
 .mira-button--segment:hover,.mira-button--large:hover {
   background:var(--mira-report-hover);
 }
+.mira-button--segment.mira-button--quiet { --mira-segment-selected-weight:normal; }
 .mira-button--segment[aria-pressed="true"] {
   background:var(--mira-segment-active);
   color:CanvasText;
   border-color:var(--mira-segment-outline);
-  font-weight:var(--mira-weight-emphasis);
+  font-weight:var(--mira-segment-selected-weight,var(--mira-weight-emphasis));
 }
 .mira-button--large.mira-button--primary {
   background:var(--mira-report-primary);

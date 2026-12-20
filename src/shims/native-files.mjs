@@ -1,5 +1,5 @@
 import { reportSite, appTargetIds } from "../lib/share-destinations.mjs";
-import { launchRegisteredApp, dispatchShare, uncertainDesktopError, revealSource, sourceTarget, namedAttachment, targetIds } from "./share-targets.mjs";
+import { copyReportFile, launchRegisteredApp, dispatchShare, uncertainDesktopError, revealSource, sourceTarget, namedAttachment, targetIds } from "./share-targets.mjs";
 import { gzipSync } from "node:zlib";
 import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
@@ -344,7 +344,10 @@ export function createNativeFiles({
     const app = appTargetIds.includes(destination);
     if (!url && !app && !targetIds.includes(destination) && !(loadWindowsShare && destination === "sheet")) throw fail();
     const send = async lease => {
-      if (app) return launchRegisteredApp({destination,signal,lease,shareTargets,windowsShare:loadWindowsShare && windowsShare});
+      const bridge = loadWindowsShare && windowsShare;
+      const prepare = action?.kind === "conversation-export" && (url || app)
+        ? () => copyReportFile({lease,fileName,signal,appProcess,windowsShare:bridge}) : null;
+      if (app) return launchRegisteredApp({destination,signal,lease,shareTargets,windowsShare:bridge,prepare});
       if (url) {
         // Never change a requested native handoff into a browser launch (or vice versa).
         // X is browser-first, not a fallback for a missing native handler.
@@ -360,6 +363,7 @@ export function createNativeFiles({
         }
         signal?.throwIfAborted();
         lease.assertCurrent();
+        if (prepare) await prepare();
         return dispatchShare(() => platform === "linux"
           ? appProcess.runLinuxOpenUrl({url, signal})
           : desktop("open-url", url, null, signal, host));

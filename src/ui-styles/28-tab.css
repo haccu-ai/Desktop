@@ -124,11 +124,12 @@
   justify-content:center;
   border:1px solid var(--mira-color-fine-rule);
   border-radius:var(--mira-radius-tab) var(--mira-radius-tab) 0 0;
-  padding:0 8px;
+  padding:0;
   background:var(--mira-color-surface-inset);
   color:var(--mira-color-text-secondary);
   font-size:var(--mira-type-size-row);
 }
+.mira-tab--section[hidden] { display:none; }
 .mira-tab--section[data-active="true"] {
   z-index:var(--mira-z-active);
   border-color:var(--mira-color-active-tab-outline);
@@ -146,7 +147,8 @@
   background:Canvas;
 }
 .mira-tab--section>.mira-tab__trigger {
-  height:var(--mira-height-tab-action);
+  height:100%;
+  width:100%;
   border:0;
   padding:0 5px;
   background:transparent;
@@ -196,10 +198,10 @@
   .mira-tab--section {
     width:auto;
     flex:1 0 auto;
-    padding-inline:2px;
+    padding-inline:0;
   }
   .mira-tab--section>.mira-tab__trigger {
-    padding-inline:2px;
+    padding-inline:4px;
     white-space:nowrap;
   }
 }

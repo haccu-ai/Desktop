@@ -1,6 +1,11 @@
 .local-ui-review-commands {justify-content:space-between}
 .local-ui-review-match[hidden],.local-ui-review-select-all[hidden] {display:none}
 .local-ui-review-results {max-height:none}
-.local-ui-review-controls > .mira-annotation__existing-tags {flex:none;width:auto;align-self:center;justify-content:flex-start;}
+.local-ui-review-query {display:flex;align-items:flex-start}
+.local-ui-review-query > .mira-stack {flex:1 1 0;min-width:0}
+.local-ui-review-query > button {flex:none}
+.local-ui-review-query > [hidden] {display:none}
+.local-ui-review-include {display:flex;align-items:center}
+.local-ui-review-include[hidden] {display:none}
 .local-ui-review-row > :last-child:not(button) {grid-column:1/-1}
 .local-ui-review-commands > .mira-review-search {flex:0 1 20em;min-width:0}

@@ -1,5 +1,5 @@
 import { expandTaggedThreads, projectEvidence, resolveEvidence } from "./project-review-reports.js";
-import {buildTagFilters} from "./annotation-tags.js";
+import {buildNotesFilter,buildTagFilters} from "./annotation-tags.js";
 import {buildMenuButton} from "./control-menu-button.js";
 import {positionRowMenu} from "./control-action-menu.js";
 import {styleActionButton} from "./control-button.js";
@@ -20,7 +20,7 @@ function sameTag(a, b) { return fold(a) === fold(b); }
 // Project Tags lets an owner search, bulk-apply and rename/delete across every taggable item
 // reviewSources() hands back for the project, reusing the same annotation records as in-chat tags.
 // A saved workspace passes context={ownerKind,label}; its own heading is never bulk-written or text-searched.
-export async function showProjectTags({host, signal, items, visitItem, openEvidenceFor, showAppMessage, context,
+export async function showProjectTags({initialTag, host, signal, items, visitItem, openEvidenceFor, showAppMessage, context,
   readAnnotation = readAnnotationRecord, writeAnnotation = writeAnnotationRecord, knownTags = knownTagNames}) {
   const owner = context?.ownerKind || "project";
   const annotations = new Map();
@@ -34,14 +34,14 @@ export async function showProjectTags({host, signal, items, visitItem, openEvide
     if (!messages.has(item.threadId)) messages.set(item.threadId,[]);
     messages.get(item.threadId).push(item);
   }
-  const tagFilter = [], wordFilter = [];
-  let matchAll = true, includeNotes = false, status = "", results = [];
+  const tagFilter = initialTag ? [initialTag] : [], wordFilter = [];
+  let matchAll = true, status = "", results = [];
   const picks = new Set(), expanded = new Set();
   let searchRequest, reportRequest;
   let sourceHits = new Map();
 
   function criteria() { return [...tagFilter, ...wordFilter]; }
-  const scope = (notes=includeNotes)=>items.filter(item=>(item.kind || !item.threadId) && (notes || item.kind !== "note"));
+  const scope = (notes=includeNotes())=>items.filter(item=>(item.kind || !item.threadId) && (notes || item.kind !== "note"));
   function parts(item) {
     return item.kind==="thread" ? [item,...(messages.get(item.record?.id) || [])] : [item];
   }
@@ -65,7 +65,7 @@ export async function showProjectTags({host, signal, items, visitItem, openEvide
     if (item.kind!=="thread") return [item];
     return parts(item).filter(p=>terms.some(tag=>tagged(p,tag)) || wordFilter.some(word=>contains(p,word)));
   }
-  const membersFor = (tag,notes=includeNotes)=>scope(notes).filter(item=>parts(item).some(p=>tagged(p,tag)));
+  const membersFor = (tag,notes=includeNotes())=>scope(notes).filter(item=>parts(item).some(p=>tagged(p,tag)));
   const taggedParts = (members,tag)=>members.flatMap(parts).filter(p=>tagged(p,tag));
   function change() { status=""; picks.clear(); refresh(); }
 
@@ -89,8 +89,10 @@ export async function showProjectTags({host, signal, items, visitItem, openEvide
     onDraft:value=>{ draft = value; status = ""; message.textContent = idleMessage(); syncReset(); },
     onAdopt:notice=>{ draft = ""; query = ""; picks.clear(); status = notice; refresh(); }
   });
-  const queryRow = document.createElement("div"); queryRow.className = "mira-stack mira-stack--columns mira-stack--sections local-ui-review-query";
-  queryRow.append(tagColumn.root, wordColumn.root);
+  if (initialTag) tagColumn.paint();
+  const apply = buildButton("Apply tags…", {type:null, variant:"action"});
+  const queryRow = document.createElement("div"); queryRow.className = "mira-stack mira-stack--sections local-ui-review-query";
+  queryRow.append(tagColumn.root, wordColumn.root, apply);
 
   const matchAllChoice = buildChoice({type:"radio", surface:"native", attributes:{name:"report-match"}});
   const matchAnyChoice = buildChoice({type:"radio", surface:"native", attributes:{name:"report-match"}});
@@ -101,10 +103,7 @@ export async function showProjectTags({host, signal, items, visitItem, openEvide
   const matchRow = document.createElement("div"); matchRow.className = "mira-stack mira-stack--flow local-ui-review-match";
   matchRow.append(matchCaption, radioLabel(matchAllChoice, "All"), radioLabel(matchAnyChoice, "Any"));
 
-  const includeChoice = buildChoice({surface:"native"});
-  includeChoice.onchange = () => { includeNotes = includeChoice.checked; change(); };
-  const includeLabel = document.createElement("label"); includeLabel.className = "mira-stack mira-stack--flow"; includeLabel.append(includeChoice, " Include notes");
-
+  const {includeLabel,enabled:includeNotes,syncInclude} = buildNotesFilter(change);
   const reset = styleActionButton(buildButton("Clear"), "text");
   reset.onclick = () => {
     tagFilter.length = 0; wordFilter.length = 0; tagColumn.clear(); wordColumn.clear(); tagColumn.paint(); wordColumn.paint();
@@ -113,19 +112,18 @@ export async function showProjectTags({host, signal, items, visitItem, openEvide
   };
   function syncReset() { reset.hidden = !(tagFilter.length || wordFilter.length || query || draft || status); }
   const controlsRow = document.createElement("div"); controlsRow.className = "mira-stack mira-stack--flow local-ui-review-controls mira-divider mira-divider--full";
-  controlsRow.append(tagColumn.browse, includeLabel, matchRow, reset);
+  controlsRow.append(includeLabel, matchRow, reset);
 
   const selectAll = buildChoice({surface:"native"});
   const selectAllLabel = document.createElement("label"); selectAllLabel.className = "mira-stack mira-stack--flow local-ui-review-select-all";
   selectAllLabel.append(selectAll, " Select all");
   const total = buildStatus({tone:"muted", tag:"span", collapse:true});
-  const apply = buildButton("Apply tags…", {type:null, variant:"action"});
   const report = buildButton("Build report…", {type:null, variant:"primary"});
   const commandsRow = document.createElement("div"); commandsRow.className = "mira-stack mira-stack--flow local-ui-review-commands";
   const selection = document.createElement("div"), actions = document.createElement("div");
   selection.className = actions.className = "mira-stack mira-stack--flow";
   selection.append(selectAllLabel, total);
-  actions.append(apply, report);
+  actions.append(report);
   commandsRow.append(selection, actions);
 
   const message = buildStatus({collapse:true});
@@ -147,7 +145,7 @@ export async function showProjectTags({host, signal, items, visitItem, openEvide
       annotations.set(note.id,{tags:detail.noteTags});
     }
     picks.clear(); confirmHost.replaceChildren();
-    includeChoice.disabled = !items.some(item=>item.kind==="note");
+    syncInclude(items); tagColumn.sync();
     if (criteria().length) renderFiltered(); else renderBrowse();
   },{signal});
 
@@ -343,7 +341,7 @@ export async function showProjectTags({host, signal, items, visitItem, openEvide
     if (signal.aborted) return;
     confirmHost.replaceChildren();
     matchRow.hidden = criteria().length < 2;
-    includeChoice.disabled = !items.some(item=>item.kind==="note");
+    syncInclude(items); tagColumn.sync();
     message.textContent = idleMessage();
     syncReset();
     if (criteria().length) renderFiltered(); else renderBrowse();

@@ -24,6 +24,7 @@ export function mountProjectWorkspace({ actions, removeConfirmed,
   const {configureEllipsisTrigger, configureMenuSurface, positionRowMenu} = menuControls;
   const {enrolRightPane, createRightPaneElement, enrolRightPaneElement} = styleCentral;
   const {userRecords: userProjects, current: currentProject, idsForConversation: threadProjectIds} = projectsUi;
+  let refreshAddTab = () => {};
   const addThreadsPane = projectDialog.querySelector('[data-project-target="add"]');
   const projectReports = projectDialog.querySelector('[data-project-target="reports"]');
   const projectPresentation = createProjectPresentation({
@@ -74,7 +75,7 @@ export function mountProjectWorkspace({ actions, removeConfirmed,
     readThreadSnapshot, userProjects, showManagementPage, renderSidebarManagers, activeConversationRow, chatMessageElements,
     openExportFormat, enterSelectionMode, showAppMessage, conversationTitle
   });
-  function renderProjectThreads(id) { return projectThreads.render(id); }
+  function renderProjectThreads(id) { const result = projectThreads.render(id); refreshAddTab(); return result; }
   function openThreadSettingsById(id, title) { return projectThreads.openById(id, title); }
   const { openThreadSettings } = projectThreads;
 
@@ -90,9 +91,11 @@ export function mountProjectWorkspace({ actions, removeConfirmed,
     showManagementPage, refreshProjectOptions
   });
   const {selectProjectSection} = projectPanes;
+  refreshAddTab = projectPanes.refreshAddTab;
   function renderProjectCreateChoices() { return projectPanes.renderProjectCreateChoices(); }
   function showProjectSettings(...args) { return projectPanes.showProjectSettings(...args); }
   function refreshProjectOptions() {
+    refreshAddTab();
     refreshProjectViews({projectsUi, personasUi, personaDots, renderSidebarManagers,
       projectsOverviewPage, renderProjectsOverview:projectPresentation.renderOverview, collectionOverviews, renderAreaOverview});
   }

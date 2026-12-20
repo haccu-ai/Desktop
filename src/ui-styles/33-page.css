@@ -157,6 +157,8 @@
 .mira-stack--sections {
   --mira-packed-stack-gap:var(--mira-right-pane-section-gap);
 }
+.mira-dialog--checking .mira-heading { margin:0; }
+.mira-dialog--model-settings .mira-dialog__header p + .mira-heading { margin-top:var(--mira-gap-form-actions); }
 .mira-heading__meta {
   flex:none;
   color:var(--mira-color-text-subtle);
@@ -252,6 +254,9 @@ details[open]>.mira-heading--disclosure>.mira-picker__chevron {
   margin:0 0 10px;
   font:inherit;
   font-weight:var(--mira-weight-emphasis);
+}
+.mira-heading--group.mira-heading--quiet {
+  font-weight:inherit;
 }
 .mira-page__heading :is(h1,h2,h3,[data-slot="dialog-title"]) {
   margin:0;

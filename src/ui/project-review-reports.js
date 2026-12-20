@@ -115,7 +115,7 @@ export function editSelectionReport({title,projectId,projectIds,rows,draft,openE
   const status = buildStatus({collapse:true});
   const {row,cancel} = buildDialogActions("Cancel");
   row.classList.add("mira-dialog-actions--end");
-  const share = buildButton("Save or share…",{variant:"action"});
+  const share = buildButton("Save/Share",{variant:"primary"});
   row.append(share,save);
   body.append(heading,name,text);
   let destination, add;

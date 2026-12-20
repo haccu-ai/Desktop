@@ -6,6 +6,7 @@ import {reportStorage} from "./report-storage.js";
 import {writeAnnotation, noteIsCurrent, ANNOTATIONS_CHANGED_EVENT} from "./annotation-store.js";
 import {digest, annotationSignature} from "./annotation-signature.js";
 import {editSelectionReport, projectEvidence, projectReportControls, resolveEvidence, showProjectReports} from "./project-review-reports.js";
+import {showHeadingTagResults} from "./heading-tag-results.js";
 import {showProjectTags} from "./project-review-tags.js";
 import {showProjectNotes} from "./project-review-notes.js";
 import {reportPassages} from "./report-passages.js";
@@ -366,7 +367,7 @@ export function createReportSession({
         openExportFormat(false,messages,title,project?.id || "general",{...settings,projectIds:project ? [project.id] : threadProjectIds(threadId)}),generate,pane,scope,records.map(r=>r.id));
     } catch (error) { if (error.name !== "AbortError") await showAppMessage(error.message); }
   }
-  async function openProjectReview(project,section) {
+  async function openProjectReview(project,section,headingTag) {
     try {
       reportRequest?.abort();
       workspaceReports.cancel();
@@ -379,6 +380,7 @@ export function createReportSession({
       const close = () => selectProjectSection(section);
       const openEvidenceFor = (evidenceTitle,passages) => openReport(null,project,{title:evidenceTitle,passages,close,draft:null});
       const context = {host:projectReports, signal, items, visitItem, openEvidenceFor, showAppMessage};
+      if (headingTag) return await showHeadingTagResults({...context,headingTag,clear:()=>selectProjectSection("threads")});
       if (section === "notes") await showProjectNotes(context);
       else await showProjectTags(context);
     } catch (error) { if (error.name !== "AbortError") await showAppMessage(error.message); }
@@ -390,9 +392,9 @@ export function createReportSession({
       reportRequest?.abort();
       return workspaceReports.start(work);
     },
-    startProject(project,section = "reports") {
+    startProject(project,section = "reports",headingTag) {
       workspaceReports.cancel();
-      if (section !== "reports") return openProjectReview(project,section);
+      if (section !== "reports") return openProjectReview(project,section,headingTag);
       reportRequest?.abort();
       showProjectReports(projectReports,reportStorage("project."+project.id,[]),project.name,
         draft=>openReport(null,project,{draft}));

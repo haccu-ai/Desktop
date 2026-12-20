@@ -183,16 +183,27 @@ export function createNavigation({ ui, vendorDom, configureMenuSurface, position
     if (!rename || !remove) throw new Error(`Missing navigation callbacks for ${kind || "managed record"}`);
     return createSidebarSuboption({ name: record.name || record.title, onOpen, current, actions: [{ label: ui("common.rename"), run: (row) => beginManagedRecordRename({ row, record, onRename: rename, onComplete, showError }) }, ...extraActions, { label: ui("common.delete"), run: () => void remove().catch((error) => showError(error.message)) }] });
   };
-  const setCollectionToggleState = (button, expandable) => { button.dataset.expandable = String(expandable); const label = expandable ? ui("navigation.expand") : button.dataset.openLabel; button.setAttribute("aria-label", label); if (expandable) { if (!button.hasAttribute("aria-expanded")) button.setAttribute("aria-expanded", "false"); } else button.removeAttribute("aria-expanded"); };
+  // An empty collection creates its first record from its icon, label and rail icon. Until the first render the
+  // state is unknown, so the page opens instead of risking a duplicate create.
+  const isEmptyCollection = button => button.dataset.rendered === "true" && button.dataset.expandable === "false";
+  const enterCollection = (button, openPage, create) => (create && isEmptyCollection(button) ? create : openPage)();
+  const syncToggleLabel = button => {
+    const railed = button.closest("aside")?.dataset.localUiExpanded === "false";
+    const label = button.dataset.expandable === "true" && !railed ? ui("navigation.expand")
+      : isEmptyCollection(button) && button.dataset.createLabel ? button.dataset.createLabel : button.dataset.openLabel;
+    if (label) button.setAttribute("aria-label", label);
+  };
+  const setCollectionToggleState = (button, expandable) => { button.dataset.expandable = String(expandable); button.dataset.rendered = "true"; syncToggleLabel(button); if (expandable) { if (!button.hasAttribute("aria-expanded")) button.setAttribute("aria-expanded", "false"); } else button.removeAttribute("aria-expanded"); };
   const setSidebarGroup = (button, open, render) => { const group = button.closest(".local-ui-sidebar-group,.local-ui-all-threads"); const submenu = group?.querySelector(".local-ui-sidebar-submenu,.local-ui-all-thread-list"); if (!submenu) return; render?.(); if (!submenu.childElementCount) return; button.setAttribute("aria-expanded", String(open)); submenu.hidden = !open; };
-  const activateCollectionToggle = (button, openPage, render) => { if (button.dataset.expandable !== "true") { openPage(); return; } setSidebarGroup(button, button.getAttribute("aria-expanded") !== "true", render); };
-  const activateCollectionNavigation = (button, openPage, render) => { if (button.closest("aside")?.dataset.localUiExpanded === "false") { openPage(); return; } activateCollectionToggle(button, openPage, render); };
+  const activateCollectionToggle = (button, openPage, render, create) => { if (button.dataset.expandable !== "true") { enterCollection(button, openPage, create); return; } setSidebarGroup(button, button.getAttribute("aria-expanded") !== "true", render); };
+  const activateCollectionNavigation = (button, openPage, render, create) => { if (button.closest("aside")?.dataset.localUiExpanded === "false") { enterCollection(button, openPage, create); return; } activateCollectionToggle(button, openPage, render, create); };
   const normalizePrimaryHoverTips = expanded => {
     for (const row of sidebarMain.querySelectorAll(".local-ui-sidebar-primary-row")) {
       const link = row.matches(".local-ui-sidebar-link") ? row : row.querySelector(".local-ui-sidebar-link");
       const icon = row.querySelector(".local-ui-collection-toggle-button") || link;
       const label = link.textContent.trim();
       if (icon === link && icon.getAttribute("aria-label") !== label) icon.setAttribute("aria-label", label);
+      if (icon.dataset.rendered) syncToggleLabel(icon);
       if (expanded) {
         delete icon.dataset.localUiTooltip;
         delete icon.dataset.localUiSidebarMainTooltip;
@@ -292,14 +303,16 @@ export function createNavigation({ ui, vendorDom, configureMenuSurface, position
   }
 
   function wireCollectionLinks(collections, closeMenus, render) {
-    for (const {toggle, link, open} of collections) {
+    for (const {toggle, link, open, create, createLabel} of collections) {
+      toggle.dataset.createLabel = createLabel;
+      syncToggleLabel(toggle);
       toggle.addEventListener("click", () => {
         closeMenus();
-        activateCollectionNavigation(toggle, open, render);
+        activateCollectionNavigation(toggle, open, render, create);
       });
       link.addEventListener("click", () => {
         closeMenus();
-        open();
+        enterCollection(toggle, open, create);
       });
     }
   }
@@ -365,6 +378,8 @@ export function createSidebarFooterGeometry(sidebarFooter) {
   return {alignRightPaneFooter, configureSidebarFooterGeometry};
 }
 
+const createLabelKeys = {portfolio:"overview.newPortfolio", persona:"overview.newPersona", library:"overview.newSharedSource"};
+
 export function mountSidebarCollections({
   navigationUi, collections, collectionOverviews, sections, projectDialog, projectsUi, userProjects,
   openProjectPage, openPortfolioMembership, showAppMessage, ui, knowledgeUi, projectOperations, personaOperations
@@ -392,8 +407,9 @@ export function mountSidebarCollections({
     });
     bindNewThread();
     navigationUi.wireCollectionLinks([
-      {toggle:sections.projects.toggle, link:sections.projects.link, open:showProjectsOverview},
-      ...collectionOverviews.map(config => ({toggle:config.toggle, link:config.button, open:() => showCollectionOverview(config)}))
+      {toggle:sections.projects.toggle, link:sections.projects.link, open:showProjectsOverview, create:showProjectSettings, createLabel:ui("project.new")},
+      ...collectionOverviews.map(config => ({toggle:config.toggle, link:config.button, open:() => showCollectionOverview(config),
+        create:config.create, createLabel:ui(createLabelKeys[config.kind])}))
     ], closeSidebarMenus, renderSidebarManagers);
   }
   return {renderSidebarManagers, bindCollectionLinks};

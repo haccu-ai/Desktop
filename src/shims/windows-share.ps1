@@ -70,6 +70,29 @@ public static class MiraShare {
     $build.CompiledAssembly.GetType('MiraShare')::Show($Path)
 }
 
+# Clipboard-only route: no recipient discovery, no dialog, nothing is launched.
+if ($miraRequest.kind -ceq 'copy-file') {
+    $keys = ($miraRequest.PSObject.Properties.Name | Sort-Object) -join ','
+    if ($keys -cne 'kind,operationId,path' -or $miraRequest.path -isnot [string] -or !$miraRequest.path -or
+        $miraRequest.path.Contains([char]0) -or ![IO.Path]::IsPathRooted($miraRequest.path) -or
+        ![IO.File]::Exists($miraRequest.path)) { throw 'Invalid copy request' }
+    Add-Type -AssemblyName System.Windows.Forms
+    $files = [Collections.Specialized.StringCollection]::new()
+    [void]$files.Add($miraRequest.path)
+    $copied = $false
+    for ($attempt = 0; $attempt -lt 5 -and !$copied; $attempt++) {
+        try {
+            [Windows.Forms.Clipboard]::SetFileDropList($files)
+            $now = [Windows.Forms.Clipboard]::GetFileDropList()
+            $copied = $now.Count -eq 1 -and $now[0] -ceq $miraRequest.path
+        } catch { }
+        if (!$copied) { Start-Sleep -Milliseconds 100 }
+    }
+    if (!$copied) { throw 'Clipboard copy failed' }
+    [Console]::Out.WriteLine((@{operationId=$miraRequest.operationId;status='copied'} | ConvertTo-Json -Compress))
+    exit 0
+}
+
 # Only advertise the phone handoff while the user's installed receiver is running.
 $sheet = @()
 if (Get-Process -Name PhoneExperienceHost -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq [Diagnostics.Process]::GetCurrentProcess().SessionId }) {

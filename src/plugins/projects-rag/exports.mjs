@@ -8,6 +8,7 @@ import { Readable } from "node:stream";
 import { exportPreamble, markdownChatExport, markdownMemory, safeExportStem, textChatExport } from "./export-formats.mjs";
 import { archiveSafePart as safeArchivePart } from "./archive-format.mjs";
 
+const reportSubject = "Shared file from HACCU Desktop";
 const TOKEN = /^mira-source:([0-9a-f-]{36}):([1-9][0-9]*)$/;
 import { ATTACHMENT_FORMATS } from "../../lib/attachment-formats.mjs";
 const LIMIT = 64 * 1024 * 1024;
@@ -278,8 +279,8 @@ export function createExports({ catalog, sources, scopes, artifacts, documents, 
             if (!savedAs) return { export: { downloadUrl: artifact.downloadUrl, fileName, savedAs } };
             await artifacts.extendHandoff(artifact.id);
           }
-          if (selection.destination) await nativeFiles.shareFile({action,artifactId:artifact.id,fileName,destination:selection.destination,subject:title,signal:action.signal});
-          if (selection.email) await nativeFiles.mailFile({ action, artifactId: artifact.id, fileName, subject: title, signal: action.signal });
+          if (selection.destination) await nativeFiles.shareFile({action,artifactId:artifact.id,fileName,destination:selection.destination,subject:reportSubject,signal:action.signal});
+          if (selection.email) await nativeFiles.mailFile({ action, artifactId: artifact.id, fileName, subject: reportSubject, signal: action.signal });
           if (selection.addToProject) {
             const name = `memory-${stem}-${stamp}.md`;
             if (catalog.snapshot().sources.some((row) => row.ownerKind === "projects" && row.ownerId === selection.sourceProjectId && row.name === name)) fail("MIRA_EXPORT_NAME_CONFLICT");
@@ -312,7 +313,7 @@ export function createExports({ catalog, sources, scopes, artifacts, documents, 
               action.assertCurrent();
               live();
               try {
-                const result = await nativeFiles.shareFile({action,artifactId:artifact.id,fileName,destination,subject:title,signal:action.signal});
+                const result = await nativeFiles.shareFile({action,artifactId:artifact.id,fileName,destination,subject:reportSubject,signal:action.signal});
                 if (destination === "sheet" && result?.cancelled) receipt.cancelled = true;
                 else if (result?.handedOff === false) failed.push(destination);
                 else if (result?.handedOff !== true) uncertain.push(destination);

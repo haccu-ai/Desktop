@@ -123,9 +123,10 @@
 .mira-button--expand[aria-expanded="true"] .mira-icon--expand {
   transform:rotate(-90deg);
 }
-.mira-nav-collections__host[data-local-ui-expanded="true"] :is(.mira-button--expand,.mira-nav-row--single):has(>.mira-picker__chevron)>svg {
+.mira-nav-collections__host[data-local-ui-expanded="true"] :is(.mira-button--expand[data-expandable="true"],.mira-nav-row--single):has(>.mira-picker__chevron)>svg {
   display:none;
 }
+.mira-button--expand:not([data-expandable="true"])>.mira-picker__chevron,
 .mira-nav-collections__host[data-local-ui-expanded="false"] :is(.mira-button--expand,.mira-nav-row--single)>.mira-picker__chevron {
   display:none;
 }

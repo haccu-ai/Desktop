@@ -177,6 +177,7 @@ export class AppProcess {
   shareTargets(signal) { return this.linuxDesktop.shareTargets(signal); }
   sendDocument(desktop,path,signal) { return this.linuxDesktop.sendDocument(desktop,path,signal); }
   runLinuxMail(args) { return this.linuxDesktop.runLinuxMail(args); }
+  copyLinuxFile(path, signal) { return this.linuxDesktop.copyLinuxFile(path, signal); }
   runWindowsUiChild({ encodedCommand, operationId, signal, supervisor } = {}) {
     return this.#runWindowsNativeChild({
       mode: "ui", encodedCommand, operationId, signal, supervisor, timeoutMs: 600000,

@@ -9,11 +9,23 @@ export function entityItem(kind, record) {
 export function annotateHeading(title,kind,record) {
   const line = kind==="thread" ? title : title.parentElement;
   line.querySelector("[data-heading-annotations]")?.remove();
+  const previous = line.nextElementSibling;
+  if (previous?.matches("[data-heading-editor]") && previous.nextElementSibling?.matches("[data-heading-tags]")) previous.nextElementSibling.remove();
   if (line.nextElementSibling?.matches("[data-heading-editor]")) line.nextElementSibling.remove();
   if (!record) return;
   const slot = document.createElement("div");
   slot.dataset.headingEditor = "";
+
   line.after(slot);
+  if (kind !== "thread") {
+    slot.dataset.headingOverlay = "";
+    slot.className = "mira-annotation__overlay";
+    const strip = document.createElement("div");
+    strip.className = "mira-stack mira-stack--flow";
+    strip.dataset.headingTags = "";
+    strip.hidden = true;
+    slot.after(strip);
+  }
   const pair = annotationPair(entityItem(kind,record),slot,{activeThread:kind==="thread"});
   pair.classList.add("mira-annotation__pair--trailing");
   pair.dataset.headingAnnotations = "";

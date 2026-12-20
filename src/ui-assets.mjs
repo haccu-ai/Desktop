@@ -102,6 +102,7 @@ export const UI_MODULE_NAMES = Object.freeze([
   "project-selection.js", "list-actions.js", "archive-selection.js",
   "project-documents.js",
   "project-thread-list.js", "project-workspace.js",
+  "project-add-tab.js", "heading-tag-results.js", "project-add-eligibility.js",
   "settings-navigation.js",
   "settings-shell.js",
   "settings-stock-surfaces.js",

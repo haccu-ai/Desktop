@@ -4,6 +4,7 @@ import { desktopWindowPid } from "./desktop-window.mjs";
 import { browserPresentation } from './linux-browser-presentation.mjs';
 import { linuxTargets, sendLinuxMail } from "./share-targets.mjs";
 import { spawn } from "node:child_process";
+import { createLinuxFileClipboard } from "../lib/linux-file-clipboard.mjs";
 import { access, constants as fsConstants } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -178,7 +179,9 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
       signal?.addEventListener("abort", cancelled, { once: true });
     });
   };
+  const fileClipboard = createLinuxFileClipboard({ spawn, env: desktopEnvironment, parentSignal });
   return Object.freeze({
+    copyLinuxFile: (path, signal) => fileClipboard.copyLinuxFile(path, signal),
     claudeBrowser: options => createClaudeBrowser({ ...options, launch: desktopHandoff }),
     shareTargets: signal => linuxTargets({mailEnv:desktopEnvironment, defaultMail:mailLookup(signal)}),
     sendDocument: (desktop,path,signal) => desktopHandoff("/usr/bin/gio",["launch",desktop,path],signal),

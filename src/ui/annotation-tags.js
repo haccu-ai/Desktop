@@ -4,8 +4,7 @@ import { dropdownItem, buildDropdownChevron } from "./control-dropdown.js";
 // Split out of annotation-controls.js because it is the most involved piece of UI: chips,
 // a typed-tag combobox with autocomplete and an explicit "Create…" option, and a separate
 // searchable "existing tags" dropdown, all sharing one suggestion popover.
-import { buildButton, buildTextField, buildStatus } from "./style-central.js";
-import { styleActionButton } from "./control-button.js";
+import { buildChoice, buildButton, buildTextField, buildStatus } from "./style-central.js";
 import { readAnnotationStatus, writeAnnotation, knownTags } from "./annotation-store.js";
 
 let uid = 0;
@@ -21,6 +20,7 @@ export function buildTagsEditor(panel, item, token, currentGeneration, onSaved, 
   chips.className = "mira-annotation__tag-chips";
   const input = buildTextField({variant:"tagEntry", placeholder: "Type a tag and press Enter", label: "Add a tag" });
 
+  if (panel.closest("[data-heading-overlay]")) input.placeholder = "Add a tag to this " + item.kind + ".";
   if (filter) {
     input.placeholder = filter.placeholder;
     input.setAttribute("aria-label",filter.label);
@@ -36,7 +36,7 @@ export function buildTagsEditor(panel, item, token, currentGeneration, onSaved, 
   existingButton.setAttribute("aria-label", "Existing tags");
   existingButton.setAttribute("aria-haspopup", "listbox");
   existingButton.setAttribute("aria-expanded", "false");
-  existingButton.append(buildDropdownChevron());
+  existingButton.prepend(buildDropdownChevron());
 
   const menu = document.createElement("div");
   menu.className = "mira-annotation__suggestions";
@@ -52,12 +52,11 @@ export function buildTagsEditor(panel, item, token, currentGeneration, onSaved, 
   list.id = "mira-annotation__tag-options-" + (++uid);
   menu.append(search, list);
 
-  if (filter) {
-    panel.append(zone, menu);
-    if (!filter.words) { styleActionButton(existingButton, "text"); filter.browse = existingButton; }
-  } else { zone.append(existingButton); panel.append(zone, menu); }
+  if (!filter?.words) zone.append(existingButton);
+  panel.append(zone, menu);
 
-  existingButton.hidden = !!filter?.words;
+  const syncExisting = () => { existingButton.hidden = !!filter && (filter.words || !filter.knownTags().length); };
+  syncExisting();
   let tags = filter?.values || [];
   const field = item?.editNoteTags ? "noteTags" : "tags";
   let revision = 0, error, expectedNote;
@@ -206,6 +205,7 @@ export function buildTagsEditor(panel, item, token, currentGeneration, onSaved, 
 
   if (filter) {
     filter.paint=paint;
+    filter.sync=syncExisting;
     filter.clear=()=>{input.value="";search.value="";closeMenu();};
   } else {
     input.readOnly = true;
@@ -254,10 +254,24 @@ export function buildTagFilters({signal,knownTags,tagFilter,wordFilter,change,on
     } else filter.query = onQuery;
     const dispose = buildTagsEditor(root,null,0,()=>0,change,filter);
     signal.addEventListener("abort",dispose,{once:true});
-    return {root,paint:filter.paint,clear:filter.clear,browse:filter.browse};
+    return {root,paint:filter.paint,clear:filter.clear,sync:filter.sync};
   }
 
   const tagColumn = filterColumn("Filter by tag(s)", true);
   const wordColumn = filterColumn("Try new tag(s)", false);
   return {tagColumn,wordColumn};
+}
+
+export function buildNotesFilter(change) {
+  const includeChoice = buildChoice({flush:true});
+  includeChoice.onchange = change;
+  const includeLabel = document.createElement("label");
+  includeLabel.className = "mira-stack mira-stack--flow local-ui-review-include";
+  includeLabel.append("Include notes", includeChoice);
+  includeLabel.dataset.localUiTooltip = "Include notes and their tags in the search.";
+  return {includeLabel, enabled: () => includeChoice.checked, syncInclude(items) {
+    const available = items.some(item=>item.kind==="note");
+    includeLabel.hidden = !available;
+    if (!available) includeChoice.checked = false;
+  }};
 }

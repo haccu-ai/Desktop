@@ -27,15 +27,12 @@
   background:Canvas;
   color:CanvasText;
 }
-.mira-choice--checkbox:checked::before {
+.mira-choice--checkbox:is(:checked,:indeterminate)::before {
   transform:translateY(-1px) rotate(-45deg) scale(1);
 }
 .mira-choice--checkbox[hidden] {display:none}
 .mira-choice--checkbox:indeterminate::before {
-  border:none;
-  background:var(--mira-color-text-muted);
-  height:2px;
-  transform:none;
+  color:var(--mira-color-text-muted);
 }
 .mira-choice--checkbox:is(:focus,:focus-visible) {
   border-color:var(--mira-color-border-muted);
@@ -278,6 +275,12 @@
 }
 @media (max-width:345px) {
   .mira-choice-list--apps { grid-template-columns:minmax(0,1fr); }
+}
+.mira-choice-list--apps.mira-choice-list--centered {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:var(--mira-gap-action-group);
 }
 .mira-choice-list--inline label,.mira-choice-list--apps label:not([hidden]) {
   display:flex;

@@ -84,6 +84,7 @@
   align-items:center;
   gap:4px;
   font:var(--mira-type-control);
+  text-decoration:underline;
 }
 
 .mira-annotation__tag-zone > .mira-annotation__existing-tags {
@@ -97,3 +98,24 @@
 .mira-annotation__existing-tags[hidden] {display:none}
 
 .mira-annotation__pair--trailing {margin-inline-start:auto}
+
+/* Workspace heading overlay: a zero-height anchor under the heading, so opening never reflows. */
+.mira-annotation__overlay {position:relative;height:0;overflow:visible}
+.mira-annotation__overlay > .mira-annotation__panel {
+  position:absolute;
+  inset-block-start:var(--mira-gap-form-actions);
+  inset-inline-end:0;
+  z-index:var(--mira-z-composer);
+  box-sizing:border-box;
+  width:33%;
+  min-width:min(16rem,100%);
+  max-width:100%;
+  border-radius:var(--mira-floating-radius);
+  padding:8px;
+  background:var(--popover);
+  box-shadow:var(--mira-floating-shadow);
+}
+.mira-annotation__overlay .mira-annotation__tag-zone > .mira-annotation__existing-tags {
+  order:-1;
+  margin-inline-start:0;
+}

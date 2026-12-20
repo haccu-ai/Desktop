@@ -41,7 +41,9 @@ export function buildGpuDialog(copy, action) {
   const help = document.createElement("p");
   help.textContent = copy("startup.gpuHelp");
   const rows = document.createElement("div");
-  for (const device of action.devices) {
+  // CUDA enumeration can differ from the PCI-correlated GPU numbers shown to the user.
+  const ordinal = device => Number(/^GPU (\d+)\b/.exec(device.label)?.[1] ?? Infinity);
+  for (const device of [...action.devices].sort((a,b) => ordinal(a) - ordinal(b))) {
     const label = buildChoice({row:"option", flush:true, attributes:{value:device.id}});
     label.querySelector("input").checked = action.selectedDeviceIds.includes(device.id);
     const name = document.createElement("span");

@@ -202,11 +202,33 @@ export async function dispatchShare(invoke, gio = false) {
 }
 
 // Unlike an attachment target, this registration only activates an installed app.
-export async function launchRegisteredApp({destination,signal,lease,shareTargets,windowsShare}) {
+// Only a report handoff to a launch-only destination needs paste. Archives
+// have their own save path; a direct mail or native file handoff needs no copy.
+export async function copyReportFile({lease, fileName, signal, appProcess, windowsShare}) {
+  const guard = () => { signal?.throwIfAborted(); lease.assertCurrent(); };
+  guard();
+  try {
+    const path = await namedAttachment(lease.path, fileName);
+    guard();
+    if (windowsShare) {
+      const target = await appProcess.runWslPathToWindows(path, {signal});
+      guard();
+      const result = await windowsShare({kind:"copy-file", path:target}, signal, lease);
+      if (result.status !== "copied") throw unavailable();
+    } else if (!(await appProcess.copyLinuxFile(path, signal))?.copied) throw unavailable();
+  } catch (cause) {
+    guard();
+    throw Object.assign(new Error("Could not prepare attachment", {cause}), {code:"MIRA_SHARE_ATTACHMENT"});
+  }
+  guard();
+}
+
+export async function launchRegisteredApp({destination,signal,lease,shareTargets,windowsShare,prepare}) {
   if (!windowsShare || !(await shareTargets(signal)).includes(destination))
     throw Object.assign(unavailable(), {code:"MIRA_SHARE_UNAVAILABLE"});
   signal?.throwIfAborted();
   lease.assertCurrent();
+  if (prepare) await prepare();
   const result = await windowsShare({kind:"launch-app",destination},signal,lease);
   if (result.status !== "handed-off") throw uncertainDesktopError(unavailable());
   return {handedOff:true};

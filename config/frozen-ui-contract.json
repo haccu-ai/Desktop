@@ -10634,5 +10634,173 @@
         "08cc4200acd0f389beaa5fcddc74644ea0ebaba675f9ceeed092cbf052162625"
       ]
     }
+  },
+  "postLaunch663to671": {
+    "files": {
+      "config/ui-text.json": [
+        "cd831d380624a7d813fed3cf4390524273a3d5696230f096cc0215403580c0fb",
+        "f3bcf183cfa29b00bba597f2b3a4cd4726248d28eded491340e855fbcbfad217"
+      ],
+      "src/ui-assets.mjs": [
+        "4216bd7c73a7f3fad7bb5fc11d7d1668635b639900b7c82b193d3ad9cef7f509",
+        "10b7cd6788ab9b86a1ea7125b10b5350bcc6eebff8cdbeaf97eef7d3ab900dac"
+      ],
+      "src/ui-styles/16-dialog.css": [
+        "ef0376f4e0feeadd596158cb76bd3455fe19231743fceed92dac1c1a1e88b7bc",
+        "942ca5db40ad84a381e283c36cf35804a0e46eec61b8d5ab6e05bd9709beab3e"
+      ],
+      "src/ui-styles/33-page.css": [
+        "421e2678589b1dc57f8b7cc8b04d49d8e9cab29b70b020560f56238df4a1f97a",
+        "7ec779617e6b40c25e68a3d1d95c70d0695ebe90f6dc1d1bdb0e1bddfa89a505"
+      ],
+      "src/ui-styles/22-card.css": [
+        "9dbbeddf937e09540d2a9fc9c648cc39773d9f35912831fa2cd030efdc92c631",
+        "863a10a47a7cccb1bcd47792c734019fabb46afb7ed7891c0738453f952ee539"
+      ],
+      "src/ui-styles/25-choice.css": [
+        "9ef8870560917cdd9ca3fc9db9f2a9ec54e23403f2316c5360fdafd9436b62a0",
+        "4dc48356d162b156c405595b4dd4ced76ee4d041cf3d711ffd224d0a1453d630"
+      ],
+      "src/ui-styles/28-tab.css": [
+        "bac91e48fbd794c6e08502820f50f85fbc34d431aba59d2d047d601d1e1878ad",
+        "6f82723ec54b3e5e0486e23f008ed884a9e4b42fc52801ea4c9fd221b32d48bb"
+      ],
+      "src/ui-styles/34-navigation.css": [
+        "8fd94bff531acd0095b03a3fd6644be6f5744ace0f8f7eb721839365fe7e64c0",
+        "51545a2fb78abc9f40a2eb4b42afd0c9a6f4d5ff5bd44d222a3bce2c877f80fb"
+      ],
+      "src/ui-styles/36-annotations.css": [
+        "17e726002cc4535eeb2ad915fe6eaa6f1b6535da7aab58bae1e677bebeeccc11",
+        "e3b2f7a09a723835c8e09aed848365411c0d37d7046f0f68b39215fcdf4b7926"
+      ],
+      "src/ui-styles/38-review.css": [
+        "e66326667ae1f46e794f2bbdb2ac66d2479aaca79f4d699f12a208aa77ea8e6b",
+        "e9544444d7990af03affa3160b2852d31fbc2f4237ce91dd68a31eab303ddff8"
+      ],
+      "src/ui/annotation-hosts.js": [
+        "e2cc30b3f6e038384e7bb39e893ab4290d8ddc4274236b2e6e764740deb0f4b4",
+        "e65ffced47d34069f2d220ba872a5fcd2988580d28c3cbf1a3515740f84ddc59"
+      ],
+      "src/ui/annotation-controls.js": [
+        "7a56ee7df003521018bbc69c5ad879b89632edc20fb73ceece42783cc611679a",
+        "73fae0517c1bf0d4c192e2305612579e844407f130a712d1c4a9c7e7c8bd8490"
+      ],
+      "src/ui/heading-tag-results.js": [
+        null,
+        "64dd8386d7f111d47edfb5f23aae7ffed291e4a73459c8695776272656ef709a"
+      ],
+      "src/ui/saved-workspace.js": [
+        "c67e219a92465ed5bcdec51361b0648e9a45d991ceba92aea03d30a54db39028",
+        "bb8fd547940322af646b483103ff2d2189bf76b74342c54504f8dd152f8ea8e9"
+      ],
+      "src/ui/report-builder.js": [
+        "7447b846f65d7c855b5e38227891fd8b8a0d72503f8411c1f5b1d351e8159dc7",
+        "0fbe7642481cea1fd812baaeecb8400f9db35a4865ff99ebe16d9578f8e6294a"
+      ],
+      "src/ui/workspace-reports.js": [
+        "01259eacbe6323f7196eb9a96be23b46bbd284031f1cbc39ea3d07ef7bcb97de",
+        "624c64df7aea81aca1369c59c514ca228b660a84edabd631d774fa95b2f69fc8"
+      ],
+      "src/ui/annotation-tags.js": [
+        "0c49c01e5336860e604a182f1313264e3184476bd17a4482755868658f61187d",
+        "d92eeca88d3f1e88f600a59e1c3cb6fa8ac7c3855db0380a43b81e7f2372df52"
+      ],
+      "src/ui/mira-css.generated.js": [
+        "7a30c6a0b72d2a0666f27d61ba613ece249b64ecbbd999663fb094afcf7c78dd",
+        "f11fea2798b3210433ba6231bcfb01b3409b65a4d515250d74b96168d03f9c81"
+      ],
+      "src/ui/chat-import-panels.js": [
+        "6a070b8047318cc431fd600298e850ab7fc944df22ad9f4b18f1fad07a4ee8fa",
+        "f80067f462e76df5132392c940cc01e58e48f89b6102f698160a00fe4d6d0bd9"
+      ],
+      "src/ui/chat-import-select.js": [
+        "bd7c2d9baed5be32372854138d698ba59134202f1a12ecd56b0f3f6bd540a4ae",
+        "9623e67910b1df92b938baf292ba2318a1c165f757fc8c96f851e88b0a3d939f"
+      ],
+      "src/ui/navigation.js": [
+        "bfd27927c3689ba30ce17589465bf9962810346ae134c5a2a2c28e0c94474932",
+        "e166928020decdf59b86f102f2defab267d25f1457c49d889e946b7dc5df65b6"
+      ],
+      "src/ui/persona-description.js": [
+        "e87030055d312a9ed3086f3a67e42de6f7f0ec85102f4a9a9ba66de46a52ea88",
+        "068a3ef9a836c90eaae09c9a0bf7f1e91b401b05478dda6b8ba7a4f15c0f6aba"
+      ],
+      "src/ui/project-add-eligibility.js": [
+        null,
+        "14e6d91a70f74c0deb1b1189185464d109064ac1080f37e43f73f2b5c6139db8"
+      ],
+      "src/ui/project-add-tab.js": [
+        null,
+        "2a0ef169f4d9c2eb09bd7d73cb07f56545e976d5f7431631639dc77aff3fc87b"
+      ],
+      "src/ui/project-review-tags.js": [
+        "541a2e7cb6f612d3a7e30b62f7e29c9111569819fbeaeed761d7512bf782c5ca",
+        "d6f6232750f864a6287cd36699dd4ca6522b4b841d1b8edace90d78708f2e0ad"
+      ],
+      "src/ui/project-thread-list.js": [
+        "1aca6aeab3cf757577d92d0453d65c044a14e2c07110347d4acd13d0bcb3364a",
+        "24b880e3e1a715267e99f95d3b3fa9a7f7fa56dd8a3850f5ca1fba67324d393e"
+      ],
+      "src/ui/project-workspace.js": [
+        "88acdd36db1518c99dc4d1203b3ee0ebbbe19cf3d1905ffdc3611bf0fe833a41",
+        "7d397c1245db7233af63df91fe6537567673b9fe6bcf488248455a28bb3faf1e"
+      ]
+    }
+  },
+  "postLaunch674to679": {
+    "files": {
+      "config/ui-text.json": [
+        "f3bcf183cfa29b00bba597f2b3a4cd4726248d28eded491340e855fbcbfad217",
+        "e63e1e34ef030559d4a5165774193957bc7bd24552ecbb554893aa0d29bf88a9"
+      ],
+      "src/ui-styles/01-role-tokens.css": [
+        "a5609fb90494d42255525f87503b78764ece5873f64355deb7f8375159ddd460",
+        "0f5a555707da7c72b5049f748d2b5cf808e3fb298380ee0239eee17848ea5119"
+      ],
+      "src/ui-styles/16-dialog.css": [
+        "942ca5db40ad84a381e283c36cf35804a0e46eec61b8d5ab6e05bd9709beab3e",
+        "b5f3a4b7fbd49a95e7a35f480a59e6a362a765ce0b5579aa31fe26b4ee25ef18"
+      ],
+      "src/ui-styles/20-navigation-02a-button.css": [
+        "0eab7ecd92a102c018bdcee45cb7e109058efb7b32eec25c6e2a20e8fa4c217a",
+        "fccb2ab1e22b1a712f2e16244232c6e5a1d7a86d3e69574c5a6b8b0a24807c73"
+      ],
+      "src/ui-styles/25-choice.css": [
+        "4dc48356d162b156c405595b4dd4ced76ee4d041cf3d711ffd224d0a1453d630",
+        "3362734e7341db63b8099e08a1120e9ccb289241c2c989b259fbca0c1c235993"
+      ],
+      "src/ui-styles/33-page.css": [
+        "7ec779617e6b40c25e68a3d1d95c70d0695ebe90f6dc1d1bdb0e1bddfa89a505",
+        "361c83e624c16b22200f398515ff4df8090daa7f0d4c7d08f23e98cddfe4e598"
+      ],
+      "src/ui-styles/33-pane-theme.css": [
+        "aa96e65ac12b1a404011a9aa60464b5c535f3ef9079897dc744ae326ff8234ca",
+        "7eea2ddb45bc25ab69d69f08389766b2ef57b8a38819d93382c35910f8d7522f"
+      ],
+      "src/ui/dialogs.js": [
+        "0cc09e337bad7e0f845b1d03840f107879d7546e1483dae30c8a7b635237167b",
+        "92bd1b70c904817f75ba37e1321ef4a1577137dbd41bdf674e38cc6d42253f9c"
+      ],
+      "src/ui/export-controls.js": [
+        "30dfb82fff340ccb4fce83935550e89d3389a6c9b6fda41234fb7b066fcdb86e",
+        "f62cfea3e4cf4b73142ee72f4ecb7824288d8c5ca0a612df5b5c064e2f591766"
+      ],
+      "src/ui/exports.js": [
+        "76499aa9205106972070ec641db422aab3f510e60192307e27f07f0569333906",
+        "114f54f5a08fba4455ec2b50487c4701e61e4cf33e68517fe1673046e469cf4f"
+      ],
+      "src/ui/mira-css.generated.js": [
+        "f11fea2798b3210433ba6231bcfb01b3409b65a4d515250d74b96168d03f9c81",
+        "b3335bb47c5b184c984239b5b951d7fce7aef9ff790d4aca0a06b1ca8c324851"
+      ],
+      "src/ui/project-review-reports.js": [
+        "e8e7eaa88deb34f73e79d377a33e7c098d0d1b45a3607eb0d286dd5e6c8fa773",
+        "09f38bb21362496df4162ced9776ffd53e05cc32adc6dbb229324db8a268f60e"
+      ],
+      "src/ui/report-capture.js": [
+        "9404a2f05de5a2edbb32e194c1d86592b92451079cd218cf768a0fd49267ee5b",
+        "28e6b8339e848e5c5023384be96d114b83e59f358a1617afeef32a7309c25691"
+      ]
+    }
   }
 }

@@ -19,6 +19,7 @@ export function createSavedWorkspace({api, ui, readThreadSnapshot, allThreadReco
     if (!record || !WORKSPACE_SECTIONS[kind]) return () => {};
 
     const session = new AbortController();
+    dialog.addEventListener("mira-heading-tag", event => select("tags",{headingTag:event.detail}), {signal:session.signal});
     let run;
     const active = () => !session.signal.aborted;
     const host = name => {

@@ -31,7 +31,6 @@ export function createExports({
   };
   const destinationUi = setupReportDestinations(exportFormatDialog, ui);
 
-  const copyReport = () => navigator.clipboard.writeText(messagesFor("docx").map(row => row.content).join("\n\n"));
   const announce = async (status, message) => {
     status.textContent = message;
     await new Promise(resolve => setTimeout(resolve, 2200));
@@ -41,8 +40,15 @@ export function createExports({
 
   let selectionRoute;
   function updateSelectionCount() {
-    const {count,group} = selectionSummary();
-    for (const radio of selectionBar.querySelectorAll("[data-select]")) radio.checked = radio.value === group;
+    const summary = selectionSummary();
+    const {count} = summary;
+    const names = {user:"Prompts", assistant:"Responses"};
+    for (const box of selectionBar.querySelectorAll("[data-select]")) {
+      const role = box.dataset.select;
+      box.checked = role === "none" ? !count : summary[role];
+      box.parentElement.title = role === "none" ? ui(box.checked ? "export.deselectNone" : "export.selectNone")
+        : ui((box.checked ? "export.deselectAll" : "export.selectAll") + names[role]);
+    }
     const counter = selectionBar.querySelector(".local-ui-export-selected-count");
     if (counter.textContent !== String(count)) counter.textContent = String(count);
     const build = selectionBar.querySelector(".local-ui-export-selected");
@@ -195,31 +201,30 @@ export function createExports({
   selectionBar.addEventListener("change", event => {
     const group = event.target.dataset.select;
     if (!group) return;
-    setPreset(group);
+    const on = group !== "none" && event.target.checked;
+    if (group === "none") setPreset(null); else setPreset(group, on);
     for (const target of selectionTargets()) {
-      const box = choice(target);
-      if (box) box.checked = group === (target.closest(".chat-message-user") ? "user" : "assistant");
+      const box = choice(target), role = target.closest(".chat-message-user") ? "user" : "assistant";
+      if (box && (group === "none" || group === role)) box.checked = on;
     }
     updateSelectionCount();
   });
 
-  exportFormatDialog.querySelector(".local-ui-export-create").addEventListener("click", async () => {
+  exportFormatDialog.addEventListener("report-submit", async () => {
     const status = exportFormatDialog.querySelector(".local-ui-export-status");
-    const createButton = exportFormatDialog.querySelector(".local-ui-export-create");
     const format = exportFormatDialog.querySelector("[data-format]:checked");
     const saveAs = destinationUi.save();
     const selected = destinationUi.selected();
-    const reddit = selected.some(id => id === "web-reddit" || id === "app-reddit");
-    const x = selected.includes("web-x");
+    const pasteApp = /^(web|app)-/.test(selected[0]) ? destinationUi.appName() : null;
     const sheetCue = destinationUi.sheetName();
     const apps = destinationUi.sheet() ? ["sheet"] : selected;
-    if (createButton.disabled || !exportFormatDialog.open || (!saveAs && !apps.length)) return;
+    if (cancelReport.disabled || !exportFormatDialog.open || (!saveAs && !apps.length)) return;
     const system = apps.includes("system");
     const revision = dialogRevision;
     const current = () => revision === dialogRevision && exportFormatDialog.open;
     const savedStatus = text => preparedShare?.copied || retry?.copied ? ui("export.copiesSaved") + " " + text : text;
     let awaitingHandoff = false;
-    cancelReport.disabled = createButton.disabled = true;
+    cancelReport.disabled = true;
     lockExportChoices(true);
     try {
       if (preparedFile && system) {
@@ -231,13 +236,6 @@ export function createExports({
         const body = { title:pendingTitle,format:format.value,messages:messagesFor(format.value),addToProject,sourceProjectId,
           memoryType:exportFormatDialog.querySelector(".local-ui-memory-type").value,saveAs,email:false };
         if (!saveAs && !system) body.destinations = apps;
-        if (x || reddit) {
-          // Clipboard access belongs to the click, before the browser takes focus.
-          await copyReport();
-          if (!current()) return;
-          await announce(status, ui("export.postReady"));
-          if (!current()) return;
-        }
         if (sheetCue) {
           await announce(status, ui("export.chooseWindows",{app:sheetCue}));
           if (!current()) return;
@@ -270,9 +268,10 @@ export function createExports({
           retry = null;
           cancelComposition = undefined;
           destinationUi.clear();
-          if (apps[0] === "discord" && !receipt.cancelled) {
+          if ((pasteApp || apps[0] === "discord" || apps[0] === "whatsapp") && !receipt.cancelled) {
             exportFormatDialog.close();
             if (exportSelectionMode) leaveSelectionMode();
+            if (pasteApp) await showAppMessage(ui("export.fileReady",{app:pasteApp}));
             return;
           }
           status.textContent = sharedCopy ? ui("export.copiesSaved") : "";
@@ -291,7 +290,6 @@ export function createExports({
         const file = await shareableFile(preparedShare.receipt,preparedShare.format);
         if (!current()) return;
         preparedFile = file;
-        createButton.textContent = "Choose app";
         status.textContent = savedStatus(file.name);
         return;
       }
@@ -307,8 +305,9 @@ export function createExports({
     } finally {
       if (current()) {
         cancelReport.disabled = false;
-        createButton.disabled = !destinationUi.save() && !destinationUi.selected().length;
-        lockExportChoices(Boolean(preparedShare || retry));
+        const held = Boolean(preparedShare || retry);
+        lockExportChoices(held);
+        destinationUi.settle(held);
         if (sharedCopy) exportFormatDialog.querySelector(".mira-dialog__extras").inert = true;
       }
     }

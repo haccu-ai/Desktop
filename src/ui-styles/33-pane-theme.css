@@ -10,7 +10,7 @@
   block-size:16px;
   min-block-size:0;
   padding:0;
-  border:1px solid currentColor;
+  border:1px solid var(--mira-color-card-outline);
   border-radius:var(--mira-radius-pill);
   background:transparent;
   color:inherit;

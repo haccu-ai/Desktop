@@ -50,7 +50,7 @@ export function createReportCapture(activeConversationRow) {
   }
   // Older groups are vendor records, not extra rendered DOM. Use the same
   // stored passage identities as the reader and keep selection local to this chat.
-  let preset, cache;
+  let cache;
   function earlier() {
     const chat = activeConversationRow()?.dataset.conversationRow;
     const history = document.querySelector("[data-mira-history]")?.miraHistory;
@@ -65,8 +65,9 @@ export function createReportCapture(activeConversationRow) {
     cache = {chat,entries,items};
     return items;
   }
-  const setPreset = role => { preset = role; };
-  const selectedRole = role => preset===role;
+  const presets = new Set();
+  const setPreset = (role,on=true) => { if (role===null) presets.clear(); else if (on) presets.add(role); else presets.delete(role); };
+  const selectedRole = role => presets.has(role);
   function olderMessages(selectedOnly) {
     return earlier().filter(p=>!selectedOnly || selectedRole(p.role)).map(p=>{
       const message={role:p.role,content:p.personaId ? "**"+p.speaker+"**\n"+p.text : p.text};
@@ -98,11 +99,10 @@ export function createReportCapture(activeConversationRow) {
     const prompts = boxes.filter(box => box.closest(".chat-message-user"));
     const totalPrompts = prompts.length + hidden.filter(p=>p.role==="user").length;
     const selectedPrompts = prompts.filter(box => box.checked).length + (selectedRole("user") ? totalPrompts-prompts.length : 0);
-    // A hand-picked subset must not claim to match a preset.
-    const group = !count ? "none"
-      : count === selectedPrompts && count === totalPrompts ? "user"
-      : !selectedPrompts && count === boxes.length + hidden.length - totalPrompts ? "assistant" : null;
-    return {count,group};
+    const totalResponses = boxes.length + hidden.length - totalPrompts;
+    // A role counts as chosen only when every one of its passages is selected.
+    return {count, user:totalPrompts>0 && selectedPrompts===totalPrompts,
+      assistant:totalResponses>0 && count-selectedPrompts===totalResponses};
   }
   return { selectionSummary, setPreset, selectedRole, chatMessageElements, hasExportableContent, selectionTargets, actionRow, choice, exportableMessages,
     speakerMessages, passageIds, messageIdentity };

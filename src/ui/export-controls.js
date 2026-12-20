@@ -13,7 +13,20 @@ const phoneSheet = "sheet-phone";
 const phoneTooltip = "Choose Phone Link or My Phone to send the file to your phone.";
 const isSheet = route => route in sheetNames || route === phoneSheet;
 const strokeApps = ["email","system","reddit"];
+const choiceHost = box => box.closest("label") || box;
+const isOn = box => box.getAttribute("aria-pressed") === "true";
+const setOn = (box,on) => box.setAttribute("aria-pressed",String(on));
+function appButton([id,label]) {
+  const button = buildButton("",{variant:"destination",className:"mira-tooltip--beside"});
+  button.dataset.app = id;
+  button.dataset.localUiTooltip = label;
+  button.setAttribute("aria-label",label);
+  setOn(button,false);
+  button.innerHTML = iconMarkup("destination-" + id,{className:"mira-icon--share-app mira-icon--app-" + id + (strokeApps.includes(id) ? "" : " mira-icon--silhouette")});
+  return button.outerHTML;
+}
 function appChoice([id,label],archive = false) {
+  if (!archive) return appButton([id,label]);
   const input = buildChoice({surface:"native",className:"mira-choice--compact",
     type:"radio",
     attributes:{"aria-label":label,...(archive ? {name:"archive-recipient","data-destination":id} : {name:"report-recipient","data-app":id})}});
@@ -27,7 +40,7 @@ function chooserRoute(available, format) {
   return canShareFormat(format) ? "system" : null;
 }
 function chooserTooltip(box, route) {
-  box.closest("label").dataset.localUiTooltip = route === phoneSheet ? phoneTooltip : box.getAttribute("aria-label");
+  choiceHost(box).dataset.localUiTooltip = route === phoneSheet ? phoneTooltip : box.getAttribute("aria-label");
 }
 function targetRoute(available,id,project = true) {
   const routes = {
@@ -43,9 +56,9 @@ export function exportChoices(uiHtml, archive = false) {
   const name = archive ? "local-ui-archive-format" : "export-format";
   const choices = formats.map(([value,key]) =>
     `<label>${buildChoice({type:"radio", surface:"native",className:"mira-choice--compact", attributes:{"name":name, "data-format":value, "value":value}}).outerHTML} ${uiHtml(key)}</label>`).join("");
-  const heading = (id,key) => headingMarkup("section", uiHtml(key), {id,className:"mira-heading--group"});
+  const heading = (id,key) => headingMarkup("section", uiHtml(key), {id,className:"mira-heading--group" + (archive ? "" : " mira-heading--quiet")});
   const mode = (id,key,icon) => buttonMarkup(iconMarkup(icon,{className:"mira-icon--mode"}) + uiHtml(key), {
-    variant:"action", className:"mira-button--segment", attributes:{"data-mode":id,"aria-pressed":String(id === "disk")}
+    variant:"action", className:"mira-button--segment" + (archive ? "" : " mira-button--quiet"), attributes:{"data-mode":id,"aria-pressed":String(id === "disk")}
   });
   if (archive) return `<div class="local-ui-export-formats" role="radiogroup" aria-label="File format">
       ${heading("local-ui-archive-file-format","export.fileFormat")}
@@ -66,7 +79,7 @@ export function exportChoices(uiHtml, archive = false) {
       <div class="mira-action-row--segmented">${mode("disk","export.disk","destination-save")}${mode("share","export.share","share")}</div>
       <section data-share-options hidden class="mira-dialog__followup" aria-labelledby="local-ui-report-apps">
         <p id="local-ui-report-apps" class="mira-dialog__caption">${uiHtml("export.chooseApps")}</p>
-        <div class="mira-choice-list--apps" role="radiogroup" aria-label="Destination">${apps.map(item=>appChoice(item)).join("")}</div>
+        <div class="mira-choice-list--apps mira-choice-list--centered" role="group" aria-label="Destination">${apps.map(item=>appChoice(item)).join("")}</div>
       </section>
     </div>`;
 }
@@ -140,9 +153,12 @@ export function createExportSurfaces(uiHtml, createHouseSelect, ui) {
   exportFormatDialog.setAttribute("aria-labelledby","local-ui-report-heading");
   exportFormatDialog.innerHTML = `
       <div class="mira-dialog__body">
-        <div class="mira-dialog__summary">
-          ${headingMarkup("panel", uiHtml("export.chooseFormat"), {id:"local-ui-report-heading", className:"mira-heading--title"})}
-          <p class="mira-dialog__caption local-ui-export-count" hidden></p>
+        <div class="mira-dialog__header local-ui-model-heading">
+          <div class="mira-dialog__summary">
+            ${headingMarkup("panel", uiHtml("export.chooseFormat"), {id:"local-ui-report-heading",className:"mira-heading--group"})}
+            <p class="mira-dialog__caption local-ui-export-count" hidden></p>
+          </div>
+          ${buttonMarkup("×", {variant:"closeExport", attributes:{"aria-label":ui("common.close")}})}
         </div>
         ${exportChoices(uiHtml)}
         <div class="mira-dialog__extras local-ui-option-line">
@@ -154,10 +170,6 @@ export function createExportSurfaces(uiHtml, createHouseSelect, ui) {
           <template data-dropdown class="local-ui-memory-type" aria-label="${uiHtml("export.memoryType")}" hidden><option value="note">${uiHtml("export.note")}</option><option value="decision">${uiHtml("export.decision")}</option><option value="assumption">${uiHtml("export.assumption")}</option><option value="instruction">${uiHtml("export.instruction")}</option></template>
         </div>
         ${buildStatus({className:"local-ui-export-status", collapse:true}).outerHTML}
-        <div class="mira-dialog-actions--end mira-dialog-actions--sticky local-ui-export-footer">
-          ${buttonMarkup(uiHtml("common.cancel"), {variant:"action", className:"mira-button--large local-ui-export-format-close"})}
-          ${buttonMarkup(uiHtml("export.saveAs"), {variant:"exportFile",className:"mira-button--large"})}
-        </div>
       </div>
   `;
 
@@ -179,15 +191,14 @@ export function createExportSurfaces(uiHtml, createHouseSelect, ui) {
   selectionBar.id = "local-ui-export-selection-bar";
   selectionBar.hidden = true;
   const groups = [["user","prompts"], ["assistant","responses"], ["none","none"]];
-  const radios = groups.map(([value,key]) => {
-    const radio = buildChoice({type:"radio",surface:"native",className:"mira-choice--compact",
-      attributes:{name:"report-selection",value,"data-select":value}});
-    return `<label>${radio.outerHTML}${uiHtml("export." + key)}</label>`;
+  const checkboxes = groups.map(([value,key]) => {
+    const box = buildChoice({type:"checkbox",surface:"native",className:"mira-choice--compact",
+      attributes:{"data-select":value}});
+    return `<label>${box.outerHTML}${uiHtml("export." + key)}</label>`;
   });
   selectionBar.innerHTML = `
     <div class="mira-toolbar__selection local-ui-export-bulk">
-      <span id="local-ui-report-select" data-local-ui-tooltip="${uiHtml("export.selectHelp")}">${uiHtml("export.select")}</span>
-      <div class="mira-choice-list--inline" role="radiogroup" aria-label="${uiHtml("export.select")}" aria-description="${uiHtml("export.selectHelp")}">${radios.join("")}</div>
+      <div class="mira-choice-list--inline" role="group" aria-label="${uiHtml("export.reportSelection")}" aria-description="${uiHtml("export.selectHelp")}">${checkboxes.join("")}</div>
       <span class="mira-toolbar__count">(<span class="local-ui-export-selected-count">0</span> ${uiHtml("export.selected")})</span>
     </div>
     <div>${buttonMarkup(uiHtml("common.cancel"), {variant:"exportCancel"})}${buttonMarkup(uiHtml("export.exportSelected"), {variant:"exportSelection"})}</div>`;
@@ -208,19 +219,18 @@ export function createExportButton(ui) {
 // a separate, browser-mediated alternative; it must not duplicate a handoff.
 export function setupReportDestinations(dialog, ui) {
   const modes = [...dialog.querySelectorAll("[data-mode]")];
-  const apps = [...dialog.querySelectorAll("input[data-app]")];
+  const apps = [...dialog.querySelectorAll("button[data-app]")];
   const system = apps.find(box => box.dataset.app === "system");
   const options = dialog.querySelector("[data-share-options]");
-  const submit = dialog.querySelector(".local-ui-export-create");
+  const modeRow = dialog.querySelector(".mira-action-row--segmented");
   const status = dialog.querySelector(".local-ui-export-status");
   let sharing, available, run = 0;
   const route = box => box.dataset.route || box.dataset.app;
-  const selected = () => sharing ? apps.filter(box => box.checked && !box.disabled).map(box => route(box)) : [];
+  const selected = () => sharing ? apps.filter(box => isOn(box) && !box.disabled).map(box => route(box)) : [];
+  const submit = () => dialog.dispatchEvent(new CustomEvent("report-submit"));
   function refresh() {
     for (const mode of modes) mode.setAttribute("aria-pressed", String(sharing === (mode.dataset.mode === "share")));
     options.hidden = !sharing;
-    submit.textContent = ui(sharing ? "export.next" : "export.saveAs");
-    submit.disabled = sharing && !selected().length;
     status.textContent = "";
   }
   function availability() {
@@ -231,14 +241,21 @@ export function setupReportDestinations(dialog, ui) {
       const next = id === "x" ? "web-x" : box === system ? chooserRoute(available,format) : targetRoute(available,id);
       box.dataset.route = next || id;
       box.disabled = !next;
-      if (box.disabled) box.checked = false;
+      if (box.disabled) setOn(box,false);
     }
-    system.closest("label").hidden = system.disabled;
+    choiceHost(system).hidden = system.disabled;
     chooserTooltip(system,system.dataset.route);
     refresh();
   }
-  for (const mode of modes) mode.onclick = () => { sharing = mode.dataset.mode === "share"; refresh(); };
-  for (const box of apps) box.onchange = refresh;
+  for (const mode of modes) mode.onclick = () => {
+    sharing = mode.dataset.mode === "share";
+    refresh();
+    if (!sharing) submit();
+  };
+  for (const box of apps) box.onclick = () => {
+    for (const other of apps) setOn(other,other === box);
+    submit();
+  };
   dialog.addEventListener("change", event => {
     if (event.target.matches("[data-format]")) availability();
   });
@@ -246,14 +263,14 @@ export function setupReportDestinations(dialog, ui) {
     const revision = ++run;
     available = null;
     sharing = Boolean(preferShare);
-    for (const box of apps) box.checked = false;
+    modeRow.inert = false;
+    for (const box of apps) setOn(box,false);
     availability();
-    if (sharing && !system.disabled) { system.checked = true; refresh(); }
     let targets;
     try { ({targets} = await api("/_runtime/projects/general/exports")); } catch { /* Save remains available. */ }
     if (revision !== run || !dialog.open) return;
     // A prepared browser file must not switch to a native request on late discovery.
-    if (dialog.querySelector(".local-ui-export-destinations").inert) return;
+    if (dialog.querySelector(".local-ui-export-destinations").inert || modeRow.inert) return;
     available = Array.isArray(targets) ? targets : [];
     const message = status.textContent;
     availability();
@@ -262,8 +279,8 @@ export function setupReportDestinations(dialog, ui) {
   function partial(failed, uncertain) {
     const names = ids => apps.filter(box => ids.includes(route(box))).map(box => box.getAttribute("aria-label")).join(", ");
     for (const box of apps) {
-      box.checked = failed.includes(route(box));
-      box.disabled = !box.checked;
+      setOn(box,failed.includes(route(box)));
+      box.disabled = !isOn(box);
     }
     refresh();
     return [failed.length && ui("export.couldNotOpen",{apps:names(failed)}),
@@ -280,10 +297,16 @@ export function setupReportDestinations(dialog, ui) {
     }
   }
   function clear() {
-    for (const box of apps) box.checked = false;
+    for (const box of apps) setOn(box,false);
     availability();
   }
-  return {reset, selected, partial, explain, clear, sheetName:()=>sheetNames[selected()[0]], sheet:()=>isSheet(selected()[0]), save:() => !sharing};
+  // A held export keeps only its own destination icon live for the retry gesture.
+  function settle(held) {
+    dialog.querySelector(".local-ui-export-destinations").inert = held && !selected().length;
+    modeRow.inert = held;
+    if (held) for (const box of apps) box.disabled ||= !isOn(box);
+  }
+  return {reset, selected, partial, explain, clear, settle, appName:()=>apps.find(isOn)?.getAttribute("aria-label"), sheetName:()=>sheetNames[selected()[0]], sheet:()=>isSheet(selected()[0]), save:() => !sharing};
 }
 
 export function renderProjectCopies(exportFormatDialog,owners,ui) {

@@ -76,6 +76,21 @@ async function refreshMarkers(item, buttons) {
 }
 
 function paintMarkers(buttons,status) {
+  const pair = buttons[0]?.parentElement;
+  if (pair?.hasAttribute("data-heading-annotations")) {
+    const strip = pair.parentElement.nextElementSibling?.nextElementSibling;
+    if (strip?.hasAttribute("data-heading-tags")) {
+      strip.hidden = !status.tags.length;
+      strip.replaceChildren(...status.tags.map(tag => {
+        const chip = buildButton(tag, {className:"mira-annotation__tag-chip"});
+        chip.onclick = () => {
+          closeActive();
+          chip.dispatchEvent(new CustomEvent("mira-heading-tag", {bubbles:true,detail:tag}));
+        };
+        return chip;
+      }));
+    }
+  }
   for (const button of buttons) {
     if (!button.isConnected) continue;
     const kind = button.dataset.annotationKind;
@@ -100,7 +115,9 @@ function staleNotice() {
 
 function buildNotePanel(panel, item, token, currentGeneration, onSaved, savedFocus) {
   const inline = panel.closest("[data-transcript-editor]");
-  const field = buildTextField({variant:inline ? "resizable" : "framed", multiline: true, placeholder: "Write a note…", label: "Note" });
+  const overlay = panel.closest("[data-heading-overlay]");
+  const field = buildTextField({variant:inline ? "resizable" : "framed", multiline: true,
+    placeholder: overlay ? "Add a note to this " + item.kind + "." : "Write a note…", label: "Note" });
   field.classList.add("mira-annotation__note-field");
   if (inline) field.rows = 3;
   panel.append(field);
@@ -182,14 +199,16 @@ function togglePanel(item, kind, button, slot, markerButtons, restore = false) {
   panel.addEventListener("keydown", onKeydown);
   cleanupTasks.push(() => panel.removeEventListener("keydown", onKeydown));
 
-  if (!usesSlot) {
+  if (!usesSlot || slot.hasAttribute("data-heading-overlay")) {
     const onPointerDown = e => { if (!mount.contains(e.target) && e.target !== button && !button.contains(e.target)) closeActive(); };
     document.addEventListener("pointerdown", onPointerDown);
+    cleanupTasks.push(() => document.removeEventListener("pointerdown", onPointerDown));
+  }
+  if (!usesSlot) {
     const reposition = () => positionPopover(mount, button);
     window.addEventListener("resize", reposition);
     document.addEventListener("scroll", reposition, true);
     cleanupTasks.push(() => {
-      document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("resize", reposition);
       document.removeEventListener("scroll", reposition, true);
     });

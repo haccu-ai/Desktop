@@ -210,9 +210,34 @@
     "stop": "Stop"
   },
   "descriptionGuide": {
-    "portfolio": ["What is this portfolio for?", "Which kinds of projects and material belong in it?", "What should be kept in mind across all of its projects?"],
-    "project": ["What is this project trying to achieve?", "What material does it draw on?", "What should particular attention be paid to?"],
-    "library": ["What does this collection contain?", "Where did the material come from?", "When should it be used?"]
+    "portfolio": ["Sum up this portfolio’s subject area.", "Please summarise how you will be using the information held in this portfolio.", "Please list relevant web sources for this portfolio."],
+    "portfolioPlan": ["Please summarise the plan’s goals.", "Main stages", "Milestones and deadlines"],
+    "project": ["What topic does this project cover?", "Please summarise how you will be using the information held in this project.", "Please list relevant web sources for this project."],
+    "projectTask": ["What particular task is this project for?", "What are the steps to complete it?", "What constraints apply?"],
+    "library": ["What does this collection contain?", "Where did the material come from?", "When should it be used?"],
+    "persona": ["Responsibilities", "Skills/qualifications", "Which industry and professional news sources should this persona follow?"],
+    "labels": {
+      "portfolio": ["Subject area", "Intended use", "Web sources"],
+      "portfolioPlan": ["Plan goals", "Main stages", "Milestones and deadlines"],
+      "project": ["Topic", "Intended use", "Web sources"],
+      "projectTask": ["Task", "Steps", "Constraints"],
+      "persona": ["Responsibilities", "Skills/qualifications", "News sources to follow"],
+      "other": "Subject area"
+    },
+    "scope": {
+      "portfolio": {
+        "ask": "What subject area does this portfolio cover?",
+        "options": ["A general category (e.g. finance, marketing, health, sport)", "Projects relating to a specific plan (e.g. June product launch, plan a holiday, manage a YouTube channel)", "Something else"],
+        "otherPlaceholder": "Please sum up your portfolio subject area in a few words."
+      },
+      "project": {
+        "ask": "What is this project about?",
+        "options": ["A particular topic", "A particular task", "Something else"],
+        "otherPlaceholder": "Please sum up your project in a few words."
+      }
+    },
+    "next": "Next",
+    "back": "Back"
   },
   "persona": {
     "selectAll": "Select all",
@@ -227,10 +252,6 @@
     "chooseModel": "Choose a model for {name}.",
     "chooseAnother": "Choose another model…",
     "descriptionHelp": "Help me write this",
-    "responsibility": "What is this person responsible for?",
-    "focus": "What should they pay particular attention to?",
-    "decisions": "What decisions should they help you make?",
-    "addDescription": "Add to description",
     "importFile": "Import",
     "exportFile": "Export",
     "badFile": "Choose a valid HACCU Desktop personas JSON file.",
@@ -433,7 +454,7 @@
     "destination": "Destination",
     "disk": "Save to disk",
     "chooseWindows": "Choose {app} in Windows Share.",
-    "postReady": "Report text copied. Paste it into your post.",
+    "fileReady": "Please open a new {app} message and hit Ctrl-V to paste your file.",
     "redditReady": "Your report text is ready. Press Ctrl+V to paste it into Reddit.",
     "bothReady": "Your report text is ready. Press Ctrl+V to paste it into X and Reddit.",
     "discordNext": "After pasting the text, choose Next to share the file on Discord.",
@@ -462,7 +483,13 @@
     "instruction": "Instruction",
     "aboutMemory": "About project memory",
     "memoryHelp": "Saves a searchable copy for future chats in this project.",
-    "select": "Select:",
+    "reportSelection": "Report selection",
+    "selectAllPrompts": "Select all prompts",
+    "deselectAllPrompts": "Deselect all prompts",
+    "selectAllResponses": "Select all responses",
+    "deselectAllResponses": "Deselect all responses",
+    "selectNone": "Select none",
+    "deselectNone": "Deselect none",
     "selectHelp": "Use the options here to bulk select prompts and responses or else use the individual tick boxes in the prompts and responses themselves to build a customized report.",
     "addToReport": "Add to report",
     "selected": "selected",
@@ -963,7 +990,7 @@
       "kindMemory": "Memory notes",
       "kindMissing": "Files not included in the export",
       "title": "Import complete",
-      "success": "Import successful",
+      "success": "Import successful!",
       "imported": "Imported",
       "already": "Identical version already exists",
       "overwritten": "Overwritten",
