@@ -19,7 +19,10 @@ import {
   spawnAcquired,
 } from "./app-vendor-launch.mjs";
 
+import { pinMcpConfiguration, verifyMcpConfiguration } from "./app-mcp-identity.mjs";
+
 export class AppProcess {
+  #configurationPin;
   constructor({
     dataRoot,
     llamaPort,
@@ -267,6 +270,7 @@ export class AppProcess {
     const current = () => {
       if (
         this.mcpBindInFlight !== token ||
+        this.releasePromise ||
         !this.acquired ||
         this.spawnAttempted ||
         this.dead ||
@@ -303,14 +307,18 @@ export class AppProcess {
         (entry.mode & 0o777n) !== 0o600n
       ) throw new Error("MIRA_MCP_CONFIGURATION_INVALID");
       current();
-      this.mcpConfiguration = Object.freeze({
-        parent: namespace,
-        parentDev: parentEntry.dev,
-        parentIno: parentEntry.ino,
-        path: canonical,
-        dev: entry.dev,
-        ino: entry.ino,
-      });
+      const pin = await pinMcpConfiguration(canonical, entry);
+      try {
+        current();
+        this.mcpConfiguration = Object.freeze({
+          parent: namespace, parentDev: parentEntry.dev, parentIno: parentEntry.ino,
+          path: canonical, dev: entry.dev, ino: entry.ino,
+        });
+        this.#configurationPin = pin;
+      } catch (error) {
+        await pin.close();
+        throw error;
+      }
     } catch (error) {
       if (
         error?.message === "MIRA_MCP_CONFIGURATION_INVALID" ||
@@ -322,18 +330,8 @@ export class AppProcess {
       if (this.mcpBindInFlight === token) this.mcpBindInFlight = undefined;
     }
   }
-  async #mcpConfigurationRecord() {
-    const record = this.mcpConfiguration;
-    if (!record) return undefined;
-    const parent = await lstat(record.parent, { bigint: true });
-    const entry = await lstat(record.path, { bigint: true });
-    const parentValid = parent.isDirectory() && !parent.isSymbolicLink() && parent.dev === record.parentDev && parent.ino === record.parentIno;
-    const entryValid = entry.isFile() && !entry.isSymbolicLink() && (entry.mode & 0o777n) === 0o600n && entry.dev === record.dev && entry.ino === record.ino;
-    if (!parentValid || !entryValid) throw new Error("MIRA_MCP_CONFIGURATION_STALE");
-    return record;
-  }
   async #assertMcpConfiguration() {
-    const record = await this.#mcpConfigurationRecord();
+    const record = await verifyMcpConfiguration(this.mcpConfiguration);
     return record?.path;
   }
   async spawnAcquired() {
@@ -488,7 +486,7 @@ export class AppProcess {
       // debt — the secret's file is never reported cleanly left behind.
       if (!debt && this.mcpConfiguration) {
         try {
-          const record = await this.#mcpConfigurationRecord();
+          const record = await verifyMcpConfiguration(this.mcpConfiguration);
           await unlink(record.path);
           this.mcpConfiguration = undefined;
         } catch (error) {
@@ -506,7 +504,7 @@ export class AppProcess {
       this.lease = undefined;
       this.acquired = false;
       this.phase = "RELEASED";
-    })();
+    })().finally(() => this.#configurationPin?.close());
     return this.releasePromise;
   }
   stop() {

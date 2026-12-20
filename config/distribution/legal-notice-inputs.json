@@ -104,14 +104,19 @@
       "sha256": "dfe206e988bd661d82200683bf1894b4df6b20259efbdd890bf36ee9c17f13fb"
     },
     {
+      "id": "platform-guide",
+      "path": "legal/SOURCE-GUIDE.md",
+      "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
+    },
+    {
       "id": "upstream-pi",
       "path": "legal/upstream/pi-1.10.0-LICENSE",
       "sha256": "4780a6e9d4b2213784027092b8f305d49059728495fab1ddb93f3c6fb8b283c7"
     },
     {
       "id": "pi",
-      "path": "vendor/manifests/pi-runtime-linux-x86_64/6031205632fea9c70d6c7c9401c70dee979ebbf7fd18ac709f4812560a0b05fe.json",
-      "sha256": "873959df994ef3f8e44499ddb8f609844d825666b9536e9457b0b79b022c4cf6"
+      "path": "vendor/manifests/pi-runtime-linux-x86_64/cc20f03f7989013210a4b518be8d29a97c55348b4f9dae23c5de4597a4a05c29.json",
+      "sha256": "275e16ffdba3f05e7874d765cf78d3f5305d65a8572296128c338fdc5663703c"
     },
     {
       "id": "llama",
@@ -127,11 +132,6 @@
       "id": "documents",
       "path": "vendor/manifests/documents-service-linux-x86_64/b905bd021058dfcb0b0337974f49e7cec08f42ad62602de5031d9abe2e25c84b.json",
       "sha256": "608e29c0aa761a92efe90c6286a41455a66da9f1c6c3de7c10ac679dc9190c65"
-    },
-    {
-      "id": "platform-guide",
-      "path": "legal/SOURCE-GUIDE.md",
-      "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
     }
   ],
   "components": [
@@ -371,6 +371,117 @@
           "binding": "runtime-supplement",
           "path": "legal/upstream/Llama-NOTICES.txt",
           "sha256": "965e394a44cae7bfa2f45e17b1153d31d32967fd8f1f102025b46ab2b69c7b7e"
+        }
+      ]
+    },
+    {
+      "id": "supplement:source-guide",
+      "family": "supplement",
+      "name": "Source locations and component terms",
+      "version": "1",
+      "scope": "bundled",
+      "location": "source-guide",
+      "license": "Apache-2.0",
+      "metadata": {
+        "binding": "platform-guide",
+        "path": "legal/SOURCE-GUIDE.md",
+        "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
+      },
+      "evidence": "bundled_notice",
+      "notices": [
+        {
+          "binding": "platform-guide",
+          "path": "legal/SOURCE-GUIDE.md",
+          "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
+        }
+      ]
+    },
+    {
+      "id": "supplement:linux-browser",
+      "family": "supplement",
+      "name": "Linux and Windows (WSL): Chromium and component credits",
+      "version": "159.0.8154.107",
+      "scope": "bundled",
+      "location": "linux-browser",
+      "license": "BSD-3-Clause AND LicenseRef-Chromium-Components",
+      "metadata": {
+        "binding": "platform-guide",
+        "path": "legal/SOURCE-GUIDE.md",
+        "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
+      },
+      "evidence": "bundled_notice",
+      "notices": [
+        {
+          "binding": "platform-guide",
+          "path": "build/browser-input/LICENSE",
+          "sha256": "368cca1106be99d39ecd32a38d8305585d802a475effb66380b91ffc9bcf709b"
+        },
+        {
+          "binding": "platform-guide",
+          "path": "build/browser-input/CREDITS.txt",
+          "sha256": "0a8f8a1b311f8be1219014610a2e139f09aa91cca01bd1a4a102cd4117121130"
+        },
+        {
+          "binding": "platform-guide",
+          "path": "packaging/linux/CHROMIUM.md",
+          "sha256": "113d26448829060a6108acb48c1c11a305064de7c187bc4048b13031172115ed"
+        },
+        {
+          "binding": "platform-guide",
+          "path": "packaging/linux/chromium-notices/PipeWire-LICENSE.txt",
+          "sha256": "8909c319a7e27dbb33a15b9035f89ab3b7b2f6a12f8bcddc755206a8db1ada44"
+        },
+        {
+          "binding": "platform-guide",
+          "path": "packaging/linux/chromium-notices/S2-LICENSE.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "binding": "platform-guide",
+          "path": "packaging/linux/chromium-notices/S2-NOTICE.txt",
+          "sha256": "5b5bb92c704c1efa680a62fedcbda2933355613d7d694190383773e49e5c1913"
+        },
+        {
+          "binding": "platform-guide",
+          "path": "packaging/linux/chromium-notices/Vulkan-Utility-Libraries-LICENSE.md",
+          "sha256": "69760673abf91cfd0280ae73739a29c078f493804d9016a122b3b189b48ad6e6"
+        },
+        {
+          "binding": "platform-guide",
+          "path": "packaging/linux/chromium-notices/libdrm-MIT.txt",
+          "sha256": "019a330a7189142bcfd9cd2945f78a2fc4020c2c6a439241f1ee0d6b39436bc3"
+        }
+      ]
+    },
+    {
+      "id": "supplement:windows-installer",
+      "family": "supplement",
+      "name": "Windows only: WiX and MinGW-w64 runtime notices",
+      "version": "3.14.1",
+      "scope": "bundled",
+      "location": "windows-installer",
+      "license": "MS-RL AND LicenseRef-MinGW-w64",
+      "metadata": {
+        "binding": "platform-guide",
+        "path": "legal/SOURCE-GUIDE.md",
+        "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
+      },
+      "evidence": "bundled_notice",
+      "notices": [
+        {
+          "binding": "platform-guide",
+          "path": "packaging/windows/WiX-LICENSE.txt",
+          "sha256": "dfdf2048787635215a6baf3b9d461dee89a2904d246787258a44f072a98d4786"
+        },
+        {
+          "binding": "platform-guide",
+          "path": "packaging/windows/WiX-SOURCE.txt",
+          "sha256": "6591c9c1666da6865590fd3cd2a095a6a9f1bbd03b6be547a1c06ed1a311e0ec"
+        },
+        {
+          "binding": "platform-guide",
+          "path": "packaging/windows/MinGW-w64-runtime.txt",
+          "sha256": "6d9584e2d10c2b7c55275309f63055622cf479396cdd81f0270b82cfb1074d1d"
         }
       ]
     },
@@ -2832,14 +2943,14 @@
       "id": "pi:node_modules/semver",
       "family": "pi",
       "name": "semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "scope": "bundled",
       "location": "node_modules/semver",
       "license": "ISC",
       "metadata": {
         "binding": "pi",
         "path": "node_modules/semver/package.json",
-        "sha256": "7c94cb7f2a53c27b20d76386ec144c062894dbcc909cfabd0f728c37874b1776"
+        "sha256": "0a3f93689bb0be4e2fcdabc585da62ae24695f1abefc6974d68968c8918af381"
       },
       "evidence": "bundled_notice",
       "notices": [
@@ -8548,117 +8659,6 @@
           "binding": "documents",
           "path": "node_modules/zod/LICENSE",
           "sha256": "3f1189b28e3866e0d979968d466b78f813f76827cfdca1fbb124cc0a5c8841f8"
-        }
-      ]
-    },
-    {
-      "id": "supplement:source-guide",
-      "family": "supplement",
-      "name": "Source locations and component terms",
-      "version": "1",
-      "scope": "bundled",
-      "location": "source-guide",
-      "license": "Apache-2.0",
-      "metadata": {
-        "binding": "platform-guide",
-        "path": "legal/SOURCE-GUIDE.md",
-        "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
-      },
-      "evidence": "bundled_notice",
-      "notices": [
-        {
-          "binding": "platform-guide",
-          "path": "legal/SOURCE-GUIDE.md",
-          "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
-        }
-      ]
-    },
-    {
-      "id": "supplement:linux-browser",
-      "family": "supplement",
-      "name": "Linux and Windows (WSL): Chromium and component credits",
-      "version": "159.0.8154.107",
-      "scope": "bundled",
-      "location": "linux-browser",
-      "license": "BSD-3-Clause AND LicenseRef-Chromium-Components",
-      "metadata": {
-        "binding": "platform-guide",
-        "path": "legal/SOURCE-GUIDE.md",
-        "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
-      },
-      "evidence": "bundled_notice",
-      "notices": [
-        {
-          "binding": "platform-guide",
-          "path": "build/browser-input/LICENSE",
-          "sha256": "368cca1106be99d39ecd32a38d8305585d802a475effb66380b91ffc9bcf709b"
-        },
-        {
-          "binding": "platform-guide",
-          "path": "build/browser-input/CREDITS.txt",
-          "sha256": "0a8f8a1b311f8be1219014610a2e139f09aa91cca01bd1a4a102cd4117121130"
-        },
-        {
-          "binding": "platform-guide",
-          "path": "packaging/linux/CHROMIUM.md",
-          "sha256": "113d26448829060a6108acb48c1c11a305064de7c187bc4048b13031172115ed"
-        },
-        {
-          "binding": "platform-guide",
-          "path": "packaging/linux/chromium-notices/PipeWire-LICENSE.txt",
-          "sha256": "8909c319a7e27dbb33a15b9035f89ab3b7b2f6a12f8bcddc755206a8db1ada44"
-        },
-        {
-          "binding": "platform-guide",
-          "path": "packaging/linux/chromium-notices/S2-LICENSE.txt",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
-        },
-        {
-          "binding": "platform-guide",
-          "path": "packaging/linux/chromium-notices/S2-NOTICE.txt",
-          "sha256": "5b5bb92c704c1efa680a62fedcbda2933355613d7d694190383773e49e5c1913"
-        },
-        {
-          "binding": "platform-guide",
-          "path": "packaging/linux/chromium-notices/Vulkan-Utility-Libraries-LICENSE.md",
-          "sha256": "69760673abf91cfd0280ae73739a29c078f493804d9016a122b3b189b48ad6e6"
-        },
-        {
-          "binding": "platform-guide",
-          "path": "packaging/linux/chromium-notices/libdrm-MIT.txt",
-          "sha256": "019a330a7189142bcfd9cd2945f78a2fc4020c2c6a439241f1ee0d6b39436bc3"
-        }
-      ]
-    },
-    {
-      "id": "supplement:windows-installer",
-      "family": "supplement",
-      "name": "Windows only: WiX and MinGW-w64 runtime notices",
-      "version": "3.14.1",
-      "scope": "bundled",
-      "location": "windows-installer",
-      "license": "MS-RL AND LicenseRef-MinGW-w64",
-      "metadata": {
-        "binding": "platform-guide",
-        "path": "legal/SOURCE-GUIDE.md",
-        "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
-      },
-      "evidence": "bundled_notice",
-      "notices": [
-        {
-          "binding": "platform-guide",
-          "path": "packaging/windows/WiX-LICENSE.txt",
-          "sha256": "dfdf2048787635215a6baf3b9d461dee89a2904d246787258a44f072a98d4786"
-        },
-        {
-          "binding": "platform-guide",
-          "path": "packaging/windows/WiX-SOURCE.txt",
-          "sha256": "6591c9c1666da6865590fd3cd2a095a6a9f1bbd03b6be547a1c06ed1a311e0ec"
-        },
-        {
-          "binding": "platform-guide",
-          "path": "packaging/windows/MinGW-w64-runtime.txt",
-          "sha256": "6d9584e2d10c2b7c55275309f63055622cf479396cdd81f0270b82cfb1074d1d"
         }
       ]
     }

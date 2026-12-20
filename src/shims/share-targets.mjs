@@ -48,18 +48,42 @@ async function attachmentEnvironment(mail, home, env, defaultMail) {
   return await defaultMail(generic).catch(() => "") === mail ? generic : null;
 }
 
-export async function sendLinuxMail({path,subject,signal}, env, defaultMail, run) {
+// xdg-email may exec the composer. Catch prompt launch failures without
+// making a cold-start draft's lifetime the duration of the request.
+export function observeMailLaunch(child, signal) {
+  return new Promise((resolve, reject) => {
+    const finish = code => {
+      clearTimeout(timer);
+      child.off("exit", finish);
+      signal?.removeEventListener("abort", cancelled);
+      if (code === 0) resolve(Object.freeze({ handedOff: true }));
+      else reject(uncertainDesktopError(new Error("MIRA_DESKTOP_MAIL_FAILED")));
+    };
+    const cancelled = () => finish(null);
+    const timer = setTimeout(() => finish(0), 1000);
+    child.once("exit", finish);
+    signal?.addEventListener("abort", cancelled, { once: true });
+    if (signal?.aborted) cancelled();
+    else if (child.exitCode != null || child.signalCode != null) finish(child.exitCode);
+  });
+}
+
+export async function sendLinuxMail({path,subject,signal}, env, defaultMail, handoff) {
   if (!isAbsolute(path || "") || path.includes("\0") || typeof subject !== "string" ||
       subject.length > 1000 || /[\0\r\n]/.test(subject))
     throw new Error("MIRA_DESKTOP_MAIL_INVALID");
   const mail = await defaultMail(env);
   const contextEnv = await attachmentEnvironment(mail, homedir(), env, defaultMail);
   if (!contextEnv) throw unavailable();
-  await run("/usr/bin/xdg-email", ["--subject",subject,"--attach",path], {
-    timeout:60000, signal, context:{env:contextEnv, stdio:["ignore","ignore","ignore"]},
-    errorPrefix:"MIRA_DESKTOP_MAIL",
-  });
-  return Object.freeze({handedOff:true});
+  // A cold Thunderbird can keep xdg-email alive for the entire desktop
+  // session. Only acknowledge launch, never claim delivery or retry it.
+  try {
+    return await handoff("/usr/bin/xdg-email", ["--subject",subject,"--attach",path], signal, contextEnv, observeMailLaunch);
+  } catch (cause) {
+    if (!cause?.dispatched && ["MIRA_DESKTOP_HANDOFF_FAILED","MIRA_DESKTOP_HANDOFF_ABORTED"].includes(cause?.message))
+      throw new Error("MIRA_DESKTOP_MAIL_SPAWN_FAILED", { cause });
+    throw cause;
+  }
 }
 
 // xdg-email resolves the first Exec word. env, snap and flatpak wrappers

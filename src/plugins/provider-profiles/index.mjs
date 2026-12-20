@@ -20,7 +20,7 @@ export const descriptor = Object.freeze({
   requires_capabilities: ["pi-model-runtime", "pi-active-turn-and-retirement", "import-recovery-status"],
   required_pi_api: ["ModelRuntime getProvider/login/logout/getAuth/listCredentials/checkAuth/getProviderAuthStatus/getAvailable/getModels/getModel/refresh/registerNativeProvider/unregisterProvider/completeSimple",
     "native provider getModels/getAllModels", "pi-coding-agent readStoredCredential", "pi-ai getSupportedThinkingLevels/createProvider/envApiKeyAuth/openAICompletionsApi", "controlled extensionFactories"],
-  required_vendor_refs: ["Pi1.10.0 artifact6031205632fea9c70d6c7c9401c70dee979ebbf7fd18ac709f4812560a0b05fe", "OpenAI7.59.0", "Anthropic0.129.0"],
+  required_vendor_refs: ["Pi1.10.0 artifactcc20f03f7989013210a4b518be8d29a97c55348b4f9dae23c5de4597a4a05c29", "OpenAI7.59.0", "Anthropic0.129.0"],
   allowed_mira_shims: ["S-UI-HOST/1", "S-DIST/1"],
   owned_side_effect_families: ["fixed-account-observation", "provider-operation-admission", "compatible-profile-intent-write", "provider-oauth-operation", "direct-grant-revocation"],
   durable_state_owner: "provider-profiles owns per-model sampling settings, profile intent, disconnect markers, direct installation ID, catalogue and pending direct grant revocation; Pi AuthStorage owns active credentials including pi/auth.json", durable_namespaces: ["model-sampling.json", "provider-profiles/profiles.json", "pi/auth.json", "pi/chatgpt-installation-id", "pi/chatgpt-catalogue.json", "pi/chatgpt-pending-revocation.json", "pi/openai-disconnected", "pi/anthropic-disconnected"],

@@ -145,7 +145,7 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
     });
     return Object.freeze({ handedOff: true });
   };
-  const desktopHandoff = (command, args, signal) => {
+  const desktopHandoff = (command, args, signal, env = desktopEnvironment, observe) => {
     if (signal?.aborted || parentSignal.aborted)
       return Promise.reject(new Error("MIRA_DESKTOP_HANDOFF_ABORTED"));
     let child;
@@ -155,24 +155,27 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
         detached: true,
         windowsHide: true,
         stdio: "ignore",
-        env: desktopEnvironment,
+        env,
       });
     } catch {
       return Promise.reject(new Error("MIRA_DESKTOP_HANDOFF_FAILED"));
     }
     child.unref();
     return new Promise((resolveHandoff, rejectHandoff) => {
-      const reject = () => rejectHandoff(new Error("MIRA_DESKTOP_HANDOFF_FAILED"));
-      child.once("spawn", () => resolveHandoff(Object.freeze({ handedOff: true })));
-      child.once("error", reject);
-      signal?.addEventListener(
-        "abort",
-        () =>
-          rejectHandoff(
-            Object.assign(new Error("MIRA_DESKTOP_HANDOFF_UNCERTAIN"), { dispatched: true }),
-          ),
-        { once: true },
+      const cancelled = () => rejectHandoff(
+        Object.assign(new Error("MIRA_DESKTOP_HANDOFF_UNCERTAIN"), { dispatched: true }),
       );
+      const clear = () => signal?.removeEventListener("abort", cancelled);
+      child.once("spawn", () => {
+        clear();
+        if (signal?.aborted) return cancelled();
+        resolveHandoff(observe ? observe(child, signal) : Object.freeze({ handedOff: true }));
+      });
+      child.once("error", () => {
+        clear();
+        rejectHandoff(new Error("MIRA_DESKTOP_HANDOFF_FAILED"));
+      });
+      signal?.addEventListener("abort", cancelled, { once: true });
     });
   };
   return Object.freeze({
@@ -293,7 +296,7 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
       }).catch(() => {});
     },
     runLinuxMail(options = {}) {
-      return sendLinuxMail(options, desktopEnvironment, mailLookup(options.signal), runCycleAChild);
+      return sendLinuxMail(options, desktopEnvironment, mailLookup(options.signal), desktopHandoff);
     },
   });
 }

@@ -3,13 +3,13 @@
   "generatedAt": "2026-12-17T00:00:00.000Z",
   "scope": "source-application",
   "generatedFrom": {
-    "catalogueSha256": "77cfd55116033893401da7249ebdf9317824011b0d92e3e5a54b00067065bec8",
+    "catalogueSha256": "ae0b3a166701fb845fbee33f06ce26de2f74ed66554c3838136572232b00e768",
     "productConfigSha256": "2333410838ede5c189959d6670490ccd556227ddf2a82a2d25e78769f9de68c8",
     "legalInputModuleSha256": "c7371e80fd6f0ae03f4a7ede56e60a9b57c95e7b2d8e2345a80ae6990b1429e2",
     "legalComponentsSha256": "9f332be9ed369bfafb3a04f4f815cd38b2277f9eafd0a08d470c49c95dc1748d",
     "noticeGeneratorSha256": "fb0ed45103dcdaace5e9f6836200a6b3b3f524b48dce34ffb61799c748945dea"
   },
-  "noticesSha256": "2755e27f667b73945890aeed934a56d78aeb6315346041cd7df8f9237827852b",
+  "noticesSha256": "6d4e931a52e459fc7dbcd022df945df1885f4d69ff9d6109d60ba4213de5a91a",
   "summary": {
     "components": 380,
     "declarationOnly": 8,
@@ -118,14 +118,19 @@
       "sha256": "dfe206e988bd661d82200683bf1894b4df6b20259efbdd890bf36ee9c17f13fb"
     },
     {
+      "id": "platform-guide",
+      "path": "legal/SOURCE-GUIDE.md",
+      "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
+    },
+    {
       "id": "upstream-pi",
       "path": "legal/upstream/pi-1.10.0-LICENSE",
       "sha256": "4780a6e9d4b2213784027092b8f305d49059728495fab1ddb93f3c6fb8b283c7"
     },
     {
       "id": "pi",
-      "path": "vendor/manifests/pi-runtime-linux-x86_64/6031205632fea9c70d6c7c9401c70dee979ebbf7fd18ac709f4812560a0b05fe.json",
-      "sha256": "873959df994ef3f8e44499ddb8f609844d825666b9536e9457b0b79b022c4cf6"
+      "path": "vendor/manifests/pi-runtime-linux-x86_64/cc20f03f7989013210a4b518be8d29a97c55348b4f9dae23c5de4597a4a05c29.json",
+      "sha256": "275e16ffdba3f05e7874d765cf78d3f5305d65a8572296128c338fdc5663703c"
     },
     {
       "id": "llama",
@@ -141,11 +146,6 @@
       "id": "documents",
       "path": "vendor/manifests/documents-service-linux-x86_64/b905bd021058dfcb0b0337974f49e7cec08f42ad62602de5031d9abe2e25c84b.json",
       "sha256": "608e29c0aa761a92efe90c6286a41455a66da9f1c6c3de7c10ac679dc9190c65"
-    },
-    {
-      "id": "platform-guide",
-      "path": "legal/SOURCE-GUIDE.md",
-      "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
     }
   ],
   "components": [
@@ -8158,14 +8158,14 @@
       "id": "pi:node_modules/semver",
       "family": "pi",
       "name": "semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "scope": "bundled",
       "location": "node_modules/semver",
       "license": "ISC",
       "metadata": {
         "binding": "pi",
         "path": "node_modules/semver/package.json",
-        "sha256": "7c94cb7f2a53c27b20d76386ec144c062894dbcc909cfabd0f728c37874b1776"
+        "sha256": "0a3f93689bb0be4e2fcdabc585da62ae24695f1abefc6974d68968c8918af381"
       },
       "evidence": "bundled_notice",
       "notices": [

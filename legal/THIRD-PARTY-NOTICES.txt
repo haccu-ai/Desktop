@@ -3306,12 +3306,12 @@ Metadata: pi:node_modules/safe-buffer/package.json SHA256 e4018fdbfe625433371f48
 Notice: pi:node_modules/safe-buffer/LICENSE SHA256 c7cc929b57080f4b9d0c6cf57669f0463fc5b39906344dfc8d3bc43426b30eac
 
 ==============================================================================
-semver 7.8.5
+semver 7.8.6
 Membership: pi:node_modules/semver
 Scope: bundled
 Declared licence: ISC
 Evidence: bundled_notice
-Metadata: pi:node_modules/semver/package.json SHA256 7c94cb7f2a53c27b20d76386ec144c062894dbcc909cfabd0f728c37874b1776
+Metadata: pi:node_modules/semver/package.json SHA256 0a3f93689bb0be4e2fcdabc585da62ae24695f1abefc6974d68968c8918af381
 Notice: pi:node_modules/semver/LICENSE SHA256 4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b
 
 ==============================================================================
