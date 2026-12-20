@@ -52,7 +52,7 @@ foreach ($input in @($manifest.inputs)) {
     if ($hash -ne [string]$input.sha256) { throw "Windows WSL payload SHA-256 mismatch: $name" }
 }
 
-$receipt = Get-Content -LiteralPath (Join-Path $InputDir "linux-package.json") -Raw | ConvertFrom-Json
+$receipt = Get-Content -LiteralPath (Join-Path $InputDir "linux-package.json") -Encoding UTF8 -Raw | ConvertFrom-Json
 $deb = $manifest.inputs | Where-Object { $_.file -eq $packages[0] }
 if ($receipt.schemaVersion -ne 1 -or $receipt.file -ne $deb.file -or $receipt.bytes -ne $deb.bytes -or
     $receipt.sha256 -ne $deb.sha256 -or $receipt.candidate -ne $false -or $receipt.source -notmatch '^[a-f0-9]{40}$') {
@@ -88,9 +88,9 @@ if ((Get-FileHash -LiteralPath $stagedDeb -Algorithm SHA256).Hash -ne $receipt.s
     throw "Staged Linux package changed after transfer verification"
 }
 
-$product = Get-Content -LiteralPath (Join-Path $InputDir "product.json") -Raw | ConvertFrom-Json
-$copy = Get-Content -LiteralPath (Join-Path $InputDir "ui-text.json") -Raw | ConvertFrom-Json
-$metadata = Get-Content -LiteralPath (Join-Path $InputDir "build-metadata.json") -Raw | ConvertFrom-Json
+$product = Get-Content -LiteralPath (Join-Path $InputDir "product.json") -Encoding UTF8 -Raw | ConvertFrom-Json
+$copy = Get-Content -LiteralPath (Join-Path $InputDir "ui-text.json") -Encoding UTF8 -Raw | ConvertFrom-Json
+$metadata = Get-Content -LiteralPath (Join-Path $InputDir "build-metadata.json") -Encoding UTF8 -Raw | ConvertFrom-Json
 if ($metadata.packageVersion -ne $receipt.version -or $metadata.linuxArtifact -ne $receipt.file) {
     throw "Windows build metadata does not match the Linux package receipt"
 }
@@ -151,6 +151,7 @@ if ((Get-FileHash -LiteralPath $wixUtil -Algorithm SHA256).Hash -ne "bf55a3072b4
   "-dSourceDir=$Stage" "-dPackagingDir=$InputDir" "-dManufacturer=$($metadata.copyrightHolder)" `
   "-dProductName=$($metadata.installDirectoryName)" "-dProductDisplayName=$($metadata.displayName)" "-dProductVersion=$($metadata.msiVersion)" `
   "-dChoiceRepair=$($metadata.installationChoices.repair)" "-dChoiceUpdate=$($metadata.installationChoices.update)" `
+  "-dProfileBackup=$($metadata.installationChoices.profileBackup)" `
   "-dChoiceTitle=$($metadata.installationChoices.title)" "-dChoiceFresh=$($metadata.installationChoices.fresh)" `
   "-dLinuxPackageName=$($packages[0])" `
   "-dPackageDescription=$packageDescription" "-dRemoveDataShortcutName=$removeDataShortcutName" `

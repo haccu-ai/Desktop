@@ -2,7 +2,7 @@ import { presentBrowser } from './linux-browser-presentation.mjs';
 // Fixed read/close adapter over Chromium's inherited native protocol pipes.
 // No listening port, endpoint discovery, cookie API or CAPTCHA interaction.
 const pause = () => new Promise(resolve => setTimeout(resolve, 300));
-export function openBrowserPipe(child) {
+export function openBrowserPipe(child, onEvent) {
   const input = child.stdio[3], output = child.stdio[4], pending = new Map();
   let buffer = Buffer.alloc(0), next = 0;
   const alive = () => child.exitCode === null && child.signalCode === null;
@@ -15,6 +15,7 @@ export function openBrowserPipe(child) {
       let value; try { value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, end))); }
       catch { rejectAll(); output.destroy(); return; }
       buffer = buffer.subarray(end + 1);
+      if (value.method) { onEvent?.(value); continue; }
       const entry = pending.get(value.id); if (!entry) continue; pending.delete(value.id);
       if (value.error && !/Cannot find context|Execution context was destroyed|Inspected target navigated/i.test(value.error.message || '')) entry.reject(Error('MIRA_BROWSER_CONTROL_FAILED'));
       else entry.resolve(value.result);

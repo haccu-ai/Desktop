@@ -9,8 +9,27 @@ try {
         $miraRequest.version -isnot [int] -or $miraRequest.version -ne 1 -or
         $miraRequest.operationId -isnot [string] -or
         $miraRequest.operationId -cnotmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' -or
-        @('directory','save','open-model') -cnotcontains $miraRequest.kind) { throw 'Invalid dialog request' }
+        @('directory','save','open-model','open-file','open-files') -cnotcontains $miraRequest.kind) { throw 'Invalid dialog request' }
     Add-Type -AssemblyName System.Windows.Forms
+    if ($miraRequest.kind -ceq 'open-file' -or $miraRequest.kind -ceq 'open-files') {
+        if ($null -ne $miraRequest.fileName) { throw 'Unexpected filename' }
+        $miraDialog = New-Object System.Windows.Forms.OpenFileDialog
+        $miraDialog.Filter = 'All files (*.*)|*.*'
+        $miraDialog.CheckFileExists = $true
+        $miraDialog.Multiselect = $miraRequest.kind -ceq 'open-files'
+        $miraSelected = $miraDialog.ShowDialog((Get-MiraWindowOwner)) -eq [System.Windows.Forms.DialogResult]::OK
+        $miraPaths = @()
+        if ($miraSelected) {
+            $miraPaths = @($miraDialog.FileNames)
+            if ($miraPaths.Count -lt 1 -or $miraPaths.Count -gt 100) { throw 'Invalid selection' }
+            foreach ($miraItem in $miraPaths) {
+                if ([string]::IsNullOrEmpty($miraItem) -or -not [IO.Path]::IsPathRooted($miraItem)) { throw 'Invalid selection' }
+            }
+        }
+        $miraReply = @{version=1;operationId=$miraRequest.operationId;status=$(if($miraSelected){'selected'}else{'cancelled'});paths=$miraPaths;code=$null}
+        [Console]::Out.WriteLine(($miraReply | ConvertTo-Json -Compress))
+        return
+    }
     if ($miraRequest.kind -ceq 'directory') {
         if ($null -ne $miraRequest.fileName) { throw 'Unexpected filename' }
         $miraDialog = New-Object System.Windows.Forms.FolderBrowserDialog

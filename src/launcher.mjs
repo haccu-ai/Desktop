@@ -132,7 +132,7 @@ try {
     await atomicReplaceFile(join(dataRoot, 'runtime.json'), JSON.stringify({ pid: process.pid, publicUrl, progressUrl: publicUrl, startedAt: new Date().toISOString(), incarnationId }) + '\n');
     assertStarting();
     console.log(JSON.stringify({ event: 'MIRA_READY', uiUrl: publicUrl }));
-    if (!noBrowser) window = await openDesktopWindow(publicUrl, dataRoot, assertStarting);
+    if (!noBrowser) window = await openDesktopWindow(publicUrl, dataRoot, assertStarting, app.pickInput);
     closeSplash();
     assertStarting();
     running = true;

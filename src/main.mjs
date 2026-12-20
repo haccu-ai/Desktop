@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { resolvePiStoreAdmission } from "./runtime/pi-store-admission.mjs";
 import { createModelLibrary, prepareLibraryDirectory } from "./plugins/local-runtime/model-library.mjs";
+import { createWindowsInputPicker } from "./shims/windows-input-picker.mjs";
 import { createModelFileChooser } from "./shims/native-files.mjs";
 import { AppProcess } from "./shims/app-process.mjs";
 import { RouterClient } from "./plugins/local-runtime/router-client.mjs";
@@ -233,7 +234,8 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     checkAbort();
     starting = false;
     abortSignal?.removeEventListener("abort", abort);
-    return { app, router, local, pi, host, uiPort: host.port, llamaPort: internal.port, stop: cleanup, services: composition.services, appShell };
+    const pickInput = loadWindowsDialog && createWindowsInputPicker({ appProcess: app, loadWindowsDialog });
+    return { app, pickInput, router, local, pi, host, uiPort: host.port, llamaPort: internal.port, stop: cleanup, services: composition.services, appShell };
   } catch (error) {
     abortSignal?.removeEventListener("abort", abort);
     try { await cleanup(); } catch (cleanupError) { error.cleanupErrors = cleanupError.errors || [cleanupError]; }

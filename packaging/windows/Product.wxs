@@ -147,6 +147,8 @@
     <!-- FindRelatedProducts distinguishes an older version from a same-version rebuild. -->
     <Upgrade Id="D22B8368-EB17-47C9-A9A0-2DC6459FA8B3">
       <UpgradeVersion Maximum="$(var.ProductVersion)" IncludeMaximum="no" OnlyDetect="yes" Property="MIRA_OLDER_PRODUCT" />
+      <!-- 73b was the first Chromium desktop. Do not prompt on later upgrades. -->
+      <UpgradeVersion Maximum="0.1.1072" IncludeMaximum="yes" OnlyDetect="yes" Property="MIRA_EDGE_UPGRADE" />
     </Upgrade>
     <SetProperty Id="MiraFreshProduct" Value="[ProductCode]" Before="WriteRegistryValues" Sequence="execute">NOT Installed AND NOT WIX_UPGRADE_DETECTED AND NOT MIRA_OLDER_PRODUCT</SetProperty>
     <Property Id="MiraSetupChoice" Value="keep" />
@@ -177,7 +179,12 @@
             <RadioButton Value="fresh" X="0" Y="27" Width="330" Height="18" Text="$(var.ChoiceFresh)" />
           </RadioButtonGroup>
         </Control>
+        <Control Id="ProfileBackup" Type="CheckBox" Property="MiraBackupAcknowledged" CheckBoxValue="1" X="18" Y="130" Width="334" Height="60" Text="$(var.ProfileBackup)">
+          <Condition Action="hide">NOT MIRA_EDGE_UPGRADE OR Installed</Condition>
+        </Control>
         <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Condition Action="disable">MIRA_EDGE_UPGRADE AND NOT Installed AND NOT MiraBackupAcknowledged</Condition>
+          <Condition Action="enable">NOT MIRA_EDGE_UPGRADE OR Installed OR MiraBackupAcknowledged</Condition>
           <Publish Property="MIRA_REQUEST_FRESH" Value="{}" Order="1">1</Publish>
           <Publish Property="MIRA_KEEP_PROFILE" Value="{}" Order="2">1</Publish>
           <Publish Property="WixUI_InstallMode" Value="Repair" Order="3">Installed</Publish>

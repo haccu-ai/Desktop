@@ -10358,5 +10358,21 @@
         "2e139f2d1ae61108e4b8b3059df9a7e9a98a293e197c754210e662ee32c98449"
       ]
     }
+  },
+  "uat73": {
+    "files": {
+      "config/product.json": [
+        "1663aeca5247a3328af05ac105f72b5cd5d81318e990ade594145c1059aad226",
+        "2333410838ede5c189959d6670490ccd556227ddf2a82a2d25e78769f9de68c8"
+      ]
+    }
+  },
+  "readerSnapback644": {
+    "files": {
+      "src/ui/reader-window.js": [
+        "5d16dfc3f9efb220389d8ecf1e562809ae9869286e1b9c96abf28df05faf8280",
+        "8189b9a369cd1cc4ca50768ea96bace39454b671857ba6443fdad67c7d7c2e8b"
+      ]
+    }
   }
 }

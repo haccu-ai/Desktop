@@ -47,7 +47,7 @@ export const encodedRequest = (script, request) => {
   if (!encoded || encoded.length > 24576) throw fail("MIRA_NATIVE_DIALOG_INVALID");
   return encoded;
 };
-const decodeNativeResult = (bytes, operationId, mode) => {
+export const decodeNativeResult = (bytes, operationId, mode) => {
   let value;
   try {
     value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));

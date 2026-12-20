@@ -20,12 +20,14 @@ Import-Module (Join-Path $PSScriptRoot "DesktopWslRuntime.psm1") -Force
 
 . (Join-Path $PSScriptRoot 'SetupRecovery.ps1')
 # Serialize preparation, retries and removal across app launches.
-try { $setupLock = Enter-DesktopRuntimeOperation Setup } catch { exit }
+try { $setupLock = @{ held = Enter-DesktopRuntimeOperation Setup } }
+catch { if ($_.Exception.Message -eq 'windows_application_running') { exit }; throw }
 try {
     $InstallationRoot = Get-DesktopRuntimeStorageRoot $InstallationRoot
+    $setupProduct = Get-RecoveryProduct -Current
     $attempt = Start-RecoveryRecord
 } catch {
-    Exit-DesktopRuntimeOperation $setupLock
+    Release-SetupLock
     [void][Windows.Forms.MessageBox]::Show((Format-DesktopRuntimeUiCopy 'windowsData.ownershipFailure'), $displayName)
     exit 1
 }
@@ -246,6 +248,12 @@ $timer = [Windows.Forms.Timer]::new()
 $timer.Interval = 500
 $timer.Add_Tick({
     if ($null -ne $handoff.process) {
+        # A newer MSI owns any subsequent launch, including cold retries.
+        if ($setupProduct -and $setupProduct -ne (Get-RecoveryProduct -Current)) {
+            $timer.Stop()
+            $form.Close()
+            return
+        }
         $windowProcessId = 0
         $windowReceipt = Get-Content -LiteralPath $handoff.windowPath -Raw -ErrorAction SilentlyContinue
         if ([int]::TryParse($windowReceipt, [ref]$windowProcessId) -and $windowProcessId -gt 0) {
@@ -270,6 +278,10 @@ $timer.Add_Tick({
         }
         if ($handoff.process.HasExited -or ($handoff.windowDeadline -and [DateTime]::UtcNow -ge $handoff.windowDeadline)) {
             $timer.Stop()
+            if ($handoff.process.HasExited -and $handoff.process.ExitCode -eq 0) {
+                $form.Close()
+                return
+            }
             $progress.Visible = $false
             $title.Text = "$productName was installed"
             $status.Text = "The app window did not open. Try opening $productName from the Start menu."
@@ -302,8 +314,10 @@ $timer.Add_Tick({
                 # Bounds startup (120s) plus the launcher's window observation (30s).
                 $handoff.windowDeadline = [DateTime]::UtcNow.AddSeconds(180)
                 $handoff.process = [Diagnostics.Process]::Start($launchInfo)
+                Release-SetupLock
                 $timer.Start()
             } catch {
+                Release-SetupLock
                 $progress.Visible = $false
                 $title.Text = "$productName was installed"
                 $status.Text = "The app window did not open. Try opening $productName from the Start menu."
@@ -311,6 +325,7 @@ $timer.Add_Tick({
             }
             return
         }
+        Release-SetupLock
         $form.Close()
     } elseif ($process.ExitCode -eq 3) {
         try { $resume = Set-DesktopRuntimeResume } catch { $resume = $false }
@@ -378,7 +393,7 @@ $form.Add_Shown({
 try {
     [void]$form.ShowDialog()
 } finally {
-    Exit-DesktopRuntimeOperation $setupLock
+    Release-SetupLock
     $headingPulse.Dispose()
     Remove-Item -LiteralPath $progressPath -ErrorAction SilentlyContinue
     if ($handoff.windowPath) { Remove-Item -LiteralPath $handoff.windowPath -ErrorAction SilentlyContinue }

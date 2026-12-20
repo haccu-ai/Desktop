@@ -152,3 +152,12 @@ function Remove-IncompleteSetup {
     if (!$Record.rootExisted -and ![IO.Directory]::GetFileSystemEntries($InstallationRoot).Length) { [IO.Directory]::Delete($InstallationRoot) }
     if ([IO.Directory]::Exists($PSScriptRoot) -and ![IO.Directory]::GetFileSystemEntries($PSScriptRoot).Length) { [IO.Directory]::Delete($PSScriptRoot) }
 }
+
+# WinForms callbacks have child scopes. Share ownership with the finalizer,
+# but never keep the operation locked merely to display a handoff result.
+function Release-SetupLock {
+    if ($null -ne $setupLock.held) {
+        Exit-DesktopRuntimeOperation $setupLock.held
+        $setupLock.held = $null
+    }
+}

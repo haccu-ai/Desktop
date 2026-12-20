@@ -59,15 +59,32 @@ export async function resolvePrimaryWorkArea({ platform = process.platform, runF
   return null;
 }
 
-// Shrinks a candidate first-run size to fit inside the usable monitor area,
-// leaving a visible margin on every side so the window never lands flush
-// with the work-area edges (some window managers treat an edge-to-edge
-// request as an implicit maximise). Never grows the candidate: a small
-// display should not be treated as a cue to enlarge the natural page size.
-const MARGIN = 48;
-export function fitFirstRunSize({ width, height }, workArea) {
+// Scales a candidate first-run size down, keeping its aspect ratio, to fit
+// inside the usable monitor area with a visible margin on every side so the
+// window never lands flush with the work-area edges (some window managers
+// treat an edge-to-edge request as an implicit maximise). Never grows the
+// candidate. `frame` is window-manager title bar height outside the
+// requested size. The saved-geometry minimum yields to the work area.
+const MARGIN = 20;
+const MIN_WIDTH = 640;
+const MIN_HEIGHT = 600;
+export function fitFirstRunSize({ width, height }, workArea, { frame = 0 } = {}) {
   if (!workArea || !(workArea.width > 0) || !(workArea.height > 0)) return { width, height };
-  const maxWidth = Math.max(640, workArea.width - MARGIN * 2);
-  const maxHeight = Math.max(600, workArea.height - MARGIN * 2);
-  return { width: Math.min(width, maxWidth, workArea.width), height: Math.min(height, maxHeight, workArea.height) };
+  // Scale the exterior, not just the client. Cinnamon adds its title bar;
+  // Chromium under WSLg includes its own decorations in the request.
+  const hard = Math.min(1, workArea.width / width, workArea.height / height);
+  const margined = Math.min(1, (workArea.width - MARGIN * 2) / width, (workArea.height - MARGIN * 2) / height);
+  const floor = Math.max(MIN_WIDTH / width, (MIN_HEIGHT + frame) / height);
+  const scale = Math.min(hard, Math.max(margined, floor));
+  return { width: Math.round(width * scale), height: Math.max(1, Math.round(height * scale) - frame) };
+}
+
+// Top-left that centres the window, including its title bar, in the work
+// area. Null when the work area has no origin (Windows probe).
+export function centerFirstRunPosition({ width, height }, workArea, { frame = 0 } = {}) {
+  if (!Number.isInteger(workArea?.x) || !Number.isInteger(workArea?.y) || !(workArea.width > 0) || !(workArea.height > 0)) return null;
+  return {
+    x: workArea.x + Math.floor((workArea.width - width) / 2),
+    y: workArea.y + Math.floor((workArea.height - height - frame) / 2),
+  };
 }

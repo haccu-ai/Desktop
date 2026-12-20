@@ -7,7 +7,7 @@ const archive = 'chromium-159.0.8154.107-linux-x64.tar.gz';
 const digest = '01368634999a18983216f5e557133bed5da2cc30aa4a52feb160282ad16effeb';
 const dependencies = [
   'python3 (>= 3.3)', 'perl', 'libgbm1', 'libgl1', 'libglx-mesa0', 'libgtk-3-0',
-  'libnss3', 'libsecret-1-0', 'libxss1', 'shared-mime-info', 'libxshmfence1',
+  'fonts-noto-core', 'libnss3', 'libsecret-1-0', 'libxss1', 'shared-mime-info', 'libxshmfence1',
   'libasound2t64', 'libcups2t64', 'libxcomposite1', 'libxdamage1', 'libxrandr2', 'libxkbcommon0'
 ];
 

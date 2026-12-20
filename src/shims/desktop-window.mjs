@@ -1,16 +1,29 @@
 // Retained Legacy14909a app-window mechanics, rebound to the current root.
 // Chromium owns rendering/profile persistence; this adapter owns only its child.
-import { mkdtemp, rm, writeFile, stat, access, mkdir, lstat } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile, stat, access, mkdir, lstat, readFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { once } from 'node:events';
-import { resolvePrimaryWorkArea, fitFirstRunSize } from './display-bounds.mjs';
-// 34-navigation.css default sidebar + 00-tokens.css right pane + frame
-// and scrollbar allowance. Keep Launch-DesktopRuntime.ps1 in step.
-const NATURAL_WIDTH = 288 + 900 + 32;
-const NATURAL_HEIGHT = 850;
+import { resolvePrimaryWorkArea, fitFirstRunSize, centerFirstRunPosition } from './display-bounds.mjs';
+import { decodeGeometry } from './app-shell.mjs';
+// Exterior first-launch size (#644), as saved by WSLg Chromium at 1:1.
+const FIRST_RUN_WIDTH = 1126;
+const FIRST_RUN_HEIGHT = 1299;
+// Logical title bar of native Linux desktops (Cinnamon), outside the requested size.
+const LINUX_TITLEBAR = 32;
+
+// Once the page has recorded a valid window, the user owns its size and place.
+async function windowAlreadyRecorded(dataRoot) {
+  try {
+    const path = join(dataRoot, 'browser-window.json');
+    const info = await lstat(path);
+    if (!info.isFile() || info.isSymbolicLink()) return false;
+    const { x, y, width, height } = JSON.parse(await readFile(path, 'utf8'));
+    return decodeGeometry({ x, y, width, height }) !== null;
+  } catch { return false; }
+}
 export async function resolveDesktopBrowser() {
   const names = ['chromium', 'chromium-browser', 'google-chrome-stable', 'google-chrome', 'microsoft-edge-stable', 'microsoft-edge'];
   const candidates = process.env.MIRA_BROWSER_EXECUTABLE ? [resolve(process.env.MIRA_BROWSER_EXECUTABLE)] : (process.env.PATH || '').split(delimiter).filter(Boolean).flatMap(dir => names.map(name => join(dir, name)));
@@ -49,30 +62,34 @@ let desktopChild;
 export function desktopWindowPid() {
   if (desktopChild?.exitCode === null && desktopChild.signalCode === null) return desktopChild.pid;
 }
-export async function openDesktopWindow(url, dataRoot, assertStarting) {
+export async function openDesktopWindow(url, dataRoot, assertStarting, pickInput) {
   const binary = await resolveDesktopBrowser();
   const profile = join(dataRoot, 'browser-profile');
   await mkdir(profile, { recursive: true, mode: 0o700 });
   const info = await lstat(profile);
   if (!info.isDirectory() || info.isSymbolicLink() || info.uid !== process.getuid()) throw Error('MIRA_BROWSER_PROFILE_UNSAFE');
-  const workArea = await resolvePrimaryWorkArea().catch(() => null);
-  const { width, height } = fitFirstRunSize({ width: NATURAL_WIDTH, height: NATURAL_HEIGHT }, workArea);
-  const args = [`--app=${url}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--disable-session-crashed-bubble', `--window-size=${width},${height}`];
-  if (Number.isInteger(workArea?.x) && Number.isInteger(workArea?.y) && workArea.width > 0 && workArea.height > 0) {
-    const x = workArea.x + Math.floor((workArea.width - width) / 2);
-    const y = workArea.y + Math.floor((workArea.height - height) / 2);
-    args.push(`--window-position=${x},${y}`);
+  const args = [`--app=${url}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--disable-session-crashed-bubble'];
+  if (!(await windowAlreadyRecorded(dataRoot))) {
+    const workArea = await resolvePrimaryWorkArea().catch(() => null);
+    const frame = process.platform === 'linux' && !process.env.MIRA_WINDOWS_BROWSER_HOST ? LINUX_TITLEBAR : 0;
+    const size = fitFirstRunSize({ width: FIRST_RUN_WIDTH, height: FIRST_RUN_HEIGHT }, workArea, { frame });
+    args.push(`--window-size=${size.width},${size.height}`);
+    const position = centerFirstRunPosition(size, workArea, { frame });
+    if (position) args.push(`--window-position=${position.x},${position.y}`);
   }
+  const bridge = pickInput && await import('./windows-browser-picker.mjs');
   const { env, cleanup } = await windowEnvironment(args);
+  if (bridge) args.push('--remote-debugging-pipe');
   let child;
   try {
     assertStarting?.();
-    child = spawn(binary, args, { stdio: 'ignore', shell: false, env });
+    child = spawn(binary, args, { stdio: bridge ? ['ignore','ignore','ignore','pipe','pipe'] : 'ignore', shell: false, env });
     if (cleanup) child.once('close', cleanup);
   } catch (error) { await cleanup?.(); throw error; }
   const closed = once(child, 'close'); closed.catch(() => {});
   await once(child, 'spawn');
   desktopChild = child;
+  if (bridge) bridge.connectPicker(child, url, pickInput);
   child.once('close', () => { if (desktopChild === child) desktopChild = undefined; });
   return { child, closed };
 }
