@@ -1,6 +1,6 @@
-# Chromium in HACCU Desktop for Linux x86-64
+# Chromium in HACCU Desktop for Linux x86-64 and Windows via WSL
 
-The Linux desktop package includes a private, unbranded Chromium 159.0.8154.107
+Both the desktop DEB and the Windows installer’s WSL package include a private, unbranded Chromium 159.0.8154.107
 build. Chromium and its dependencies retain their own licences. See the
 accompanying `LICENSE` for Chromium's copyright, conditions and disclaimer,
 and `CREDITS.txt` for the browser's component notices and licence texts

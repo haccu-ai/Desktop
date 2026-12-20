@@ -260,9 +260,22 @@
   // fetch normally contains only name and arguments. Never guess by recency.
   const readIntent = new WeakMap();
   const safeReads = new Set(['web_search_web','documents_read_document','documents_list_documents','search_project_sources']);
+  // Stock requests one permission at a time, even for same-name calls.
+  // Keep only the current card identity. This grants no execution authority.
+  const hostCards = new Map();
+  globalThis.__miraPendingHostCall = (chat, name) => {
+    const card = hostCards.get(chat);
+    return card?.name === name && !card.signal?.aborted ? card.callId : null;
+  };
   globalThis.__miraWithWebPermission = async (conversationId, callId, name, ask, signal) => {
     const web = name === 'web_search_web' || name === 'web_fetch_web_page';
     if (signal) readIntent.delete(signal);
+    if (name?.startsWith("host_")) {
+      if (!conversationId || !callId || hostCards.has(conversationId)) return null;
+      hostCards.set(conversationId, {name, callId, signal});
+      try { return await ask(); }
+      finally { hostCards.delete(conversationId); }
+    }
     if (!web && !safeReads.has(name)) return ask();
     expire();
     const matches = [...runs.values()].filter(run => !run.streaming && run.browserConversationId === conversationId

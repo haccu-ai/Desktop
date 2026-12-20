@@ -43,10 +43,9 @@ export function createMcpPermissions({ earlyBridge, vendorDom, managedHostToolNa
     const conversationId = managedConversationId();
     if (!conversationId) return null;
     const matches = (earlyBridge?.getManagedCalls(conversationId) || []).filter((call) => call.name === name);
-    if (matches.length === 1) return { conversationId, call: matches[0] };
-    const visible = cards().filter((candidate) => candidate.name === name).map((candidate) => candidate.card);
-    const index = visible.findIndex((candidate) => candidate === card || candidate.contains(card) || card.contains(candidate));
-    return visible.length === matches.length && index >= 0 ? { conversationId, call: matches[index] } : null;
+    const id = globalThis.__miraPendingHostCall?.(conversationId, name);
+    const current = id === undefined ? matches : matches.filter(call => call.id === id);
+    return current.length === 1 ? { conversationId, call: current[0] } : null;
   };
   const pathFor = (name, call) => {
     const value = name === "host_run" ? call?.arguments?.cwd || "~" : call?.arguments?.path;
@@ -84,6 +83,10 @@ export function createMcpPermissions({ earlyBridge, vendorDom, managedHostToolNa
   async function reconcileCard(name, card) {
     if (card.dataset.localUiManagedResolved === "true" || card.dataset.localUiManagedAdapted === "true") return;
     if (!managedToolAvailableAtMode(name, getAccessMode())) return fail(card);
+    // Do not expose the vendor controls while the exact request and its
+    // location are still being checked. Show only a real user decision.
+    const identified = fingerprint(name, null, false);
+    if (identified && !identified.card.hidden) identified.card.hidden = true;
     const call = pending(name, card);
     if (!call) {
       const startedAt = Number(card.dataset.localUiManagedAwaitingCallAt || 0);
@@ -142,6 +145,7 @@ export function createMcpPermissions({ earlyBridge, vendorDom, managedHostToolNa
     showLocation(match.card, path);
     wireDecision(match.once, match, call.conversationId, call.call, turn, verdict);
     if (getAccessMode() === "full" && automaticallyAllow(name)) { match.once.dataset.localUiManagedResolved = "true"; match.once.click(); }
+    else match.card.hidden = false;
   }
 
   // MCP page presentation belongs with the MCP permission adapter; execution stays stock.

@@ -37,6 +37,8 @@ function Stop-DesktopRuntimeMaintenance {
 # profiles do not count as the application window.
 function Test-DesktopRuntimeWindowPresent {
     param([string]$Profile)
+    if (Get-DesktopWslWindow) { return $true }
+    # Upgrades may still have an older Edge-based window.
     $session = (Get-Process -Id $PID).SessionId
     $pattern = '--user-data-dir="?'+[regex]::Escape($Profile)+'(?:"|\s|$)'
     foreach ($browser in @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" -ErrorAction Stop)) {

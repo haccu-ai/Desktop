@@ -249,20 +249,20 @@ $timer.Add_Tick({
         $windowProcessId = 0
         $windowReceipt = Get-Content -LiteralPath $handoff.windowPath -Raw -ErrorAction SilentlyContinue
         if ([int]::TryParse($windowReceipt, [ref]$windowProcessId) -and $windowProcessId -gt 0) {
-            $window = Get-Process -Id $windowProcessId -ErrorAction SilentlyContinue
-            if ($window -and $window.ProcessName -eq "msedge" -and $window.MainWindowHandle -ne [IntPtr]::Zero) {
+            # The receipt is a hint; only the live WSLg window may claim ready.
+            $window = $null
+            try { $window = Get-DesktopWslWindow } catch {}
+            if ($window -and $window.Id -eq $windowProcessId -and $window.MainWindowHandle -ne [IntPtr]::Zero) {
                 $timer.Stop()
                 $form.Close()
                 return
-            }
-            if ($null -eq $handoff.windowDeadline) {
-                $handoff.windowDeadline = [DateTime]::UtcNow.AddSeconds(30)
             }
         }
         # Only the setup launcher returns 75, after the failed WSL child
         # has exited and the launch guard is released. Never replay setup.
         if (!$handoff.retried -and !$windowReceipt -and $handoff.process.HasExited -and $handoff.process.ExitCode -eq 75) {
             $handoff.retried = $true
+            $handoff.windowDeadline = [DateTime]::UtcNow.AddSeconds(180)
             try {
                 $handoff.process = [Diagnostics.Process]::Start($handoff.process.StartInfo)
                 return
@@ -299,6 +299,8 @@ $timer.Add_Tick({
             $launchInfo.UseShellExecute = $false
             $launchInfo.CreateNoWindow = $true
             try {
+                # Bounds startup (120s) plus the launcher's window observation (30s).
+                $handoff.windowDeadline = [DateTime]::UtcNow.AddSeconds(180)
                 $handoff.process = [Diagnostics.Process]::Start($launchInfo)
                 $timer.Start()
             } catch {

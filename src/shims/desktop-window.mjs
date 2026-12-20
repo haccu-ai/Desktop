@@ -1,6 +1,6 @@
 // Retained Legacy14909a app-window mechanics, rebound to the current root.
 // Chromium owns rendering/profile persistence; this adapter owns only its child.
-import { access, mkdir, lstat } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile, stat, access, mkdir, lstat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -22,6 +22,29 @@ export async function resolveDesktopBrowser() {
 }
 // Only the live app-window child is eligible to parent native file pickers.
 // Never infer ownership from a browser name or a page title.
+// Scope window decorations to the WSLg app child, not search or the user's desktop.
+async function windowEnvironment(args) {
+  if (!process.env.MIRA_WINDOWS_BROWSER_HOST) return {};
+  if (process.env.MIRA_WINDOWS_DARK === '1') args.push('--force-dark-mode');
+  const { XDG_RUNTIME_DIR, WAYLAND_DISPLAY } = process.env;
+  if (!XDG_RUNTIME_DIR || !WAYLAND_DISPLAY ||
+      !(await stat(join(XDG_RUNTIME_DIR, WAYLAND_DISPLAY)).catch(() => null))?.isSocket()) return {};
+  const dir = await mkdtemp('/tmp/haccu-frame-');
+  const cleanup = () => rm(dir, { recursive: true, force: true }).catch(() => {});
+  try {
+    const layout = ':minimize,maximize,close';
+    for (const gtk of ['gtk-3.0', 'gtk-4.0']) {
+      await mkdir(join(dir, gtk));
+      await writeFile(join(dir, gtk, 'settings.ini'), `[Settings]\ngtk-decoration-layout=${layout}\n`);
+    }
+    const settings = join(dir, 'glib-2.0', 'settings');
+    await mkdir(settings, { recursive: true });
+    await writeFile(join(settings, 'keyfile'), `[org/gnome/desktop/wm/preferences]\nbutton-layout='${layout}'\n`);
+    args.push('--ozone-platform=wayland');
+    return { env: { ...process.env, XDG_CONFIG_HOME: dir, GSETTINGS_BACKEND: 'keyfile' }, cleanup };
+  } catch (error) { await cleanup(); throw error; }
+}
+
 let desktopChild;
 export function desktopWindowPid() {
   if (desktopChild?.exitCode === null && desktopChild.signalCode === null) return desktopChild.pid;
@@ -40,8 +63,13 @@ export async function openDesktopWindow(url, dataRoot, assertStarting) {
     const y = workArea.y + Math.floor((workArea.height - height) / 2);
     args.push(`--window-position=${x},${y}`);
   }
-  assertStarting?.();
-  const child = spawn(binary, args, { stdio: 'ignore', shell: false });
+  const { env, cleanup } = await windowEnvironment(args);
+  let child;
+  try {
+    assertStarting?.();
+    child = spawn(binary, args, { stdio: 'ignore', shell: false, env });
+    if (cleanup) child.once('close', cleanup);
+  } catch (error) { await cleanup?.(); throw error; }
   const closed = once(child, 'close'); closed.catch(() => {});
   await once(child, 'spawn');
   desktopChild = child;

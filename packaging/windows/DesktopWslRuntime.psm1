@@ -322,7 +322,7 @@ function New-DesktopRuntimeClassification {
         failure_code=if([string]::IsNullOrWhiteSpace($FailureCode)){$null}else{$FailureCode}
         wsl_status=$WslStatus
         distro_status=$DistroStatus
-        edge_status=$EdgeStatus
+        edge_status="not_required"
         storage_status=$StorageStatus
         detail=$Detail
     }
@@ -342,12 +342,6 @@ function Invoke-DesktopRuntimePreflight {
     if ($ProgressPath) { [IO.File]::WriteAllText($ProgressPath,"checkingWindows") }
     $configuration = Get-DesktopRuntimeConfiguration
     $result = [ordered]@{ schema_version=$script:DesktopRuntimeSchemaVersion; wsl_exe=$false; edge_path=$null; storage=$null; status=$null; version=$null; list=$null; distro=$null; classification=$null }
-    $edge = Get-DesktopRuntimeEdgePath -PathResolver $EdgeResolver
-    if ([string]::IsNullOrWhiteSpace($edge)) {
-        $result.classification = New-DesktopRuntimeClassification -Status "blocked" -FailureCode "windows_edge_unavailable" -WslStatus "not_run" -DistroStatus "not_run" -EdgeStatus "missing" -StorageStatus "not_run" -Detail "Microsoft Edge app mode is required for this Beta"
-        return [pscustomobject]$result
-    }
-    $result.edge_path = $edge
     if (-not [string]::IsNullOrWhiteSpace($InstallationRoot)) {
         $storage = Test-DesktopRuntimeInstallLocation -InstallationRoot $InstallationRoot -RequiredFreeBytes $RequiredFreeBytes
         $result.storage = $storage
@@ -537,14 +531,10 @@ function Import-DesktopRuntimeDistribution {
 
 . (Join-Path $script:DesktopRuntimeModuleRoot 'DesktopRuntimePackage.ps1')
 
-function Start-DesktopRuntimeEdgeApp {
-    param([Parameter(Mandatory = $true)][uri]$Url, [Parameter(Mandatory = $true)][string]$ProfileDirectory, [string[]]$AdditionalArguments=@(), [scriptblock]$EdgeResolver=$null)
-    if($Url.Scheme -ne "http" -or $Url.Host -notin @("127.0.0.1","localhost")){ throw "windows_edge_url_refused: only loopback HTTP is allowed" }
-    $edge=Get-DesktopRuntimeEdgePath -PathResolver $EdgeResolver
-    if([string]::IsNullOrWhiteSpace($edge)){ throw "windows_edge_unavailable: Microsoft Edge app mode is required for this Beta" }
-    New-Item -ItemType Directory -Path $ProfileDirectory -Force | Out-Null
-    $arguments=@("--app=$($Url.AbsoluteUri)","--user-data-dir=$([IO.Path]::GetFullPath($ProfileDirectory))","--no-first-run","--no-default-browser-check","--disable-background-mode","--disable-session-crashed-bubble")+@($AdditionalArguments)
-    return Start-Process -FilePath $edge -ArgumentList (ConvertTo-DesktopRuntimeArgumentString $arguments) -PassThru
+# Presentation only. Never signal or terminate the shared WSLg host.
+function Get-DesktopWslWindow {
+    . (Join-Path $script:DesktopRuntimeModuleRoot 'windows-window-owner.ps1')
+    Get-MiraWslWindow -Distro (Get-DesktopRuntimeConfiguration).distroId
 }
 
 . (Join-Path $script:DesktopRuntimeModuleRoot 'DesktopRuntimeStorage.ps1')
@@ -574,7 +564,7 @@ Export-ModuleMember -Function `
     Write-DesktopRuntimeOwnershipMarker, `
     Import-DesktopRuntimeDistribution, `
     Install-DesktopRuntimePackage, `
-    Start-DesktopRuntimeEdgeApp
+    Get-DesktopWslWindow
 
 . (Join-Path $PSScriptRoot "DesktopRuntimeMaintenance.ps1")
 Export-ModuleMember -Function Start-DesktopRuntimeMaintenance, Stop-DesktopRuntimeMaintenance, Get-RunningApplicationRuntime, Request-ApplicationExit, Stop-DesktopRuntimeForUpdate

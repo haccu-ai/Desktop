@@ -10350,5 +10350,13 @@
         "5697bb1917339b3929cc1c05430d0c6628ed22042d8b673555b52073c4f26735"
       ]
     }
+  },
+  "hostPermission631": {
+    "files": {
+      "src/ui/mcp-permissions.js": [
+        "36863d16380ed09b8cb34c99b479f62a4de67f1d4d2953aaf1c0049351829d4b",
+        "2e139f2d1ae61108e4b8b3059df9a7e9a98a293e197c754210e662ee32c98449"
+      ]
+    }
   }
 }

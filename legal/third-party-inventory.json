@@ -3,13 +3,13 @@
   "generatedAt": "2026-12-17T00:00:00.000Z",
   "scope": "source-application",
   "generatedFrom": {
-    "catalogueSha256": "675abf8eb41f53ae2431301b3230e1135c128d496d759be89779e34d422ca22b",
+    "catalogueSha256": "77cfd55116033893401da7249ebdf9317824011b0d92e3e5a54b00067065bec8",
     "productConfigSha256": "1663aeca5247a3328af05ac105f72b5cd5d81318e990ade594145c1059aad226",
     "legalInputModuleSha256": "c7371e80fd6f0ae03f4a7ede56e60a9b57c95e7b2d8e2345a80ae6990b1429e2",
     "legalComponentsSha256": "9f332be9ed369bfafb3a04f4f815cd38b2277f9eafd0a08d470c49c95dc1748d",
     "noticeGeneratorSha256": "fb0ed45103dcdaace5e9f6836200a6b3b3f524b48dce34ffb61799c748945dea"
   },
-  "noticesSha256": "d450d9f979fc96b61f0f4f82fffadcb45fd8111d589665de3b71e9c6fde015dd",
+  "noticesSha256": "2755e27f667b73945890aeed934a56d78aeb6315346041cd7df8f9237827852b",
   "summary": {
     "components": 380,
     "declarationOnly": 8,
@@ -145,7 +145,7 @@
     {
       "id": "platform-guide",
       "path": "legal/SOURCE-GUIDE.md",
-      "sha256": "16f661d4a6f773c73392398f88a3d16ab536da2343c25f647af3cd7f3ebd2d3f"
+      "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
     }
   ],
   "components": [
@@ -8546,7 +8546,7 @@
     {
       "id": "supplement:linux-browser",
       "family": "supplement",
-      "name": "Linux only: Chromium and component credits",
+      "name": "Linux and Windows (WSL): Chromium and component credits",
       "version": "159.0.8154.107",
       "scope": "bundled",
       "location": "linux-browser",
@@ -8554,7 +8554,7 @@
       "metadata": {
         "binding": "platform-guide",
         "path": "legal/SOURCE-GUIDE.md",
-        "sha256": "16f661d4a6f773c73392398f88a3d16ab536da2343c25f647af3cd7f3ebd2d3f"
+        "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
       },
       "evidence": "bundled_notice",
       "notices": [
@@ -8571,7 +8571,7 @@
         {
           "binding": "platform-guide",
           "path": "packaging/linux/CHROMIUM.md",
-          "sha256": "f2869d4f0b35abfb74622bbba7d0473d195b56b578c289f4bf1fa5bf9693a92c"
+          "sha256": "113d26448829060a6108acb48c1c11a305064de7c187bc4048b13031172115ed"
         },
         {
           "binding": "platform-guide",
@@ -8611,14 +8611,14 @@
       "metadata": {
         "binding": "platform-guide",
         "path": "legal/SOURCE-GUIDE.md",
-        "sha256": "16f661d4a6f773c73392398f88a3d16ab536da2343c25f647af3cd7f3ebd2d3f"
+        "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
       },
       "evidence": "bundled_notice",
       "notices": [
         {
           "binding": "platform-guide",
           "path": "legal/SOURCE-GUIDE.md",
-          "sha256": "16f661d4a6f773c73392398f88a3d16ab536da2343c25f647af3cd7f3ebd2d3f"
+          "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
         }
       ]
     },
@@ -8633,7 +8633,7 @@
       "metadata": {
         "binding": "platform-guide",
         "path": "legal/SOURCE-GUIDE.md",
-        "sha256": "16f661d4a6f773c73392398f88a3d16ab536da2343c25f647af3cd7f3ebd2d3f"
+        "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
       },
       "evidence": "bundled_notice",
       "notices": [

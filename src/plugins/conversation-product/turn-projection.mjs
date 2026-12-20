@@ -91,7 +91,8 @@ function currentMappings(manager, projections, correlations) {
 function authenticateBegin(manager, data, projections, correlations) {
   const current = new Set(branch(manager).map(item => item.id));
   if (projections.some(record => record.data === null && current.has(record.entryId))) fail();
-  const mappings = currentMappings(manager, projections, correlations);
+  // Authenticate the same attested browser tail used by projectBrowserBranch.
+  const mappings = currentMappings(manager, applyCancelledDeliveries(manager, projections), correlations);
   if (mappings.some(mapping => mapping.conversationId !== data.conversationId || mapping.personaId !== data.personaId)) fail();
   if (projections.some(record => record.data?.ownMessageIds.length === 0 && record.data.rows.length && current.has(record.entryId))) {
     const last = projectBrowserBranch(manager).at(-1);

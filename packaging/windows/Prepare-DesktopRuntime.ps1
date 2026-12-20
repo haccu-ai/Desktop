@@ -142,7 +142,7 @@ try {
     }
     if ($result.detail -match '^([a-z0-9_]+):') { $result.failure_code = $Matches[1] }
     else { $result.failure_code = "windows_setup_failed" }
-    if ($result.failure_code -match '^(wsl_|windows_edge_unavailable)') { $result.status = "blocked" }
+    if ($result.failure_code -match '^(wsl_)') { $result.status = "blocked" }
 } finally {
     if ($ProgressPath) { Remove-Item -LiteralPath $ProgressPath -ErrorAction SilentlyContinue }
 }

@@ -1,6 +1,7 @@
-# The app runs Edge with a private profile. Only its own window may own a
+# Only the application window in our dedicated WSL distribution may own a
 # chooser or a Windows shell handoff; never attach to another active app.
 Add-Type -AssemblyName System.Windows.Forms
+if (-not ("MiraWindowOwner" -as [type])) {
 Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -29,6 +30,29 @@ public sealed class MiraWindowOwner : IWin32Window {
     private static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")]
     private static extern bool AttachThreadInput(uint caller, uint foreground, bool attach);
+    private delegate bool Visit(IntPtr hwnd, IntPtr data);
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(Visit visitor, IntPtr data);
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int length);
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    public static IntPtr[] MatchingWindows(uint processId, string pattern) {
+        var found = new System.Collections.Generic.List<IntPtr>();
+        var title = new System.Text.StringBuilder(512);
+        if (!EnumWindows(delegate(IntPtr hwnd, IntPtr unused) {
+            uint pid;
+            GetWindowThreadProcessId(hwnd, out pid);
+            if (pid == processId && IsWindowVisible(hwnd) &&
+                GetWindowText(hwnd, title, title.Capacity) > 0 &&
+                System.Text.RegularExpressions.Regex.IsMatch(title.ToString(), pattern))
+                found.Add(hwnd);
+            return true;
+        }, IntPtr.Zero)) throw new InvalidOperationException("Window enumeration failed");
+        return found.ToArray();
+    }
     public void PresentWindow(IntPtr child) {
         OwnWindow(child);
         TransferFocus(Handle, child);
@@ -103,22 +127,27 @@ public sealed class MiraWindowOwner : IWin32Window {
         string arguments, string directory, int show);
 }
 '@
+}
+
+# msrdc is shared by WSLg apps. Match the dedicated distro and product
+# in this session, solely for presentation, never as an authority to kill.
+function Get-MiraWslWindow {
+    param([string]$Distro = 'local-llm-desktop-runtime')
+    $session = (Get-Process -Id $PID).SessionId
+    $title = '^HACCU Desktop v[0-9.]+[a-z]? \(' + [regex]::Escape($Distro) + '\)$'
+    $windows = @(foreach ($process in Get-Process -Name msrdc -ErrorAction SilentlyContinue) {
+        if ($process.SessionId -ne $session) { continue }
+        foreach ($handle in [MiraWindowOwner]::MatchingWindows($process.Id, $title)) {
+            [pscustomobject]@{ Id=$process.Id; MainWindowHandle=$handle }
+        }
+    })
+    if ($windows.Count -eq 1) { return $windows[0] }
+}
 function Get-MiraWindowOwner {
     param([string]$ProfileDirectory, [switch]$Unique)
-    $matchHandle = [IntPtr]::Zero
-    $session = (Get-Process -Id $PID).SessionId
-    foreach ($edge in Get-Process msedge -ErrorAction SilentlyContinue) {
-        if ($edge.SessionId -ne $session -or $edge.MainWindowHandle -eq [IntPtr]::Zero) { continue }
-        $process = Get-CimInstance Win32_Process -Filter "ProcessId=$($edge.Id)"
-        if ($process.CommandLine -match '--app=http://(?:localhost|127\.0\.0\.1):' -and
-            $process.CommandLine -match '--user-data-dir="?[^"]*\\edge-profile(?:"|\s|$)') {
-            if ($ProfileDirectory -and $process.CommandLine -notmatch ('--user-data-dir="?' + [regex]::Escape($ProfileDirectory) + '(?:"|\s|$)')) { continue }
-            if ($matchHandle -ne [IntPtr]::Zero) { return [MiraWindowOwner]::new([IntPtr]::Zero) }
-            $matchHandle = $edge.MainWindowHandle
-            if (-not $Unique) { break }
-        }
-    }
-    return [MiraWindowOwner]::new($matchHandle)
+    $window = Get-MiraWslWindow
+    if ($window) { return [MiraWindowOwner]::new($window.MainWindowHandle) }
+    return [MiraWindowOwner]::new([IntPtr]::Zero)
 }
 
 # All visible private browser windows are presented here once Edge has an HWND.

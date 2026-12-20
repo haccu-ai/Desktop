@@ -3462,15 +3462,15 @@ Metadata: runtime-supplement:legal/upstream/Llama-NOTICES.txt SHA256 965e394a44c
 Notice: runtime-supplement:legal/upstream/Llama-NOTICES.txt SHA256 965e394a44cae7bfa2f45e17b1153d31d32967fd8f1f102025b46ab2b69c7b7e
 
 ==============================================================================
-Linux only: Chromium and component credits 159.0.8154.107
+Linux and Windows (WSL): Chromium and component credits 159.0.8154.107
 Membership: supplement:linux-browser
 Scope: bundled
 Declared licence: BSD-3-Clause AND LicenseRef-Chromium-Components
 Evidence: bundled_notice
-Metadata: platform-guide:legal/SOURCE-GUIDE.md SHA256 16f661d4a6f773c73392398f88a3d16ab536da2343c25f647af3cd7f3ebd2d3f
+Metadata: platform-guide:legal/SOURCE-GUIDE.md SHA256 77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c
 Notice: platform-guide:build/browser-input/LICENSE SHA256 368cca1106be99d39ecd32a38d8305585d802a475effb66380b91ffc9bcf709b
 Notice: platform-guide:build/browser-input/CREDITS.txt SHA256 0a8f8a1b311f8be1219014610a2e139f09aa91cca01bd1a4a102cd4117121130
-Notice: platform-guide:packaging/linux/CHROMIUM.md SHA256 f2869d4f0b35abfb74622bbba7d0473d195b56b578c289f4bf1fa5bf9693a92c
+Notice: platform-guide:packaging/linux/CHROMIUM.md SHA256 113d26448829060a6108acb48c1c11a305064de7c187bc4048b13031172115ed
 Notice: platform-guide:packaging/linux/chromium-notices/PipeWire-LICENSE.txt SHA256 8909c319a7e27dbb33a15b9035f89ab3b7b2f6a12f8bcddc755206a8db1ada44
 Notice: platform-guide:packaging/linux/chromium-notices/S2-LICENSE.txt SHA256 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 Notice: platform-guide:packaging/linux/chromium-notices/S2-NOTICE.txt SHA256 5b5bb92c704c1efa680a62fedcbda2933355613d7d694190383773e49e5c1913
@@ -3483,8 +3483,8 @@ Membership: supplement:source-guide
 Scope: bundled
 Declared licence: Apache-2.0
 Evidence: bundled_notice
-Metadata: platform-guide:legal/SOURCE-GUIDE.md SHA256 16f661d4a6f773c73392398f88a3d16ab536da2343c25f647af3cd7f3ebd2d3f
-Notice: platform-guide:legal/SOURCE-GUIDE.md SHA256 16f661d4a6f773c73392398f88a3d16ab536da2343c25f647af3cd7f3ebd2d3f
+Metadata: platform-guide:legal/SOURCE-GUIDE.md SHA256 77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c
+Notice: platform-guide:legal/SOURCE-GUIDE.md SHA256 77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c
 
 ==============================================================================
 Windows only: WiX and MinGW-w64 runtime notices 3.14.1
@@ -3492,7 +3492,7 @@ Membership: supplement:windows-installer
 Scope: bundled
 Declared licence: MS-RL AND LicenseRef-MinGW-w64
 Evidence: bundled_notice
-Metadata: platform-guide:legal/SOURCE-GUIDE.md SHA256 16f661d4a6f773c73392398f88a3d16ab536da2343c25f647af3cd7f3ebd2d3f
+Metadata: platform-guide:legal/SOURCE-GUIDE.md SHA256 77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c
 Notice: platform-guide:packaging/windows/WiX-LICENSE.txt SHA256 dfdf2048787635215a6baf3b9d461dee89a2904d246787258a44f072a98d4786
 Notice: platform-guide:packaging/windows/WiX-SOURCE.txt SHA256 6591c9c1666da6865590fd3cd2a095a6a9f1bbd03b6be547a1c06ed1a311e0ec
 Notice: platform-guide:packaging/windows/MinGW-w64-runtime.txt SHA256 6d9584e2d10c2b7c55275309f63055622cf479396cdd81f0270b82cfb1074d1d
@@ -105274,6 +105274,67 @@ MIT License, as follows:
 
 
 ==============================================================================
+NOTICE TEXT SHA256 113d26448829060a6108acb48c1c11a305064de7c187bc4048b13031172115ed
+
+# Chromium in HACCU Desktop for Linux x86-64 and Windows via WSL
+
+Both the desktop DEB and the Windows installer’s WSL package include a private, unbranded Chromium 159.0.8154.107
+build. Chromium and its dependencies retain their own licences. See the
+accompanying `LICENSE` for Chromium's copyright, conditions and disclaimer,
+and `CREDITS.txt` for the browser's component notices and licence texts
+(also available in the browser at `chrome://credits/`).
+
+This browser uses Chromium's separate shared FFmpeg library (`libffmpeg.so`).
+See the **ffmpeg** entry in `CREDITS.txt`, including the GNU Lesser General
+Public License, version 2.1. This library is distinct from the application's
+standalone FFmpeg tool. An entry in Chromium's credits is not evidence that
+a particular codec is enabled.
+
+## Source and configuration
+
+- [Chromium 159.0.8154.107 source, including third_party/ffmpeg](https://commondatastorage.googleapis.com/chromium-browser-official/chromium-159.0.8154.107.tar.xz)
+  (SHA-256 `596d17a2623c3537a5972b8f61d511ab79d393ab34a27544e03dffc13c91a009`).
+- [Chromium FFmpeg revision 50888952b9399d6f95316f19916d1a8ba31765d5](https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/50888952b9399d6f95316f19916d1a8ba31765d5/).
+  The archive includes its build rules, generated configurations and notices.
+- The build uses upstream sources with Chromium FFmpeg branding, separate
+  FFmpeg linkage, proprietary codecs disabled and no HACCU source patches.
+  See the Linux browser build instructions in HACCU Desktop's
+  `BUILD-AND-RELEASE.md` for the pinned toolchain, build arguments and staging.
+
+## Additional acknowledgements
+
+This software is based in part on the work of the [FreeType Team](https://freetype.org/).
+
+This software is based in part on the work of the Independent JPEG Group.
+
+The LibTIFF component includes software developed by the University of
+California, Berkeley. This acknowledgement does not imply endorsement.
+
+The accompanying `supplemental` directory preserves upstream materials for
+additional inputs to this Linux build, including header dependencies:
+
+- libdrm: `libdrm-MIT.txt`.
+- S2 Geometry Library (Chromium's S2 CellId subset): `S2-NOTICE.txt` and
+  `S2-LICENSE.txt`. Chromium's source describes its adaptations in
+  `third_party/s2cellid/README.chromium`.
+- PipeWire: `PipeWire-LICENSE.txt`.
+- Khronos Vulkan Utility Libraries: `Vulkan-Utility-Libraries-LICENSE.md`;
+  the Apache License 2.0 text is also in `S2-LICENSE.txt`.
+
+The browser includes code under the GNU Library/Lesser General Public
+License (including WebKit and FFmpeg) and Mozilla Public License
+(including Hunspell and Symphonia). See `CREDITS.txt` and the corresponding
+source archive above for the applicable terms, source and upstream changes.
+Nothing in HACCU Desktop's terms restricts your rights under those licences,
+including modification for your own use and reverse engineering to debug
+those modifications.
+
+Chromium includes selected C files from Takuya Ooura's
+[2-dimensional FFT package](https://www.kurims.kyoto-u.ac.jp/~ooura/fft.html)
+(28 December 2006) for TensorFlow Lite.
+
+
+==============================================================================
 NOTICE TEXT SHA256 117da2af0d4ce0fe1c8e19b5cff9dcd806adf973d328d27b11d4448c4ff24f76
 
 MIT License
@@ -105555,58 +105616,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-
-==============================================================================
-NOTICE TEXT SHA256 16f661d4a6f773c73392398f88a3d16ab536da2343c25f647af3cd7f3ebd2d3f
-
-# HACCU Desktop — licences and corresponding source
-
-This notice download covers both standard packages. Linux includes Chromium.
-The Windows installer includes WiX and the MinGW-w64 helper, not Chromium.
-Entries for a platform do not imply those files are installed on the other.
-
-The companion directory **HACCU-Sources** belongs alongside the installers.
-Start with SHA256SUMS to check the files. You may use, modify and rebuild
-covered software under its own licence. Nothing in HACCU Desktop's terms
-restricts modification for your own use or reverse engineering to debug
-such changes under the applicable library licences.
-
-## Both packages
-
-- See LICENSE and NOTICE.md for first-party terms. The inventory identifies
-  the exact component versions and links each notice to its SHA-256 heading
-  in the text download. External models are not part of the installers.
-- The unmodified FFmpeg command used for transcription is Ubuntu
-  7:6.1.1-3ubuntu5 (GPL-2.0-or-later), not the Chromium shared library.
-  Its source, signature and Debian build files are in common/ffmpeg and
-  installed under /opt/local-llm-desktop/sources/ffmpeg in Linux or WSL.
-  On Ubuntu with the package build dependencies installed, extract with
-  dpkg-source -x ffmpeg_6.1.1-3ubuntu5.dsc and run dpkg-buildpackage -us -uc
-  in the extracted tree. The GPL and package copyright are included.
-- common/native includes the Mozilla Public License 2.0 source archives
-  for cssparser 0.35.0, cssparser-color 0.3.0 and the build dependency
-  cssparser-macros 0.6.1. Extract each .crate using tar -xzf.
-  Upstream: https://github.com/servo/rust-cssparser
-- NVIDIA CUDA runtime and cuBLAS libraries are application-only components.
-  The Apache licence does not extend to them. The NVIDIA CUDA Toolkit
-  licence, including its redistribution restrictions, is reproduced in
-  the notice bundle under licenses/CUDA-EULA.txt. The driver is not included.
-
-## Linux
-
-See linux/browser for Chromium 159.0.8154.107 source and build instructions,
-including Blink/WebKit, FFmpeg, Hunspell and Symphonia. The browser's
-LICENSE, CREDITS.txt and additional notices are also installed under
-/opt/local-llm-desktop/licenses/chromium. The upstream credits include
-cross-platform acknowledgements; not every named dependency ships here.
-
-## Windows
-
-See windows for the MinGW-w64 notices, Microsoft Reciprocal License and
-WiX 3.14.1 wrapper source archive. These are also supplied in the Windows
-installation directory. The Windows installer does not distribute Microsoft
-Edge, the WSL installer or the Ubuntu image.
 
 
 ==============================================================================
@@ -117971,6 +117980,58 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
+
+
+==============================================================================
+NOTICE TEXT SHA256 77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c
+
+# HACCU Desktop — licences and corresponding source
+
+This notice download covers both standard packages. Both include Chromium.
+The Windows installer includes WiX and the MinGW-w64 helper. Chromium runs inside WSL.
+Entries for a platform do not imply those files are installed on the other.
+
+The companion directory **HACCU-Sources** belongs alongside the installers.
+Start with SHA256SUMS to check the files. You may use, modify and rebuild
+covered software under its own licence. Nothing in HACCU Desktop's terms
+restricts modification for your own use or reverse engineering to debug
+such changes under the applicable library licences.
+
+## Both packages
+
+- See LICENSE and NOTICE.md for first-party terms. The inventory identifies
+  the exact component versions and links each notice to its SHA-256 heading
+  in the text download. External models are not part of the installers.
+- The unmodified FFmpeg command used for transcription is Ubuntu
+  7:6.1.1-3ubuntu5 (GPL-2.0-or-later), not the Chromium shared library.
+  Its source, signature and Debian build files are in common/ffmpeg and
+  installed under /opt/local-llm-desktop/sources/ffmpeg in Linux or WSL.
+  On Ubuntu with the package build dependencies installed, extract with
+  dpkg-source -x ffmpeg_6.1.1-3ubuntu5.dsc and run dpkg-buildpackage -us -uc
+  in the extracted tree. The GPL and package copyright are included.
+- common/native includes the Mozilla Public License 2.0 source archives
+  for cssparser 0.35.0, cssparser-color 0.3.0 and the build dependency
+  cssparser-macros 0.6.1. Extract each .crate using tar -xzf.
+  Upstream: https://github.com/servo/rust-cssparser
+- NVIDIA CUDA runtime and cuBLAS libraries are application-only components.
+  The Apache licence does not extend to them. The NVIDIA CUDA Toolkit
+  licence, including its redistribution restrictions, is reproduced in
+  the notice bundle under licenses/CUDA-EULA.txt. The driver is not included.
+
+## Chromium (Linux and Windows via WSL)
+
+See linux/browser for Chromium 159.0.8154.107 source and build instructions,
+including Blink/WebKit, FFmpeg, Hunspell and Symphonia. The browser's
+LICENSE, CREDITS.txt and additional notices are also installed under
+/opt/local-llm-desktop/licenses/chromium. The upstream credits include
+cross-platform acknowledgements; not every named dependency ships here.
+
+## Windows
+
+See windows for the MinGW-w64 notices, Microsoft Reciprocal License and
+WiX 3.14.1 wrapper source archive. These are also supplied in the Windows
+installation directory. The Windows installer does not distribute Microsoft
+Edge, the WSL installer or the Ubuntu image.
 
 
 ==============================================================================
@@ -136570,67 +136631,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-
-==============================================================================
-NOTICE TEXT SHA256 f2869d4f0b35abfb74622bbba7d0473d195b56b578c289f4bf1fa5bf9693a92c
-
-# Chromium in HACCU Desktop for Linux x86-64
-
-The Linux desktop package includes a private, unbranded Chromium 159.0.8154.107
-build. Chromium and its dependencies retain their own licences. See the
-accompanying `LICENSE` for Chromium's copyright, conditions and disclaimer,
-and `CREDITS.txt` for the browser's component notices and licence texts
-(also available in the browser at `chrome://credits/`).
-
-This browser uses Chromium's separate shared FFmpeg library (`libffmpeg.so`).
-See the **ffmpeg** entry in `CREDITS.txt`, including the GNU Lesser General
-Public License, version 2.1. This library is distinct from the application's
-standalone FFmpeg tool. An entry in Chromium's credits is not evidence that
-a particular codec is enabled.
-
-## Source and configuration
-
-- [Chromium 159.0.8154.107 source, including third_party/ffmpeg](https://commondatastorage.googleapis.com/chromium-browser-official/chromium-159.0.8154.107.tar.xz)
-  (SHA-256 `596d17a2623c3537a5972b8f61d511ab79d393ab34a27544e03dffc13c91a009`).
-- [Chromium FFmpeg revision 50888952b9399d6f95316f19916d1a8ba31765d5](https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/50888952b9399d6f95316f19916d1a8ba31765d5/).
-  The archive includes its build rules, generated configurations and notices.
-- The build uses upstream sources with Chromium FFmpeg branding, separate
-  FFmpeg linkage, proprietary codecs disabled and no HACCU source patches.
-  See the Linux browser build instructions in HACCU Desktop's
-  `BUILD-AND-RELEASE.md` for the pinned toolchain, build arguments and staging.
-
-## Additional acknowledgements
-
-This software is based in part on the work of the [FreeType Team](https://freetype.org/).
-
-This software is based in part on the work of the Independent JPEG Group.
-
-The LibTIFF component includes software developed by the University of
-California, Berkeley. This acknowledgement does not imply endorsement.
-
-The accompanying `supplemental` directory preserves upstream materials for
-additional inputs to this Linux build, including header dependencies:
-
-- libdrm: `libdrm-MIT.txt`.
-- S2 Geometry Library (Chromium's S2 CellId subset): `S2-NOTICE.txt` and
-  `S2-LICENSE.txt`. Chromium's source describes its adaptations in
-  `third_party/s2cellid/README.chromium`.
-- PipeWire: `PipeWire-LICENSE.txt`.
-- Khronos Vulkan Utility Libraries: `Vulkan-Utility-Libraries-LICENSE.md`;
-  the Apache License 2.0 text is also in `S2-LICENSE.txt`.
-
-The browser includes code under the GNU Library/Lesser General Public
-License (including WebKit and FFmpeg) and Mozilla Public License
-(including Hunspell and Symphonia). See `CREDITS.txt` and the corresponding
-source archive above for the applicable terms, source and upstream changes.
-Nothing in HACCU Desktop's terms restricts your rights under those licences,
-including modification for your own use and reverse engineering to debug
-those modifications.
-
-Chromium includes selected C files from Takuya Ooura's
-[2-dimensional FFT package](https://www.kurims.kyoto-u.ac.jp/~ooura/fft.html)
-(28 December 2006) for TensorFlow Lite.
 
 
 ==============================================================================

@@ -105,7 +105,7 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
       try { await composition.services.projectsRag.cleanupCurrentReplayEpoch({ nativeClean: true }); }
       catch (error) { recordFailure("replay", error); replayClean = false; }
     }
-    try { await assertSearchBrowserSettled(app.dataRoot, { final: true, windowsHost: process.env.MIRA_WINDOWS_BROWSER_HOST, windowsDataRoot: process.env.MIRA_WINDOWS_BROWSER_DATA_ROOT }); } catch (error) { recordFailure("search", error); }
+    try { await assertSearchBrowserSettled(app.dataRoot, { final: true }); } catch (error) { recordFailure("search", error); }
     let aliasesClean = !aliases;
     if (failures.length === 0 && nativeClean && aliases) {
       try { await (local ? local.releaseAliases() : aliases.dispose()); aliasesClean = true; } catch (error) { recordFailure("aliases", error); }

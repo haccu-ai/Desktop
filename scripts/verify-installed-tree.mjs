@@ -45,7 +45,7 @@ export async function verifyInstalledTree(root,{allowCandidate=false}={}) {
   if(manifest.schema!=='mira-installed-files-v1'||! /^[0-9a-f]{40}$/.test(manifest.source)||typeof manifest.candidate!=='boolean'||manifest.candidate&&!allowCandidate)throw Error('MIRA_RELEASE_IDENTITY_INVALID');
   if(JSON.stringify(await inventoryTree(root))!==JSON.stringify(manifest.files))throw Error('MIRA_INSTALLED_INVENTORY_CHANGED');
   if(manifest.files.some(f=>/\.gguf$|(^|\/)\.git(\/|$)|^runtime\//i.test(f.path)))throw Error('MIRA_PACKAGE_PRIVATE_OR_MODEL_DATA');
-  for(const path of ['src/services/web/linux-search-session.mjs','src/services/web/linux-login-return.py','src/launcher.mjs','build/phase2-supervisor/bin/mira-process-supervisor','node/bin/node','bin/ffmpeg','licenses/Node.js-LICENSE','licenses/FFmpeg-copyright'])if(!manifest.files.some(f=>f.path===path))throw Error('MIRA_INSTALLED_INPUT_MISSING');
+  for(const path of ['browser/chromium','src/services/web/linux-search-session.mjs','src/services/web/linux-login-return.py','src/launcher.mjs','build/phase2-supervisor/bin/mira-process-supervisor','node/bin/node','bin/ffmpeg','licenses/Node.js-LICENSE','licenses/FFmpeg-copyright'])if(!manifest.files.some(f=>f.path===path))throw Error('MIRA_INSTALLED_INPUT_MISSING');
   const metadata=await readProductMetadata(root);if(metadata.packageVersion!==manifest.version)throw Error('MIRA_RELEASE_VERSION_MISMATCH');
   await verifyInstalledVendorArtifacts({repoRoot:root});await resolveMediaToolArtifact(root);const legal=await generateNotices(root,{check:true});
   // External user-selected weights are not shipped by this package. Preserve

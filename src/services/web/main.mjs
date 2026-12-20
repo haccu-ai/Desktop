@@ -71,8 +71,8 @@ export async function main() {
     const z = deps.requirePublic("zod/v4");
     if (!env.MIRA_WEB_BROWSER_ROOT?.startsWith("/")) fail("MIRA_WEB_ENV_INVALID");
     const session = createSearchSession({
-      dataRoot:env.MIRA_WEB_BROWSER_ROOT, hostRoot:env.MIRA_WINDOWS_BROWSER_HOST,
-      windowsDataRoot:env.MIRA_WINDOWS_BROWSER_DATA_ROOT, repoRoot:fileURLToPath(new URL('../../../',import.meta.url))
+      dataRoot:env.MIRA_WEB_BROWSER_ROOT,
+      repoRoot:fileURLToPath(new URL('../../../',import.meta.url))
     });
     const browserSearch = createSystemBrowserSearch(session);
     owners.push(browserSearch);

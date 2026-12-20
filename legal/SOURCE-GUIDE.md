@@ -1,7 +1,7 @@
 # HACCU Desktop — licences and corresponding source
 
-This notice download covers both standard packages. Linux includes Chromium.
-The Windows installer includes WiX and the MinGW-w64 helper, not Chromium.
+This notice download covers both standard packages. Both include Chromium.
+The Windows installer includes WiX and the MinGW-w64 helper. Chromium runs inside WSL.
 Entries for a platform do not imply those files are installed on the other.
 
 The companion directory **HACCU-Sources** belongs alongside the installers.
@@ -31,7 +31,7 @@ such changes under the applicable library licences.
   licence, including its redistribution restrictions, is reproduced in
   the notice bundle under licenses/CUDA-EULA.txt. The driver is not included.
 
-## Linux
+## Chromium (Linux and Windows via WSL)
 
 See linux/browser for Chromium 159.0.8154.107 source and build instructions,
 including Blink/WebKit, FFmpeg, Hunspell and Symphonia. The browser's

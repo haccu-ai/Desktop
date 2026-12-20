@@ -11,7 +11,7 @@ const guide='legal/SOURCE-GUIDE.md';
 const linux='packaging/linux/',win='packaging/windows/';
 const groups=[
   ['source-guide','Source locations and component terms','1','Apache-2.0',[guide]],
-  ['linux-browser','Linux only: Chromium and component credits','159.0.8154.107','BSD-3-Clause AND LicenseRef-Chromium-Components',
+  ['linux-browser','Linux and Windows (WSL): Chromium and component credits','159.0.8154.107','BSD-3-Clause AND LicenseRef-Chromium-Components',
     ['build/browser-input/LICENSE','build/browser-input/CREDITS.txt',linux+'CHROMIUM.md',
       ...['PipeWire-LICENSE.txt','S2-LICENSE.txt','S2-NOTICE.txt','Vulkan-Utility-Libraries-LICENSE.md','libdrm-MIT.txt'].map(f=>linux+'chromium-notices/'+f)]],
   ['windows-installer','Windows only: WiX and MinGW-w64 runtime notices','3.14.1','MS-RL AND LicenseRef-MinGW-w64',

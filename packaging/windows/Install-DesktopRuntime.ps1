@@ -156,7 +156,7 @@ try {
     $result.detail = $_.Exception.Message
     if ($result.detail -match '^([a-z0-9_]+):') { $result.failure_code = $Matches[1] }
     else { $result.failure_code = "windows_wsl_install_failed" }
-    if ($result.failure_code -match '^(wsl_missing|wsl_update_required|wsl_reboot_required|wsl2_virtualization_unavailable|windows_edge_unavailable)$') {
+    if ($result.failure_code -match '^(wsl_missing|wsl_update_required|wsl_reboot_required|wsl2_virtualization_unavailable)$') {
         $result.status = "blocked"
     }
 }

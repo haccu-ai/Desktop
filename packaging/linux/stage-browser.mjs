@@ -2,7 +2,7 @@ import { cp, lstat, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { sha256 } from '../../scripts/linux-package-receipt.mjs';
 
-// Private Linux amd64 fallback only. The pin covers all resources and notices.
+// Linux amd64 browser for desktop and WSL search. The pin covers all resources and notices.
 const archive = 'chromium-159.0.8154.107-linux-x64.tar.gz';
 const digest = '01368634999a18983216f5e557133bed5da2cc30aa4a52feb160282ad16effeb';
 const dependencies = [
@@ -11,7 +11,7 @@ const dependencies = [
   'libasound2t64', 'libcups2t64', 'libxcomposite1', 'libxdamage1', 'libxrandr2', 'libxkbcommon0'
 ];
 
-export async function stageBrowser(root, stage, app, run) {
+export async function stageBrowser(root, stage, app, run, { desktop = true } = {}) {
   const scratch = await mkdtemp(join(root, 'build/browser-'));
   try {
     const input = join(root, 'build/browser-input', archive);
@@ -43,8 +43,10 @@ export async function stageBrowser(root, stage, app, run) {
       await cp(join(root, 'packaging/linux/chromium-notices', name),
         join(app, 'licenses/chromium/supplemental', name));
     }
-    await mkdir(join(stage, 'etc/apparmor.d'), {recursive:true});
-    await cp(join(root, 'packaging/linux/haccu-chromium'), join(stage, 'etc/apparmor.d/haccu-chromium'));
+    if (desktop) {
+      await mkdir(join(stage, 'etc/apparmor.d'), {recursive:true});
+      await cp(join(root, 'packaging/linux/haccu-chromium'), join(stage, 'etc/apparmor.d/haccu-chromium'));
+    }
     return dependencies.join(', ');
   } finally {
     await rm(scratch, {recursive:true, force:true});

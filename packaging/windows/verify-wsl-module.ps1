@@ -49,7 +49,7 @@ $edgeMissing = Invoke-DesktopRuntimePreflight `
     -RequiredFreeBytes 0 `
     -EdgeResolver { return $null } `
     -WslExeAvailable $false
-Assert-Contract ($edgeMissing.classification.failure_code -eq "windows_edge_unavailable") "Edge prerequisite classification"
+Assert-Contract ($edgeMissing.classification.failure_code -eq "wsl_missing" -and $edgeMissing.classification.edge_status -eq "not_required") "No Edge prerequisite"
 
 $wslMissing = Invoke-DesktopRuntimePreflight `
     -InstallationRoot $env:TEMP `
@@ -71,7 +71,7 @@ $ready = Invoke-DesktopRuntimePreflight `
     -InstallationRoot $env:TEMP `
     -RequiredFreeBytes 0 `
     -CommandRunner $runner `
-    -EdgeResolver { return "C:\fixture\msedge.exe" }
+    -EdgeResolver { throw "Edge must not be probed" }
 Assert-Contract ($ready.classification.status -eq "pass") "injectable ready preflight"
 Assert-Contract ($ready.classification.distro_status -eq "absent") "absent runtime classification"
 

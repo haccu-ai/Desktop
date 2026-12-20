@@ -19,11 +19,11 @@ $result = [ordered]@{
     detail = $null
     preflight = [ordered]@{ status="not_run"; detail=$null }
     linux = [ordered]@{ status="not_run"; detail=$null }
-    edge = [ordered]@{ status="not_run"; detail=$null }
+    window = [ordered]@{ status="not_run"; detail=$null }
     shutdown = [ordered]@{ status="not_run"; detail=$null }
 }
 $linuxProcess = $null
-$edgeProcess = $null
+$windowProcess = $null
 $runtime = $null
 $ownsDistro = $false
 $reconnectOnly = $false
@@ -36,62 +36,36 @@ function Write-LaunchResult {
     [IO.File]::WriteAllText($LaunchLogPath, (([pscustomobject]$result | ConvertTo-Json -Depth 12) + "`n"), $utf8NoBom)
 }
 
-# Only the process we launched may receive the early close. The existing
-# finally block still joins WSL and checks shutdown receipts.
-function Wait-DesktopWindow($edge, $linux, $identity) {
-    $notice = Join-Path $InstallationRoot ("logs\exit-" + ([guid]$identity).ToString())
-    $requested = $false
-    while (-not $edge.HasExited -and ($null -eq $linux -or -not $linux.HasExited)) {
-        if (-not $requested -and [IO.File]::Exists($notice)) {
-            try {
-                $edge.Refresh()
-                if (-not $edge.HasExited) { $requested = $edge.CloseMainWindow() }
-            } catch [System.InvalidOperationException] { if (-not $edge.HasExited) { throw } }
-        }
-        Start-Sleep -Milliseconds 150
-    }
-    if ([IO.File]::Exists($notice)) { Remove-Item -LiteralPath $notice -ErrorAction SilentlyContinue }
-}
-function Get-ApplicationWindowSize {
-    param($WorkArea)
-    # Mirror desktop-window.mjs and fitFirstRunSize: navigation, page, chrome.
-    # Saved width/height are never restored.
-    $width = 288 + 900 + 32
-    $height = 850
-    if ($WorkArea -and $WorkArea.Width -gt 0 -and $WorkArea.Height -gt 0) {
-        $w = [int][Math]::Floor([double]$WorkArea.Width)
-        $h = [int][Math]::Floor([double]$WorkArea.Height)
-        $width = [Math]::Min($width, [Math]::Min($w, [Math]::Max(640, $w - 96)))
-        $height = [Math]::Min($height, [Math]::Min($h, [Math]::Max(600, $h - 96)))
-    }
-    "--window-size=$width,$height"
-    if ($WorkArea -and $WorkArea.Width -gt 0 -and $WorkArea.Height -gt 0) {
-        $x = [int][Math]::Floor([double]$WorkArea.Left + ($w - $width) / 2)
-        $y = [int][Math]::Floor([double]$WorkArea.Top + ($h - $height) / 2)
-        "--window-position=$x,$y"
-    }
+# The Linux entrypoint is the single-instance arbiter: with its lock held it only
+# touches the lock to notify the owner and exits. It is never given a runtime to
+# start here beyond that, and no other command runs in the guest.
+function Start-DesktopLinuxApplication {
+    param([string[]]$Environment = @())
+    $arguments = @("-d", $configuration.distroId, "-u", $configuration.runtimeUser, "--")
+    if ($Environment.Count) { $arguments += @("env") + $Environment }
+    $arguments += "/usr/bin/local-llm-desktop"
+    $startInfo = [Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = "wsl.exe"
+    $startInfo.Arguments = ConvertTo-DesktopRuntimeArgumentString $arguments
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $startInfo
+    [void]$process.Start()
+    return $process
 }
 
-function Open-ApplicationWindow {
-    param([Parameter(Mandatory = $true)][string]$Url)
-    $workArea = $null
-    try {
-        Add-Type -AssemblyName PresentationFramework
-        # WPF reports logical units, matching Edge even on a scaled desktop.
-        $workArea = [Windows.SystemParameters]::WorkArea
-    } catch {}
-    $additionalArguments = @(Get-ApplicationWindowSize $workArea)
-    if (-not [string]::IsNullOrWhiteSpace($env:LOCAL_LLM_BROWSER_DEBUG_PORT)) {
-        $debugPort = 0
-        if (-not [int]::TryParse($env:LOCAL_LLM_BROWSER_DEBUG_PORT, [ref]$debugPort) -or $debugPort -lt 1 -or $debugPort -gt 65535) {
-            throw "windows_browser_debug_port_invalid: The optional browser debugging port is invalid"
-        }
-        $additionalArguments += "--remote-debugging-port=$debugPort"
-    }
-    return Start-DesktopRuntimeEdgeApp `
-        -Url ([uri]$Url) `
-        -ProfileDirectory (Join-Path $InstallationRoot "edge-profile") `
-        -AdditionalArguments $additionalArguments
+# The WSLg window is a presentation hint only; ownership never depends on it.
+function Wait-DesktopWslWindow($linux, [int]$Seconds) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
+    do {
+        $window = $null
+        try { $window = Get-DesktopWslWindow } catch {}
+        if ($null -ne $window) { return $window }
+        if ($null -ne $linux -and $linux.HasExited) { return $null }
+        Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $deadline)
+    return $null
 }
 
 # The main thread can block in preflight or WSL. Give WPF its own STA and
@@ -278,13 +252,10 @@ try {
     if (-not $firstLaunch) {
         $duplicateLaunch = $true
         $launchGuard.Dispose()
-        # Only the unique Edge app for this installation in our session.
-        # During startup there may be no window yet; the owner opens it.
+        # A duplicate must never start a guest, even if the first is closing.
         try {
-            . (Join-Path $PSScriptRoot "windows-window-owner.ps1")
-            $profilePath = Join-Path ([IO.Path]::GetFullPath($InstallationRoot)) "edge-profile"
-            $owner = Get-MiraWindowOwner -ProfileDirectory $profilePath -Unique
-            [void]$owner.Reclaim()
+            $active = Get-DesktopWslWindow
+            if ($active) { [void]([MiraWindowOwner]::new($active.MainWindowHandle)).Reclaim() }
         } catch { Write-Verbose "Desktop activation unavailable" }
         exit 0
     }
@@ -329,104 +300,73 @@ try {
     # Ownership was established above. Secure storage before any app/IPC write.
     Protect-DesktopRuntimeStorage -InstallationRoot $InstallationRoot
 
-    $running = Get-RunningApplicationRuntime
-    if ($null -ne $running) {
-        $reconnectOnly = $true
-        $runtime = $running.runtime
-        $result.linux.status = "pass"
-        $result.linux.detail = "Reusing the running Linux application"
-        $edgeProcess = Open-ApplicationWindow -Url $running.url
-        Close-DesktopRuntimeStartupIndicator $indicator
-        $result.edge.status = "pass"
-        $result.edge.detail = "Microsoft Edge app window opened for the running application"
-        $result.status = "pass"
-        $result.detail = "Application window is open"
-        Write-LaunchResult
-        if ($SetupWindowPath) { [IO.File]::WriteAllText($SetupWindowPath, [string]$edgeProcess.Id) }
-        Wait-DesktopWindow $edgeProcess $null $runtime.incarnationId
-        $result.detail = "Reconnected application window closed"
-    } else {
-        $launchStartedUtc = [DateTime]::UtcNow.AddSeconds(-2)
-        $arguments = @(
-            "-d", $configuration.distroId,
-            "-u", $configuration.runtimeUser,
-            "--", "env",
-            "MIRA_WINDOWS_USER_HOME=$(ConvertTo-DesktopRuntimeLinuxPath $env:USERPROFILE)",
-            "MIRA_WINDOWS_BROWSER_HOST=$(ConvertTo-DesktopRuntimeLinuxPath $PSScriptRoot)",
-            "MIRA_WINDOWS_BROWSER_DATA_ROOT=$(ConvertTo-DesktopRuntimeLinuxPath $InstallationRoot)",
-            "MIRA_SEARCH_RECOVERY_POWERSHELL=$(ConvertTo-DesktopRuntimeLinuxPath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'))",
-            "LOCAL_LLM_NO_BROWSER=1",
-            "LOCAL_LLM_EXTERNAL_BROWSER=1",
-            "LOCAL_LLM_DATA_DIR=$($configuration.dataRoot)",
-            "/usr/bin/local-llm-desktop", "--no-browser"
-        )
-        $startInfo = [Diagnostics.ProcessStartInfo]::new()
-        $startInfo.FileName = "wsl.exe"
-        $startInfo.Arguments = ConvertTo-DesktopRuntimeArgumentString $arguments
-        $startInfo.UseShellExecute = $false
-        $startInfo.CreateNoWindow = $true
-        $linuxProcess = [Diagnostics.Process]::new()
-        $linuxProcess.StartInfo = $startInfo
-        [void]$linuxProcess.Start()
-        $result.linux.status = "starting"
-        $result.linux.detail = "Linux application process started"
+    # The entrypoint decides ownership: an existing owner is only notified (the
+    # process exits at once and the loop below reconnects), otherwise it starts.
+    $display = Invoke-DesktopRuntimeWslCommand -Arguments @('-d',$configuration.distroId,'-u',$configuration.runtimeUser,'--','/usr/bin/test','-S','/tmp/.X11-unix/X0')
+    if ($display.exit_code -ne 0) { throw "wsl_gui_unavailable: WSL graphical applications are unavailable" }
+    $launchStartedUtc = [DateTime]::UtcNow.AddSeconds(-2)
+    # Read only the current user's app preference. Missing key follows Windows' light default.
+    $appsLight = Get-ItemPropertyValue -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction SilentlyContinue
+    $linuxProcess = Start-DesktopLinuxApplication @(
+        "MIRA_WINDOWS_DARK=$(if ($null -ne $appsLight -and $appsLight -eq 0) { '1' } else { '0' })",
+        "MIRA_WINDOWS_USER_HOME=$(ConvertTo-DesktopRuntimeLinuxPath $env:USERPROFILE)",
+        "MIRA_WINDOWS_BROWSER_HOST=$(ConvertTo-DesktopRuntimeLinuxPath $PSScriptRoot)",
+        "MIRA_WINDOWS_BROWSER_DATA_ROOT=$(ConvertTo-DesktopRuntimeLinuxPath $InstallationRoot)",
+        "MIRA_SEARCH_RECOVERY_POWERSHELL=$(ConvertTo-DesktopRuntimeLinuxPath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'))",
+        "MIRA_BROWSER_EXECUTABLE=/opt/local-llm-desktop/browser/chromium",
+        "LOCAL_LLM_DATA_DIR=$($configuration.dataRoot)"
+    )
+    $result.linux.status = "starting"
+    $result.linux.detail = "Linux application process started"
 
-        $deadline = [DateTime]::UtcNow.AddSeconds(120)
-        while ([DateTime]::UtcNow -lt $deadline) {
-            if ($linuxProcess.HasExited) {
-                $running = Get-RunningApplicationRuntime
-                if ($null -ne $running) {
-                    $reconnectOnly = $true
-                    $runtime = $running.runtime
-                    break
-                }
-                throw "windows_wsl_application_start_failed: The Linux application stopped during startup"
-            }
-            $running = Get-RunningApplicationRuntime -IncludeBlocked
+    $running = $null
+    $deadline = [DateTime]::UtcNow.AddSeconds(120)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        if ($linuxProcess.HasExited) {
+            $running = Get-RunningApplicationRuntime
             if ($null -ne $running) {
-                $candidateStartedAt = [DateTimeOffset]::MinValue
-                if ([DateTimeOffset]::TryParse(($running.runtime.startedAt -as [string]), [ref]$candidateStartedAt) -and $candidateStartedAt.UtcDateTime -ge $launchStartedUtc) {
-                    $runtime = $running.runtime
-                    break
-                }
+                $reconnectOnly = $true
+                $runtime = $running.runtime
+                break
             }
-            Start-Sleep -Milliseconds 500
+            throw "windows_wsl_application_start_failed: The Linux application stopped during startup"
         }
-        if ($null -eq $runtime) { throw "windows_wsl_application_start_timeout: The application did not publish its local startup address" }
-        $result.linux.status = "pass"
-        $result.linux.detail = if ($reconnectOnly) { "Reusing the running Linux application" } else { "Linux application startup endpoint is ready" }
-
-        $windowUrl = $running.url
-        $edgeProcess = Open-ApplicationWindow -Url $windowUrl
-        Close-DesktopRuntimeStartupIndicator $indicator
-        $result.edge.status = "pass"
-        $result.edge.detail = "Microsoft Edge app window opened"
-        $result.status = "pass"
-        $result.detail = "Application window is open"
-        Write-LaunchResult
-        if ($SetupWindowPath) { [IO.File]::WriteAllText($SetupWindowPath, [string]$edgeProcess.Id) }
-
-        Wait-DesktopWindow $edgeProcess $linuxProcess $runtime.incarnationId
-        if ($linuxProcess.HasExited -and -not $edgeProcess.HasExited -and -not $reconnectOnly) {
-            [void]$edgeProcess.CloseMainWindow()
-            if (-not $edgeProcess.WaitForExit(3000)) { Stop-Process -Id $edgeProcess.Id -Force -ErrorAction SilentlyContinue }
+        $running = Get-RunningApplicationRuntime -IncludeBlocked
+        if ($null -ne $running) {
+            $candidateStartedAt = [DateTimeOffset]::MinValue
+            if ([DateTimeOffset]::TryParse(($running.runtime.startedAt -as [string]), [ref]$candidateStartedAt) -and $candidateStartedAt.UtcDateTime -ge $launchStartedUtc) {
+                $runtime = $running.runtime
+                break
+            }
         }
-        $result.detail = if ($reconnectOnly) { "Reconnected application window closed" } else { "Application closed cleanly" }
+        Start-Sleep -Milliseconds 500
     }
+    if ($null -eq $runtime) { throw "windows_wsl_application_start_timeout: The application did not publish its local startup address" }
+    $result.linux.status = "pass"
+    $result.linux.detail = if ($reconnectOnly) { "Reusing the running Linux application" } else { "Linux application startup endpoint is ready" }
+
+    $windowProcess = Wait-DesktopWslWindow $(if ($reconnectOnly) { $null } else { $linuxProcess }) $(if ($reconnectOnly) { 10 } else { 30 })
+    Close-DesktopRuntimeStartupIndicator $indicator
+    $result.window.status = if ($null -ne $windowProcess) { "pass" } else { "not_observed" }
+    $result.window.detail = if ($null -ne $windowProcess) { "WSLg application window observed" } else { "The WSLg application window was not observed" }
+    if (!$windowProcess -and !$reconnectOnly -and $linuxProcess.HasExited) { throw "windows_wsl_application_start_failed: The Linux application stopped during startup" }
+    $result.status = "pass"
+    $result.detail = if ($null -ne $windowProcess) { "Application window is open" } else { "Application is running" }
+    Write-LaunchResult
+    if ($SetupWindowPath -and $null -ne $windowProcess) { [IO.File]::WriteAllText($SetupWindowPath, [string]$windowProcess.Id) }
+
+    if (-not $reconnectOnly) { $linuxProcess.WaitForExit() }
+    $result.detail = if ($reconnectOnly) { "Reconnected to the running application" } else { "Application closed cleanly" }
 } catch {
     $result.status = "fail"
     $result.detail = Protect-DesktopRuntimeLogText $_.Exception.Message
     if ($result.detail -match '^([a-z0-9_]+):') { $result.failure_code = $Matches[1] }
     else { $result.failure_code = "windows_wsl_launch_failed" }
-    if ($null -ne $edgeProcess -and -not $edgeProcess.HasExited) {
-        [void]$edgeProcess.CloseMainWindow()
-        if (-not $edgeProcess.WaitForExit(3000)) { Stop-Process -Id $edgeProcess.Id -Force -ErrorAction SilentlyContinue }
-    }
 } finally {
     Close-DesktopRuntimeStartupIndicator $indicator
     $closingIndicator = $null
     if ($ownsDistro -and -not $reconnectOnly) {
-        if ($null -ne $edgeProcess) { $closingIndicator = Show-DesktopRuntimeStartupIndicator -ShuttingDown }
+        if ($null -ne $linuxProcess -and -not $linuxProcess.HasExited) { $closingIndicator = Show-DesktopRuntimeStartupIndicator -ShuttingDown }
         if ($null -ne $runtime -and $null -ne $linuxProcess -and -not $linuxProcess.HasExited) {
             Request-ApplicationExit ($runtime.progressUrl -as [string]) ($runtime.incarnationId -as [string])
             Request-ApplicationExit ($runtime.publicUrl -as [string]) ($runtime.incarnationId -as [string])

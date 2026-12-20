@@ -37,7 +37,8 @@ export const buildMcpConfiguration = ({ root, dataRoot, canonicalNode, applicati
   // bound values must not be removed again by env -u when the parent had a
   // same-named variable. No Documents authority or arbitrary parent secret.
   const webEnv = { ...sharedEnv, MIRA_WEB_BROWSER_ROOT: join(dataRoot, "web-browser") };
-  for (const key of ["DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "MIRA_BROWSER_EXECUTABLE", "MIRA_WINDOWS_BROWSER_HOST", "MIRA_WINDOWS_BROWSER_DATA_ROOT", "WSL_INTEROP"]) if (process.env[key]) webEnv[key] = process.env[key];
+  for (const key of ["DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "MIRA_BROWSER_EXECUTABLE"]) if (process.env[key]) webEnv[key] = process.env[key];
+  if (process.env.MIRA_WINDOWS_BROWSER_HOST) webEnv.MIRA_BROWSER_EXECUTABLE = join(applicationRoot, "browser", "chromium");
   const webUnset = unsets(parentEnvironmentKeys.filter(key => !Object.hasOwn(webEnv, key)), [...EXPLICIT_REMOVALS, ...DOCUMENT_KEYS, ...tmpdirRemoval()]);
   return { mcpServers: {
     web: entry(join(applicationRoot, "src", "services", "web", "main.mjs"), webEnv, webUnset),

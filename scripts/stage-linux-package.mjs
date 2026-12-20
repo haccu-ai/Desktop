@@ -52,7 +52,7 @@ await mkdir(join(app,'build/phase2-supervisor/bin'),{recursive:true});await cp(v
 // immutable program directories must be traversable by ordinary users. File
 // modes/symlink bytes remain exactly as their vendor manifests specify.
 async function publicDirectories(path){for(const entry of await readdir(path,{withFileTypes:true})){if(entry.isDirectory())await publicDirectories(join(path,entry.name));}await chmod(path,0o755);}
-const browserDepends = desktop ? ', ' + await stageBrowser(root, stage, app, run) : '';
+const browserDepends = ', ' + await stageBrowser(root, stage, app, run, { desktop });
 await publicDirectories(app);
 const choices = JSON.parse(await readFile(join(root,"config/installation-choices.json"),"utf8"));
 const values={...Object.fromEntries(Object.entries(choices).map(([key,text])=>["CHOICE_"+key.toUpperCase(),text])),...linuxControlFields(metadata,desktop),COPYRIGHT_HOLDER:metadata.copyrightHolder,PRODUCT_DISPLAY_NAME:metadata.displayName,RELEASE_LABEL_LOWER:metadata.releaseSlug};

@@ -17,4 +17,4 @@ The initial Windows distribution uses the verified Linux application inside an o
 
 Download the complete bundled notices: </_runtime/legal/third-party-notices>
 
-The Windows wrapper also carries HACCU Desktop’s small existing native Job supervisor for its Edge search window. Its GCC runtime notice and Runtime Library Exception are included in the generated notice bundle and the wrapper’s MinGW-runtime-copyright file. This is browser process control; inference remains in the Linux/WSL runtime.
+The Windows wrapper also carries HACCU Desktop’s small existing native Job supervisor for legacy Windows browser support. Its GCC runtime notice and Runtime Library Exception are included in the generated notice bundle and the wrapper’s MinGW-runtime-copyright file. This is browser process control; inference remains in the Linux/WSL runtime.

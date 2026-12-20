@@ -8,7 +8,9 @@ const helper = fileURLToPath(new URL('./startup-splash.py', import.meta.url));
 
 export function startStartupSplash({ noBrowser, closing = false, env = process.env, platform = process.platform, kernel = release(), launch = spawn }) {
   if (noBrowser || platform !== 'linux' || !(env.DISPLAY || env.WAYLAND_DISPLAY)) return null;
-  if (env.MIRA_WINDOWS_BROWSER_HOST || env.WSL_INTEROP || env.WSL_DISTRO_NAME || /microsoft/i.test(kernel)) return null;
+  // The Windows bootstrap covers startup. The Linux UI owns its shutdown.
+  if (!(closing && env.MIRA_WINDOWS_BROWSER_HOST) &&
+      (env.MIRA_WINDOWS_BROWSER_HOST || env.WSL_INTEROP || env.WSL_DISTRO_NAME || /microsoft/i.test(kernel))) return null;
   let child;
   try {
     child = launch('/usr/bin/python3', ['-I', helper, closing ? 'HACCU is closing down…' : 'HACCU is starting up…'], { stdio: ['pipe', 'ignore', 'ignore'], shell: false });
