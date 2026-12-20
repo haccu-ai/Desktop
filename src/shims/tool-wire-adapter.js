@@ -16,12 +16,6 @@
   const pathOf = input => { const url = new URL(input instanceof Request ? input.url : input, location.href); return url.origin === location.origin ? url.pathname : ''; };
   const signalOf = (input, init) => init?.signal || (input instanceof Request ? input.signal : undefined);
   const headersOf = (input, init) => { const h = new Headers(input instanceof Request ? input.headers : undefined); new Headers(init?.headers).forEach((v,k) => h.set(k,v)); return h; };
-  function timing(headers) {
-    const rawValue = headers.get('x-stock-mcp-timeout-ms');
-    const value = rawValue === null ? 300000 : Number(rawValue);
-    if (!Number.isSafeInteger(value) || value <= 0 || !Number.isSafeInteger(now() + value + 60000)) throw new Error('Invalid tool timeout');
-    return value;
-  }
   async function boundedText(stream) {
     if (!stream) return '';
     const reader = stream.getReader(), chunks = []; let size = 0;
@@ -99,7 +93,7 @@
     if (!existing) provisional++;
     let run = existing, response, cleanup = () => {};
     try {
-      const timeout = existing?.timeout ?? timing(headers);
+      const timeout = existing?.timeout ?? parser.timing(headers, now);
       if (existing) current(existing,signal); else signal?.throwIfAborted();
       const request = await bodyOf(input,init);
       if (existing) current(existing,signal); else signal?.throwIfAborted();
@@ -113,6 +107,7 @@
         // C-R7: the original wire identity stays run.conversationId; the browser facts are separate.
         browserConversationId:snapshot?.conversationId ?? null, triggerUserId:snapshot?.triggerUserId ?? null,
         segmentPath:segmentPathOf(snapshot), segmentId:null, coordinatorId:null};
+      if (!existing) run.canSteer = response.headers.get('x-mira-steering') === 'tool-boundary';
       runs.set(token,run); cleanup = attachAbort(run,signal); current(run,signal);
       // C-R7: the response's segment identity and live metadata precede the pump.
       run.segmentId = response.headers.get('x-mira-stream-id');
@@ -264,6 +259,9 @@
   const safeReads = new Set(['web_search_web','documents_read_document','documents_list_documents','search_project_sources']);
   // Stock requests one permission at a time, even for same-name calls.
   // Keep only the current card identity. This grants no execution authority.
+  globalThis.__miraCanSteer = (chat, assistant) => [...runs.values()].some(run =>
+    run.canSteer && !run.retired && !run.controller.signal.aborted && run.browserConversationId === chat &&
+    run.segmentPath.outputAssistantId === (typeof assistant === "number" ? "n:" : "s:") + assistant);
   const hostCards = new Map();
   globalThis.__miraPendingHostCall = (chat, name) => {
     const card = hostCards.get(chat);
@@ -367,7 +365,7 @@
         }
         // C-R7: capture the live browser path before issuing the first continuation POST.
         if (typeof turnPath?.captureContinuation !== 'function') { retire(run, 'browser_turn_path_missing'); throw new Error('Browser turn path missing'); }
-        const livePath = await turnPath.captureContinuation({ browserConversationId: run.browserConversationId, previousAssistantId: run.segmentPath.outputAssistantId,
+        const livePath = await turnPath.captureContinuation({ wireId: run.conversationId, browserConversationId: run.browserConversationId, previousAssistantId: run.segmentPath.outputAssistantId,
           triggerUserId: run.triggerUserId, calls: group.map(({id,name,args}) => ({id,name,arguments:args})), messages: payload.messages, signal: requestSignal });
         current(run, requestSignal);
         payload.__mira_live_browser_path_v1 = livePath;

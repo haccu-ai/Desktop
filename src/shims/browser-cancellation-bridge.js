@@ -10,6 +10,10 @@
   function store(row){write([...read().filter(old=>!(old.conversationId===row.conversationId&&(old.triggerUserId===row.triggerUserId||row.outputAssistantId!==null&&old.outputAssistantId===row.outputAssistantId))),row]);}
   function remember(snapshot){
     if(!snapshot)return;
+    // A late abort listener may still hold the original submission snapshot.
+    const owner = [...requests.values()].find(row => row.original?.snapshotId === snapshot.snapshotId &&
+      row.browserId === snapshot.conversationId && row.steered);
+    if (owner) snapshot = owner.snapshot;
     const user=snapshot.nodes.find(node=>node.id===snapshot.triggerUserId);
     if(user)store({conversationId:snapshot.conversationId,snapshotId:snapshot.snapshotId,triggerUserId:user.id,
       outputAssistantId:snapshot.outputAssistantId,userSha256:user.requestMessageSha256});
@@ -57,12 +61,20 @@
     },
     bind(capability,snapshot,resume=false){
       const row=capabilities.get(capability);if(!row)throw Error('MIRA_BROWSER_REQUEST_INVALID');
-      row.browserId=snapshot.conversationId;row.snapshot=snapshot;
+      row.browserId=snapshot.conversationId;row.snapshot=snapshot;row.original=snapshot;
       for(const [id,old] of requests)if(old!==row&&old.browserId===row.browserId)requests.delete(id);
       const pending=read().find(old=>old.conversationId===snapshot.conversationId&&
         (old.outputAssistantId===snapshot.outputAssistantId||old.outputAssistantId===null&&old.triggerUserId===snapshot.triggerUserId));
       if(row.signal.aborted||!resume&&pending?.userSha256===null){remember(snapshot);row.controller.abort(new DOMException('Stopped by user','AbortError'));}
       else if(pending)write(read().filter(old=>old.outputAssistantId!==snapshot.outputAssistantId));
+    },
+    steer(wireId, path, digest){
+      const row=requests.get(wireId);
+      if(!row || row.browserId!==path.conversationId || row.original?.triggerUserId!==path.triggerUserId)return;
+      const id=path.steering.id;
+      row.steered=true;
+      row.snapshot={conversationId:path.conversationId,snapshotId:path.snapshotId,triggerUserId:id,
+        outputAssistantId:path.outputAssistantId,nodes:[{id,requestMessageSha256:digest}]};
     },
     async stop(id,activeId){
       const owned=[...requests.values()].reverse().find(row=>row.wireId===id||matches(id,row.browserId));

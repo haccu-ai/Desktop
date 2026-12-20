@@ -229,6 +229,7 @@ export function createConversationHttp({ conversation, continuity, hostShield, a
         wireId, conversationId: browserConversationId, personas, body, media, stockMcpTimeout,
       }, signal, subject => actions.run("access_capture", subject, signal,
         action => hostShield.captureConversationAccess(action, subject)));
+      if (capability.canSteer) res.setHeader("x-mira-steering", "tool-boundary");
       await attachAndStart(req, res, capability);
     } finally {
       // R03-I: remove the disconnect listeners once handoff/attachment

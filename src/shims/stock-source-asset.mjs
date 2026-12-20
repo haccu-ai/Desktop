@@ -35,9 +35,10 @@ export function createStockSourceAsset(bytes,recipe,options={}) {
       },
     });
   }
-  if (!Buffer.isBuffer(bytes) || !["mira-stock-source-bridge-v4","mira-stock-source-bridge-v6","mira-stock-source-bridge-v7","mira-stock-source-bridge-v8","mira-stock-source-bridge-v9","mira-stock-source-bridge-v10","mira-stock-source-bridge-v11","mira-stock-source-bridge-v12","mira-stock-source-bridge-v13","mira-stock-source-bridge-v14","mira-stock-source-bridge-v15","mira-stock-source-bridge-v16","mira-stock-source-bridge-v17","mira-stock-source-bridge-v18","mira-stock-source-bridge-v19","mira-stock-source-bridge-v20","mira-stock-source-bridge-v21","mira-stock-source-bridge-v22","mira-stock-source-bridge-v23","mira-stock-source-bridge-v24"].includes(recipe.schema) || hash(bytes)!==recipe.stockSha256 ||
+  const expected = bridgeReplacementCount(recipe.schema);
+  if (!Buffer.isBuffer(bytes) || !expected || hash(bytes)!==recipe.stockSha256 ||
     !/^\/_app\/immutable\/bundle\.[A-Za-z0-9_-]+\.js$/.test(recipe.stockPath) ||
-    !Array.isArray(recipe.replacements) || recipe.replacements.length!==(recipe.schema==="mira-stock-source-bridge-v24"?53:recipe.schema==="mira-stock-source-bridge-v23"?49:recipe.schema==="mira-stock-source-bridge-v22"?48:recipe.schema==="mira-stock-source-bridge-v21"?47:recipe.schema==="mira-stock-source-bridge-v20"?46:recipe.schema==="mira-stock-source-bridge-v19"?45:recipe.schema==="mira-stock-source-bridge-v18"?43:recipe.schema==="mira-stock-source-bridge-v17"?41:recipe.schema==="mira-stock-source-bridge-v16"?39:recipe.schema==="mira-stock-source-bridge-v15"?36:recipe.schema==="mira-stock-source-bridge-v14"?30:recipe.schema==="mira-stock-source-bridge-v13"?29:recipe.schema==="mira-stock-source-bridge-v12"?25:recipe.schema==="mira-stock-source-bridge-v11"?24:recipe.schema==="mira-stock-source-bridge-v10"?22:recipe.schema==="mira-stock-source-bridge-v9"?20:recipe.schema==="mira-stock-source-bridge-v8"?19:recipe.schema==="mira-stock-source-bridge-v7"?18:recipe.schema==="mira-stock-source-bridge-v6"?17:12)) invalid();
+    !Array.isArray(recipe.replacements) || recipe.replacements.length!==expected) invalid();
   let source=bytes.toString("utf8");
   for (const {before,after} of recipe.replacements) source=once(source,before,after);
   const body=Buffer.from(source);
@@ -54,4 +55,19 @@ export function createStockSourceAsset(bytes,recipe,options={}) {
       return once(text,'url:"'+recipe.stockPath.slice(1)+'",revision:null','url:"'+path.slice(1)+'",revision:null');
     },
   });
+}
+
+// One compatibility table for the presentation loader and the recipe verifier.
+// v5 has an independent precompiled overlay and is not a substitution recipe.
+const counts = new Map([
+  ["mira-stock-source-bridge-v4", 12], ["mira-stock-source-bridge-v6", 17], ["mira-stock-source-bridge-v7", 18],
+  ["mira-stock-source-bridge-v8", 19], ["mira-stock-source-bridge-v9", 20], ["mira-stock-source-bridge-v10", 22],
+  ["mira-stock-source-bridge-v11", 24], ["mira-stock-source-bridge-v12", 25], ["mira-stock-source-bridge-v13", 29],
+  ["mira-stock-source-bridge-v14", 30], ["mira-stock-source-bridge-v15", 36], ["mira-stock-source-bridge-v16", 39],
+  ["mira-stock-source-bridge-v17", 41], ["mira-stock-source-bridge-v18", 43], ["mira-stock-source-bridge-v19", 45],
+  ["mira-stock-source-bridge-v20", 46], ["mira-stock-source-bridge-v21", 47], ["mira-stock-source-bridge-v22", 48],
+  ["mira-stock-source-bridge-v23", 49], ["mira-stock-source-bridge-v24", 53], ["mira-stock-source-bridge-v25", 62]
+]);
+export function bridgeReplacementCount(schema) {
+  return counts.get(schema);
 }

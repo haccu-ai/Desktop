@@ -1,5 +1,6 @@
 // Presentation is pinned independently of the inference runtime. These are
 // unchanged vendor UI assets from the frozen contract's original vendor build.
+import { bridgeReplacementCount } from "./stock-source-asset.mjs";
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -16,7 +17,7 @@ export async function readFrozenUiPresentation(repoRoot, recipe) {
   const manifest = JSON.parse(bytes);
   const source = manifest?.source;
   if (manifest.schema !== "mira-frozen-ui-presentation-v1" || source?.component !== "llama-runtime-linux-x86_64-cuda" ||
-      !hex(source.artifactId) || source.artifactId !== recipe.vendorArtifact || !["mira-stock-source-bridge-v4","mira-stock-source-bridge-v6","mira-stock-source-bridge-v7","mira-stock-source-bridge-v8","mira-stock-source-bridge-v9","mira-stock-source-bridge-v10","mira-stock-source-bridge-v11","mira-stock-source-bridge-v12","mira-stock-source-bridge-v13","mira-stock-source-bridge-v14","mira-stock-source-bridge-v15","mira-stock-source-bridge-v16","mira-stock-source-bridge-v17","mira-stock-source-bridge-v18","mira-stock-source-bridge-v19","mira-stock-source-bridge-v20","mira-stock-source-bridge-v21","mira-stock-source-bridge-v22","mira-stock-source-bridge-v23","mira-stock-source-bridge-v24"].includes(recipe.schema) ||
+      !hex(source.artifactId) || source.artifactId !== recipe.vendorArtifact || !bridgeReplacementCount(recipe.schema) ||
       source.rootSha256 !== recipe.rootSha256 || source.stockSha256 !== recipe.stockSha256 || source.serviceWorkerSha256 !== recipe.serviceWorkerSha256 ||
       !Array.isArray(manifest.assets) || !manifest.assets.length || manifest.assets.length > 150) invalid();
   const root = join(repoRoot, "vendor/ui-frozen", source.artifactId);

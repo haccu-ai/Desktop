@@ -169,3 +169,18 @@ export function publishCompletedTurn({ operation, session, manager, completed })
   (session.assertSettlement ?? session.assertCurrent)();
   return finishTurnProjection(manager, completed);
 }
+
+// Only the Pi-persisted user entry can anchor the browser's intervening
+// instruction. Never infer it from assistant output or a later turn.
+export function steeringRow(record, own, parentId, entryMessage, rowMessages) {
+  const { id, text } = record.spanSteering;
+  const first = own[0];
+  const content = first?.role === "user" && entryMessage(first.id)?.content;
+  if (!Array.isArray(content) || content.length !== 1 || content[0].type !== "text" ||
+      content[0].text !== text || own.slice(1).some(item => item.role === "user"))
+    throw bridgeError("MIRA_STREAM_ROW_INVALID");
+  const message = Object.freeze({ role:"user", content:text });
+  const row = browserRow({message, id, parentId, kind:"user", snapshotId:record.segmentSnapshotId, semanticAnchorId:first.id});
+  rowMessages.set(row, {message});
+  return row;
+}

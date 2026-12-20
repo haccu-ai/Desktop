@@ -188,7 +188,7 @@ export function createSubmissions({ dataRoot, repoRoot, incarnation, assertIncar
       return undefined;
     };
     const cancel = (reason) => cancelCoordinator(aggregate, reason);
-    return Object.freeze({ stream: aggregate.stream, start, cancel });
+    return Object.freeze({ stream: aggregate.stream, start, cancel, canSteer: canSteer(aggregate) });
   }
 
   // ---- sequential dispatch at start: pending -> prompt -> drain -> outcome ----
@@ -459,6 +459,9 @@ export function createSubmissions({ dataRoot, repoRoot, incarnation, assertIncar
     }
   }
 
+  // A single active speaker owns the entire tool round. Never fan a
+  // steering instruction out to a different speaker or a historical replay.
+  const canSteer = aggregate => aggregate.records.length === 1 && aggregate.intake.requestedMode === "user";
   // ---- continuation / cancellation / acknowledgement (C-R14 delegates) ----
   async function prepareContinuation(request) {
     admissionOpen();
@@ -467,6 +470,7 @@ export function createSubmissions({ dataRoot, repoRoot, incarnation, assertIncar
     const entry = [...ledger.values()].find((candidate) => candidate.aggregate.browserTurnToken === turnToken);
     const aggregate = entry?.aggregate;
     if (!aggregate || aggregate.intake.wireId !== wireId) throw fail("MIRA_SUBMISSION_CONTINUATION_STALE");
+    if (body.__mira_live_browser_path_v1?.steering && !canSteer(aggregate)) throw fail("MIRA_TOOL_PATH_INVALID");
     // Full T04/C-R7 validation reserves the group's sole continuation sink first.
     let prepared;
     try {
@@ -500,6 +504,7 @@ export function createSubmissions({ dataRoot, repoRoot, incarnation, assertIncar
           snapshotId: prepared.metadata.snapshotId,
           outputAssistantId: prepared.metadata.outputAssistantId,
           receiptParentId: prepared.metadata.receiptParentId,
+          steering: prepared.metadata.steering,
           tools: Object.freeze(prepared.metadata.tools ?? []),
         });
         Promise.resolve(handoff.commitResults?.(prepared)).catch((cause) => aggregate.markCleanupDebt(cause));

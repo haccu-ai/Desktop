@@ -9,7 +9,7 @@ import { rememberConferenceDelta, rememberConferenceTool } from "./conference-ro
 import { randomUUID } from "node:crypto";
 import { readTurnProjections } from "./turn-projection.mjs";
 import {
-  personaHeading, assistantBrowserMessage, browserRow, createRowMinter,
+  steeringRow, personaHeading, assistantBrowserMessage, browserRow, createRowMinter,
   publishPendingTurn, publishCompletedTurn, assistantDeltaChunks, stockTerminalChunk,
 } from "./stream-projection.mjs";
 
@@ -221,6 +221,9 @@ export   function completeSpan(aggregate, record, final, deps) {
     // and open the next segment's pending under the result boundary.
     const cont = aggregate.currentSegment;
     record.spanIndex += 1;
+    // Steering belongs to the span being opened; the span just completed above
+    // was built before this capture and never sees it.
+    record.spanSteering = cont.steering ?? null;
     record.spanMessageStart = record.bridge.persisted.length;
     record.segmentSnapshotId = cont.snapshotId;
     record.segmentOutputRowId = cont.outputAssistantId;
@@ -230,6 +233,7 @@ export   function completeSpan(aggregate, record, final, deps) {
     record.pendingEntryId = publishPendingTurn({ operation: record.operation, session: record.admission, manager: record.manager,
       pending: { targetIdentity: record.route.target.identity, turnId: randomUUID(), conversationId: aggregate.intake.conversationId, personaId: record.personaId, mode: "next-turn",
         snapshotId: cont.snapshotId, basePiEntryId: own.at(-1).id, baseBrowserAnchorId: record.pendingBaseBrowserAnchorId } });
+    if (record.spanSteering) record.session.steer(record.operation, record.spanSteering.text);
   }
 
   // Row chains advance monotonically from the pending base anchor; the
@@ -262,9 +266,14 @@ export   function buildSpanRows(aggregate, record, own, outcome, compositeMessag
       rows.push(userRow);
       parentId = userRow.id;
     }
+    if (record.spanSteering) {
+      const row = steeringRow(record, own, parentId, entryMessage, deps.rowMessages);
+      rows.push(row);
+      parentId = row.id;
+    }
     for (const item of own) {
       if (hiddenNativeEntry(record, item.id)) continue;
-      if (intake.requestedMode === "user" && record.spanIndex === 0 && item.role === "user") continue;
+      if (item.role === "user" && (record.spanSteering || intake.requestedMode === "user" && record.spanIndex === 0)) continue;
       if (item.role === "assistant") {
         const source = visibleNativeMessage(record, item.id, entryMessage(item.id));
         if (["error", "aborted"].includes(source?.stopReason) || emptyAnswer(source, record.hasTools)) continue;

@@ -87,6 +87,7 @@ export async function createProductSession({ modelRuntime, cwd, agentDir, sessio
     }
     return aborting;
   }
+  let steeringOwner;
   function run(action) {
     assertCurrent();
     if (pending.size || !session.isIdle || session.isCompacting || session.isBashRunning) fail("MIRA_PRODUCT_SESSION_BUSY");
@@ -98,7 +99,13 @@ export async function createProductSession({ modelRuntime, cwd, agentDir, sessio
         const result = await action(operation);
         assertCurrent(); operation.assertCurrent(); operation.signal.throwIfAborted();
         return result;
-      } finally { stream.setNativeCompactionActive(false); }
+      } finally {
+        if (steeringOwner === operation) {
+          steeringOwner = undefined;
+          session.agent.clearSteeringQueue();
+        }
+        stream.setNativeCompactionActive(false);
+      }
     });
     track(work); operation.track(work); return work;
   }
@@ -125,6 +132,17 @@ export async function createProductSession({ modelRuntime, cwd, agentDir, sessio
     prompt(text, options = {}, local) {
       if (typeof local !== "boolean") fail("MIRA_PRODUCT_PRESENTATION_INVALID");
       return run((operation) => scoped(operation, "prompt", local, () => session.prompt(text, { ...options, expandPromptTemplates: false })));
+    },
+    // Synchronous Pi core API: enqueue literal text before the tool-result
+    // callback returns. No slash expansion, second run or async preflight gap.
+    steer(operation, text) {
+      assertCurrent();
+      operation.assertCurrent();
+      operation.signal.throwIfAborted();
+      if (conversation.operationAccess.requireCurrent() !== operation || !session.isStreaming || !pending.size)
+        fail("MIRA_PRODUCT_SESSION_BUSY");
+      steeringOwner = operation;
+      session.agent.steer({ role: "user", content: [{type:"text", text}], timestamp: Date.now() });
     },
     answerHandoff(content, local) {
       return run(operation => scoped(operation,"prompt",local,() => session.sendCustomMessage({

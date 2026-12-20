@@ -170,5 +170,11 @@
       },
     });
   }
-  globalThis.__miraToolWireParser = Object.freeze({ limits, canonical, parseJson, normalizeCall, complete, createReader });
+  function timing(headers, now) {
+    const rawValue = headers.get('x-stock-mcp-timeout-ms');
+    const value = rawValue === null ? 300000 : Number(rawValue);
+    if (!Number.isSafeInteger(value) || value <= 0 || !Number.isSafeInteger(now() + value + 60000)) throw new Error('Invalid tool timeout');
+    return value;
+  }
+  globalThis.__miraToolWireParser = Object.freeze({ timing, limits, canonical, parseJson, normalizeCall, complete, createReader });
 })();

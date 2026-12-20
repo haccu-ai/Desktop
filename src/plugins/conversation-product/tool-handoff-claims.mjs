@@ -21,7 +21,10 @@ const SNAPSHOT_ID = /^[A-Za-z0-9_-]{22}$/u;
 const IMAGE_MIME = /^image\/[a-z0-9.+-]+$/iu;
 const DATA_URI = /^data:([^;,]+);base64,([A-Za-z0-9+/]*={0,2})$/u;
 const PATH_KEYS = ["conversationId", "messagesSha256", "outputAssistantId", "previousAssistantId", "receiptParentId", "snapshotId", "tools", "triggerUserId", "version"];
+const STEERING_PATH_KEYS = [...PATH_KEYS, "steering"].sort();
 const ROW_KEYS = ["id", "parentId", "toolCallId"];
+const STEERING_KEYS = ["id", "text"];
+const MAX_STEERING_CHARS = 16384;
 
 // ---- strict JSON / canonicalization (T02) ----
 export function assertStrictJson(value, depth = 0) {
@@ -101,7 +104,7 @@ const validEncodedId = (value) => typeof value === "string" && ENCODED_ID.test(v
 // ---- T04/C-R7 closed continuation metadata ----
 export function validateLivePath(coord, metadata, callsCount) {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)
-    || !isDeepStrictEqual(Object.keys(metadata).sort(), PATH_KEYS)) throw fail("MIRA_TOOL_PATH_INVALID", 400);
+    || !isDeepStrictEqual(Object.keys(metadata).sort(), "steering" in metadata ? STEERING_PATH_KEYS : PATH_KEYS)) throw fail("MIRA_TOOL_PATH_INVALID", 400);
   let size;
   try { size = Buffer.byteLength(canonicalizeRfc8785(metadata), "utf8"); }
   catch { throw fail("MIRA_TOOL_PATH_INVALID", 400); }
@@ -129,7 +132,19 @@ export function validateLivePath(coord, metadata, callsCount) {
     if (row.parentId !== expectedParent) throw fail("MIRA_TOOL_PATH_INVALID", 400);
     if (row.id === metadata.outputAssistantId) throw fail("MIRA_TOOL_PATH_INVALID", 400);
   }
-  if (metadata.receiptParentId !== metadata.tools[metadata.tools.length - 1].id
+  const lastToolId = metadata.tools[metadata.tools.length - 1].id;
+  let expectedReceiptParent = lastToolId;
+  if ("steering" in metadata) {
+    const steering = metadata.steering;
+    if (!steering || typeof steering !== "object" || Array.isArray(steering)
+      || !isDeepStrictEqual(Object.keys(steering).sort(), STEERING_KEYS)
+      || typeof steering.id !== "string" || !validEncodedId(steering.id)
+      || typeof steering.text !== "string" || !steering.text.trim() || steering.text.length > MAX_STEERING_CHARS
+      || ids.has(steering.id) || steering.id === metadata.outputAssistantId
+      || steering.id === metadata.previousAssistantId || steering.id === metadata.triggerUserId) throw fail("MIRA_TOOL_PATH_INVALID", 400);
+    expectedReceiptParent = steering.id;
+  }
+  if (metadata.receiptParentId !== expectedReceiptParent
     || ids.has(metadata.outputAssistantId) || metadata.outputAssistantId === metadata.previousAssistantId) throw fail("MIRA_TOOL_PATH_INVALID", 400);
   return undefined;
 }

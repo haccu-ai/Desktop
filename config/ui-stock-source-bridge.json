@@ -1,9 +1,9 @@
 {
-  "schema": "mira-stock-source-bridge-v24",
+  "schema": "mira-stock-source-bridge-v25",
   "vendorArtifact": "1f1a42e5a7260f936ff07c0d444333d8b26e7832ca4e4c2b90533c0734a77cee",
   "stockPath": "/_app/immutable/bundle.CyiVVdYB.js",
   "stockSha256": "f80a4011053a2d5abbe339c61a9e7508c12233c9ff2f71c7d4224e7a39c1d00c",
-  "servedSha256": "3601b4f151757940493b0ff4ea6deac82f1284abe7f37f239a06f014b4992ef3",
+  "servedSha256": "7f0deb54678edfe6671b413455d746f30d9fd339555d2a562114a90a1aac044e",
   "replacements": [
     {
       "before": "function VWt(t){return e=>{Fh(e,\"element\",r=>{if(r.tagName===\"img\"&&r.properties?.src){",
@@ -216,6 +216,42 @@
     {
       "before": "s=an.config,o=e?sr.props.modelSupportsVision(e):!1;let l=!!s.pdfAsImage&&o",
       "after": "s=an.config,o=globalThis.__miraMediaCapabilities.current().vision;let l=!!s.pdfAsImage&&o"
+    },
+    {
+      "before": "async function m(){if(!E(d).trim()&&a().length===0||r()||E(u)||!E(s)?.checkModelSelected())return;",
+      "after": "async function m(){if(!E(d).trim()&&a().length===0||r()||E(u)||Sn.hasPendingMessage(pt.activeConversation?.id)||!E(s)?.checkModelSelected())return;"
+    },
+    {
+      "before": "if(n&&Yl.isRunning(n.id)){Yl.injectSteeringMessage(n.id,e,r);return}if(n&&this.isChatLoadingInternal(n.id))",
+      "after": "if(n&&(Yl.isRunning(n.id)||this.isChatLoadingInternal(n.id)))"
+    },
+    {
+      "before": "consumePendingMessage(e){const r=this.pendingMessages.get(e);",
+      "after": "async miraSendPending(e){if(pt.activeConversation?.id!==e||Yl.isRunning(e)||this.isChatLoadingInternal(e))return;const r=this.consumePendingMessage(e);if(r)await this.sendMessage(r.content,r.extras)}consumePendingMessage(e){const r=this.pendingMessages.get(e);"
+    },
+    {
+      "before": "const A=Yl.consumePendingSteeringMessage(p);A&&await this.sendMessage(A.content,A.extras);return",
+      "after": "if(!C.signal.aborted&&!Yl.getSession(p)?.lastError)await this.miraSendPending(p);return"
+    },
+    {
+      "before": "const L=this.consumePendingMessage(p);L&&await this.sendMessage(L.content,L.extras)",
+      "after": "if(!C.signal.aborted)await this.miraSendPending(p)"
+    },
+    {
+      "before": "if(Du(x)){b();const R=this.consumePendingMessage(p);R&&this.sendMessage(R.content,R.extras);return}",
+      "after": "if(Du(x)){b();return}"
+    },
+    {
+      "before": "onSendImmediately:()=>Sn.abortCurrentFlow(E(y)),onEdit:(A,R)=>Sn.injectPendingMessage",
+      "after": "get sendBlocked(){return Sn.isChatLoadingInternal(E(y))||Yl.isRunning(E(y))},onSendImmediately:()=>Sn.miraSendPending(E(y)),onEdit:(A,R)=>Sn.injectPendingMessage"
+    },
+    {
+      "before": "tooltip:\"Send immediately\",get onclick(){return e.onSendImmediately}",
+      "after": "tooltip:\"Send immediately\",get disabled(){return e.sendBlocked},get onclick(){return e.onSendImmediately}"
+    },
+    {
+      "before": "createAssistantMessage:async()=>{u=\"\",d=\"\";const x=await on.createMessageBranch",
+      "after": "createAssistantMessage:async()=>{u=\"\",d=\"\";const q=this.getPendingMessageContent(p);if(q?.trim()&&q.length<=16384&&!this.getPendingMessageExtras(p)?.length&&!C.signal.aborted&&pt.activeConversation?.id===p&&globalThis.__miraCanSteer?.(p,l)){this.consumePendingMessage(p);const z=await on.createMessageBranch({children:[],content:q,convId:p,role:Cr.USER,timestamp:Date.now(),toolCalls:\"\",type:rp.TEXT},g);g=z.id;this.setChatStreaming(p,\"\",g,o);if(pt.activeConversation?.id===p)pt.addMessageToActive(z)}const x=await on.createMessageBranch"
     }
   ],
   "rootSha256": "66908d5e58b869a72e35f7d4b70fd4be29f88774659e1f6220037eb4cf1f4efa",

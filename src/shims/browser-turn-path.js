@@ -11,6 +11,7 @@
   const ENCODED_ID = /^(?:s:.+|n:(?:0|[1-9][0-9]*))$/u;
   const MAX_ID_BYTES = 512;
   const MAX_CALLS = 128;
+  const MAX_STEERING_CHARS = 16384;
   const MAX_METADATA_BYTES = 1048576;
   const RECEIPT_PATH = "/_runtime/browser/pi-correlation/receipt";
   const ACK_WINDOW_MS = 5000;
@@ -116,28 +117,44 @@
       // pending assistant, then the tool rows in reverse, then the assistant.
       const rows = [];
       let row = await getInTx(tx, "messages", conversation.currNode);
-      for (let i = 0; i <= calls.length + 1; i += 1) {
+      // One optional plain user row (native steering) may sit between the last
+      // tool row and the pending assistant; detected by role at depth 1.
+      let total = calls.length + 2;
+      for (let i = 0; i < total; i += 1) {
         if (!plainObject(row)) throw fail("MIRA_BROWSER_PATH_ROWS");
+        if (i === 1 && row.role === "user") total += 1;
         // Vendor rows carry raw IDs; the C-R7 wire domain is the existing
         // s:/n: encoding of those raw values, so every comparison here runs
         // on the encoded form while key lookups stay on the raw parent.
-        const rowId = encodeRowId(row.id), parentId = i <= calls.length ? encodeRowId(row.parent) : null;
+        const last = i === total - 1;
+        const rowId = encodeRowId(row.id), parentId = last ? null : encodeRowId(row.parent);
         if (row.convId !== browserConversationId || !validEncodedId(rowId)
-          || (i <= calls.length && !validEncodedId(parentId))) throw fail("MIRA_BROWSER_PATH_ROWS");
+          || (!last && !validEncodedId(parentId))) throw fail("MIRA_BROWSER_PATH_ROWS");
         for (const seen of rows) if (seen.id === rowId) throw fail("MIRA_BROWSER_PATH_ROWS");
-        rows.push({ id: rowId, parent: parentId, role: row.role, content: row.content, toolCalls: row.toolCalls, toolCallId: row.toolCallId, children: row.children });
-        if (i === calls.length + 1) break;
+        rows.push({ id: rowId, parent: parentId, role: row.role, content: row.content, toolCalls: row.toolCalls, toolCallId: row.toolCallId, children: row.children, extra: row.extra });
+        if (last) break;
         row = await getInTx(tx, "messages", row.parent);
       }
+      const steered = rows.length === calls.length + 3;
       const pending = rows[0];
-      const toolRows = rows.slice(1, 1 + calls.length).reverse();
-      const preceding = rows[1 + calls.length];
+      const steerRow = steered ? rows[1] : null;
+      const offset = steered ? 2 : 1;
+      const toolRows = rows.slice(offset, offset + calls.length).reverse();
+      const preceding = rows[offset + calls.length];
       const childLinked = (item, id) => Array.isArray(item.children) && item.children.some((child) => encodeRowId(child) === id);
+      const lastTool = toolRows[toolRows.length - 1];
+      const afterLastTool = steerRow ?? pending;
+      if (steerRow && (steerRow.role !== "user" || steerRow.id === triggerUserId
+        || typeof steerRow.content !== "string" || !steerRow.content.trim() || steerRow.content.length > MAX_STEERING_CHARS
+        || steerRow.toolCalls || steerRow.toolCallId
+        || !(steerRow.extra === undefined || steerRow.extra === null || (Array.isArray(steerRow.extra) && !steerRow.extra.length))
+        || steerRow.parent !== lastTool.id || pending.parent !== steerRow.id
+        || !childLinked(steerRow, pending.id))) throw fail("MIRA_BROWSER_PATH_ROWS");
       if (pending.role !== "assistant" || pending.content !== "" || pending.toolCalls
         || preceding.role !== "assistant" || preceding.id !== previousAssistantId
         || toolRows.some((item, index) => item.role !== "tool" || item.toolCallId !== calls[index].id
           || item.parent !== (index === 0 ? previousAssistantId : toolRows[index - 1].id)
-          || !childLinked(item, index === calls.length - 1 ? pending.id : toolRows[index + 1].id)
+          || !childLinked(item, index === calls.length - 1 ? afterLastTool.id : toolRows[index + 1].id)
           || !childLinked(preceding, toolRows[0].id))) throw fail("MIRA_BROWSER_PATH_ROWS");
       if (!deepEqual(normalizeRowCalls(preceding), calls)) throw fail("MIRA_BROWSER_PATH_ROWS");
       // The supplied messages must end with that exact assistant group and one
@@ -154,13 +171,19 @@
         previousAssistantId,
         tools: toolRows.map((item, index) => ({ id: item.id, parentId: index === 0 ? previousAssistantId : toolRows[index - 1].id, toolCallId: item.toolCallId })),
         outputAssistantId: pending.id,
-        receiptParentId: toolRows[toolRows.length - 1].id,
+        receiptParentId: steerRow ? steerRow.id : lastTool.id,
         messagesSha256: "",
       };
+      if (steerRow) metadata.steering = { id: steerRow.id, text: steerRow.content };
       const canonical = canonicalize(messages);
       metadata.messagesSha256 = await sha256Hex(canonical);
       signal?.throwIfAborted();
       if (utf8(canonicalize(metadata)) > MAX_METADATA_BYTES) throw fail("MIRA_BROWSER_PATH_TOO_LARGE");
+      if (steerRow) {
+        const digest = await sha256Hex(canonicalize({role:"user", content:steerRow.content}));
+        signal?.throwIfAborted();
+        globalThis.__miraBrowserCancellation?.steer?.(request.wireId, metadata, digest);
+      }
       return Object.freeze(metadata);
     } finally {
       db.close();
