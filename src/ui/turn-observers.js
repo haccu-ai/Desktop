@@ -1,4 +1,4 @@
-import { readDefaultAccessMode } from "./access.js";
+import { readShieldMode } from "./access.js";
 
 export function bindTurnObservers({
   earlyBridge, threadsUi, projectsUi, personasUi, model, reasoning, access,
@@ -11,7 +11,7 @@ export function bindTurnObservers({
       reasoningProfile: reasoning()?.currentMode() || "medium",
       activeProjectId: projectsUi.currentId(),
       rosterIds: personasUi.activeIds(projectsUi.currentId()),
-      accessMode: access()?.currentMode() || readDefaultAccessMode(),
+      accessMode: access()?.currentMode() || readShieldMode(),
       existingProjectIds: projectsUi.list().map((project) => project.id),
       modelIdentity: modelResolution?.state === "ready" ? modelResolution.identity : null
     };
@@ -22,7 +22,6 @@ export function bindTurnObservers({
     enterProjectConversation?.(context.activeProjectId);
     await projectsUi.ensureSubmissionMembership(conversationId, context.activeProjectId, getApi(), signal);
     await personasUi.ensureSubmissionSelection(conversationId, context.activeProjectId, context.rosterIds || [], getApi(), signal);
-    access()?.rememberConversationMode(conversationId, context.accessMode);
   });
   earlyBridge?.setHistoryChangedObserver(async (conversationId) => {
     for (const delay of [25, 50, 100, 200, 400, 800, 1000]) {

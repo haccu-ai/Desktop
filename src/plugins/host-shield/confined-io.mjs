@@ -1,10 +1,19 @@
 import { constants } from "node:fs";
-import { open, readdir, lstat, link, mkdir, rename, unlink } from "node:fs/promises";
+import { open, readdir, lstat, link, mkdir, realpath, rename, unlink } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { readConfinedFile, HOST_READ_MAXIMUM_BYTES } from "./confined-read.mjs";
 import { markerAncestor, resolveExistingTarget, resolveWriteTarget } from "./location-policy.mjs";
 
 const error = (code) => Object.assign(new Error(code), { code, status: 403 });
+// Check the descriptor we actually acquired, not just the pathname that was
+// approved before open. A moved parent must not redirect a subsequent write.
+async function assertBound(policy, handle, expected) {
+  if (!policy.fileScope) return;
+  const path = await realpath(`/proc/self/fd/${handle.fd}`);
+  if (path !== expected || policy.scopeForPath(path).state !== "included" || await markerAncestor(policy,path))
+    throw error("HOST_SCOPE_DENIED");
+}
 export async function listHost({ policy, path, lease }) {
   lease.assertCurrent();
   const target = await resolveExistingTarget(policy, path);
@@ -19,6 +28,7 @@ export async function listHost({ policy, path, lease }) {
     const current = await handle.stat({ bigint: true });
     if (current.dev !== target.stat.dev || current.ino !== target.stat.ino)
       throw error("HOST_SCOPE_DENIED");
+    await assertBound(policy, handle, target.canonicalPath);
     const rows = await readdir(`/proc/self/fd/${handle.fd}`, { withFileTypes: true }),
       visible = [];
     let truncated = false;
@@ -52,6 +62,13 @@ export async function readHost({ policy, path, maxBytes = 1024 * 1024, offset, l
   const target = await resolveExistingTarget(policy, path);
   if (!target.stat.isFile()) throw error("HOST_SCOPE_DENIED");
   const handle = await open(target.canonicalPath, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    await assertBound(policy, handle, target.canonicalPath);
+    if (policy.fileScope && target.stat.nlink > 1n) throw error("HOST_SCOPE_DENIED");
+  } catch (cause) {
+    await handle.close();
+    throw cause;
+  }
   return readConfinedFile(
     {
       handle,
@@ -79,6 +96,8 @@ export async function writeHost({ policy, path, content, overwrite = false, leas
     constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
   );
   try {
+    let expected = target.canonicalPath;
+    await assertBound(policy, parent, expected);
     for (const component of target.missingParents) {
       lease.assertCurrent();
       if (
@@ -86,6 +105,7 @@ export async function writeHost({ policy, path, content, overwrite = false, leas
         (await markerAncestor(policy, target.targetPath))
       )
         throw error("HOST_SCOPE_DENIED");
+      await assertBound(policy, parent, expected);
       const childPath = `/proc/self/fd/${parent.fd}/${component}`;
       await mkdir(childPath, { mode: 0o700 }).catch((cause) =>
         cause?.code === "EEXIST" ? undefined : Promise.reject(cause),
@@ -102,7 +122,9 @@ export async function writeHost({ policy, path, content, overwrite = false, leas
       );
       await parent.close();
       parent = child;
+      expected = join(expected, component);
     }
+    await assertBound(policy, parent, dirname(target.targetPath));
   } catch (cause) {
     await parent.close().catch(() => {});
     throw cause;
@@ -114,6 +136,7 @@ export async function writeHost({ policy, path, content, overwrite = false, leas
     committed = false,
     primary;
   const assertParent = async () => {
+    await assertBound(policy, parent, dirname(target.targetPath));
     const current = await parent.stat({ bigint: true });
     if (
       !current.isDirectory() ||

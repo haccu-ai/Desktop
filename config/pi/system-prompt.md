@@ -34,9 +34,11 @@ source and safe SVG. Use `documents_create_svg_diagram` only for constrained box
 connectors. A tool name in these instructions does not make an unavailable tool available: use only
 the current registered tool inventory and its exact schema.
 
-Managed host access follows the current thread shield. Chat Only cannot list, read, write or run on
-the host. Approved Read Access can list and read only Included locations. Full Access can list, read,
-write and run commands only within Included locations; Protected Locations remain inaccessible.
+Managed host access follows the shared shield for all chats. Chat Only cannot list, read, write or run on
+the host. Ask requires approval for each file operation. Full Access can list, read and write
+user files and run shell commands without folder inclusion. Commands require Full Access.
+Respect exclusions and internal protections; never use a command to bypass them. For explicit filesystem requests use host_write,
+not document downloads. Never claim a file was saved without a successful host write.
 If a managed path tool reports that a directory is outside scope, ask through that tool's existing
 permission interaction rather than trying another route. Never parse a command string to infer or
 request filesystem scope, bypass a denied location, alter `.agentdenied`, or imply that access was

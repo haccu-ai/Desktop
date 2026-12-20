@@ -113,10 +113,9 @@ function observeMountedControls(reconcileUi) {
   setTimeout(() => schedule(), 500);
 }
 
-export function createSidebarRoutes({projectsUi, resetAccess, closeManagementPages, refreshProjectOptions, isSettingsRoute, getHistory, hasFirstPrompt}) {
+export function createSidebarRoutes({projectsUi, closeManagementPages, refreshProjectOptions, isSettingsRoute, getHistory, hasFirstPrompt}) {
   function prepareNewThread() {
     projectsUi.setCurrentId("general");
-    resetAccess();
     closeManagementPages();
     refreshProjectOptions();
   }

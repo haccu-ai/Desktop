@@ -109,6 +109,9 @@ export function createHostShield({ dataRoot, incarnation, assertIncarnation = ()
   async function setAccess(actionRef, subject) {
     return access.set(actionRef, subject);
   }
+  async function setAllAccess(actionRef, subject) {
+    return access.setAll(actionRef, subject);
+  }
   function captureConversationAccess(actionRef, subject) {
     return access.capture(actionRef, subject);
   }
@@ -178,6 +181,7 @@ export function createHostShield({ dataRoot, incarnation, assertIncarnation = ()
     toolDefinitions: hostToolDefinitions,
     getAccess,
     setAccess,
+    setAllAccess,
     captureConversationAccess,
     locations,
     mutateLocations,

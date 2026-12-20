@@ -69,8 +69,8 @@
     for (const name of group.names) setManagedToolEnabled(name, enabled);
   }
   function managedToolAvailableAtMode(name, accessMode) {
-    if (["host_write", "host_run"].includes(name)) return accessMode === "full";
-    if (["host_list", "host_read"].includes(name)) return accessMode === "ask" || accessMode === "full";
+    if (name === "host_run") return accessMode === "full";
+    if (["host_list", "host_read", "host_write"].includes(name)) return accessMode === "ask" || accessMode === "full";
     return true;
   }
 

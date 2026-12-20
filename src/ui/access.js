@@ -5,47 +5,19 @@ import { buildStatus } from "./control-status.js";
 import { headingMarkup } from "./control-heading.js";
 import { buildButton, buildDropdown, buildListRow, buildChoice, dropdownItem } from "./style-central.js";
 
-const defaultAccessModeStorageKey = "local-ui-default-access-mode-v1";
-const conversationAccessStorageKey = "local-ui-conversation-access-modes-v1";
+// One shield preference for every chat.  Earlier per-chat and default keys
+// (v1/v2) are deliberately never read, so an old choice cannot widen access.
+const shieldModeStorageKey = "local-ui-shield-mode-v3";
 const validModes = new Set(["chat", "ask", "full"]);
 
-// The vendor stream identity is "conversationId::modelName" (router-mode
-// per-model sessions); the sidebar rows, IndexedDB conversations, and the
-// server access records are all keyed by the bare conversation id.  The
-// access map must use the same bare key or a mode remembered from a turn
-// (observed via the stream identity header) can never be restored from a
-// sidebar row.
-const bareConversationId = (id) => {
-  const value = String(id || "");
-  const at = value.indexOf("::");
-  return at === -1 ? value : value.substring(0, at);
-};
-
-export function readDefaultAccessMode() {
-  const value = localStorage.getItem(defaultAccessModeStorageKey);
+export function readShieldMode() {
+  const value = localStorage.getItem(shieldModeStorageKey);
   return validModes.has(value) ? value : "chat";
 }
 
-// Per-conversation access modes must survive a browser reload: the server
-// keeps its record for the runtime lifetime, so a browser that forgets its
-// per-conversation mode would diverge and trip MIRA_ACCESS_STALE on the next
-// journey turn after a reload.
-function readConversationAccess() {
-  try {
-    const value = JSON.parse(localStorage.getItem(conversationAccessStorageKey) || "{}");
-    const result = {};
-    if (value && typeof value === "object") for (const [id, row] of Object.entries(value)) if (row && typeof row === "object" && validModes.has(row.mode)) result[id] = { mode: row.mode };
-    return result;
-  } catch { return {}; }
-}
-function persistConversationAccess(chatAccess) {
-  try { localStorage.setItem(conversationAccessStorageKey, JSON.stringify(chatAccess)); } catch { /* non-fatal */ }
-}
-
-export function createAccessController({ ui, uiHtml, getActiveConversationRow, api, showError, confirmFullAccess, wirePromptPopover }) {
-  let defaultMode = readDefaultAccessMode();
-  let mode = defaultMode;
-  const chatAccess = readConversationAccess();
+export function createAccessController({ ui, uiHtml, api, showError, confirmFullAccess, wirePromptPopover }) {
+  let mode = readShieldMode();
+  const changeListeners = new Set();
   const button = buildButton("", {variant:"roundel"});
   button.id = "local-ui-access-button";
   button.setAttribute("aria-haspopup", "menu");
@@ -71,6 +43,7 @@ export function createAccessController({ ui, uiHtml, getActiveConversationRow, a
     button.setAttribute("aria-label", ui("access.aria", { level: labels()[mode] }));
     button.dataset.localUiTooltip = ui("access.aria", { level: labels()[mode] });
     for (const item of menu.querySelectorAll("[data-access]")) item.setAttribute("aria-checked", String(item.dataset.access === mode));
+    for (const listener of changeListeners) listener();
   };
   const hide = () => { if (menu.matches(":popover-open")) menu.hidePopover(); };
   const position = () => {
@@ -80,71 +53,52 @@ export function createAccessController({ ui, uiHtml, getActiveConversationRow, a
     menu.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - surface.width - 8, anchor.right - surface.width)))}px`;
     menu.style.top = `${Math.round(Math.max(8, anchor.top - surface.height - 7 >= 8 ? anchor.top - surface.height - 7 : Math.min(innerHeight - surface.height - 8, anchor.bottom + 7)))}px`;
   };
-  const activeId = () => {
-    const routeId = globalThis.location?.hash?.match(/^#\/chat\/([^/?#]+)$/)?.[1];
-    return bareConversationId(routeId || getActiveConversationRow()?.dataset.conversationRow);
-  };
-  // Writes for one thread run strictly in order so the host sees them in the
-  // order the user made them; other threads never wait on this queue.
-  const queues = new Map();
-  const enqueue = (id, task) => {
-    const run = (queues.get(id) || Promise.resolve()).then(task);
-    const tail = run.catch(() => {});
-    queues.set(id, tail);
-    void tail.then(() => { if (queues.get(id) === tail) queues.delete(id); });
+  // Writes run strictly in the order the user made them so the host sees the
+  // same sequence.
+  let tail = Promise.resolve();
+  const enqueue = (task) => {
+    const run = tail.then(task);
+    tail = run.catch(() => {});
     return run;
   };
-  async function putMode(id, next) {
-    try { await api(`/_runtime/chats/${encodeURIComponent(id)}/access`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: next }) }); }
+  async function putMode(next) {
+    try { await api("/_runtime/access", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: next }) }); }
     catch (error) {
-      // C7-F02: a rejected PUT must not persist the requested mode.  The
-      // local per-conversation record keeps the last server-accepted mode
-      // and the failure is reported as such, never as success.
-      if (activeId() !== id) return false;
+      // A rejected PUT must not persist the requested mode: the browser keeps
+      // the last accepted one, and a host that disagrees refuses turns as stale.
       await showError(ui("errors.changeAccess", { error: error.message }));
-      if (activeId() !== id) return false;
-      mode = "chat";
-      refresh();
       return false;
     }
-    chatAccess[id] = { mode: next };
-    persistConversationAccess(chatAccess);
-    if (activeId() !== id) return true;
     mode = next;
+    try { localStorage.setItem(shieldModeStorageKey, next); }
+    catch (error) {
+      // A failed save must not leave a broader choice for the next restart.
+      try { localStorage.removeItem(shieldModeStorageKey); } catch { /* storage unavailable */ }
+      refresh();
+      await showError(ui("errors.changeAccess", { error: error.message }));
+      return false;
+    }
     refresh();
     return true;
   }
   async function setMode(next) {
     hide();
-    const id = activeId();
-    if (next === "full" && mode !== "full") {
-      const confirmed = await confirmFullAccess();
-      if (!confirmed || activeId() !== id) return false;
-    }
-    if (id) return enqueue(id, () => putMode(id, next));
-    mode = next;
-    refresh();
-    return true;
+    if (!validModes.has(next)) return false;
+    return enqueue(async () => {
+      if (next === "full" && mode !== "full" && !await confirmFullAccess()) return false;
+      return putMode(next);
+    });
   }
   for (const item of menu.querySelectorAll("[data-access]")) item.addEventListener("click", () => { void setMode(item.dataset.access); });
   menu.addEventListener("toggle", () => { const open = menu.matches(":popover-open"); button.setAttribute("aria-expanded", String(open)); if (open) position(); });
   wirePromptPopover(button, menu, { position });
   addEventListener("resize", position);
   refresh();
-  const setCurrentMode = (next) => { mode = validModes.has(next) ? next : "chat"; refresh(); };
   return Object.freeze({
-    button, menu, currentMode: () => mode, defaultMode: () => defaultMode,
-    setCurrentMode, resetToDefault: () => setCurrentMode(defaultMode),
-    rememberConversationMode(conversationId, next) { const id = bareConversationId(conversationId); if (id && validModes.has(next)) { chatAccess[id] = { mode: next }; persistConversationAccess(chatAccess); } },
-    restoreConversationMode(conversationId) { setCurrentMode(chatAccess[bareConversationId(conversationId)]?.mode || defaultMode); },
-    async setDefaultMode(next) {
-      if (!validModes.has(next) || next === defaultMode) return;
-      if (next === "full" && !await confirmFullAccess()) return;
-      defaultMode = next;
-      localStorage.setItem(defaultAccessModeStorageKey, next);
-      const id = bareConversationId(getActiveConversationRow()?.dataset.conversationRow || button.dataset.thread);
-      if (!chatAccess[id]) setCurrentMode(next);
-    },
+    button, menu, currentMode: () => mode,
+    // The host forgets its shield on restart; republish the stored choice.
+    publishToHost: () => enqueue(() => putMode(mode)),
+    onChange: (listener) => { changeListeners.add(listener); },
     setMode, refresh, hide
   });
 }
@@ -154,10 +108,11 @@ export function createDefaultAccessSetting({access, ui, createHouseSelect, creat
   const caption = ui("access.defaultLevel");
   const {heading, actions} = buildLineItemCard(createRightPaneElement, caption);
   const picker = buildDropdown(createHouseSelect, {label:caption, options:[...validModes].map(mode => [ui("access." + mode), mode])});
-  const sync = () => { picker.select.value = access.defaultMode(); picker.sync(); };
+  const sync = () => { picker.select.value = access.currentMode(); picker.sync(); };
   picker.select.addEventListener("change", async () => {
-    try { await access.setDefaultMode(picker.select.value); } finally { sync(); }
+    try { await access.setMode(picker.select.value); } finally { sync(); }
   });
+  access.onChange(sync);
   sync();
   actions.append(picker.control);
   return heading;

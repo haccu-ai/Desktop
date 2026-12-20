@@ -5,7 +5,7 @@ export const hostToolDefinitions = freeze([
   {
     "name": "host_list",
     "title": "List host files",
-    "description": "List files on the user's host system. Controlled by the thread's shield access level.",
+    "description": "List files on the user's host system. Controlled by the app's shield access level.",
     "parameters": {
       "type": "object",
       "required": [
@@ -23,7 +23,7 @@ export const hostToolDefinitions = freeze([
   {
     "name": "host_read",
     "title": "Read host file",
-    "description": `Read a text file on the user's host system. Controlled by the thread's shield access level. With offset or limit, Pi returns up to ${DEFAULT_MAX_LINES} lines or ${DEFAULT_MAX_BYTES / 1024} KiB of file content, plus continuation advice. If maxBytes cannot fit the result, increase it or request fewer lines.`,
+    "description": `Read a text file on the user's host system. Controlled by the app's shield access level. With offset or limit, Pi returns up to ${DEFAULT_MAX_LINES} lines or ${DEFAULT_MAX_BYTES / 1024} KiB of file content, plus continuation advice. If maxBytes cannot fit the result, increase it or request fewer lines.`,
     "parameters": {
       "type": "object",
       "required": [
@@ -55,7 +55,7 @@ export const hostToolDefinitions = freeze([
   {
     "name": "host_write",
     "title": "Write host file",
-    "description": "Create or replace a text file on the user's host system. Controlled by the thread's shield access level.",
+    "description": "Use for explicit requests to save or change real files in the user's folders. Creates missing subfolders. For edits read the file with host_read first, then supply the full updated content and overwrite=true. Only report a saved file after success. Respect the current shield and excluded locations.",
     "parameters": {
       "type": "object",
       "required": [
@@ -83,7 +83,7 @@ export const hostToolDefinitions = freeze([
   {
     "name": "host_run",
     "title": "Run host command",
-    "description": "Run a shell command as the logged-in user. Controlled by the thread's shield access level.",
+    "description": "Run a shell command as the logged-in user. Controlled by the app's shield access level.",
     "parameters": {
       "type": "object",
       "required": [

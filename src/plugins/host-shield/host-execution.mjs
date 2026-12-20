@@ -1,3 +1,4 @@
+import { fileAccessPolicy } from "./file-access.mjs";
 import { listHost, readHost, writeHost } from "./confined-io.mjs";
 import { prepareCommandSandbox } from "./command-sandbox.mjs";
 import { executeHostCommand } from "./command-operation.mjs";
@@ -35,14 +36,16 @@ export function createHostExecutor({
     };
     try {
       assertCurrent();
-      const policy = await policyFor(run.conversationId);
+      if (!["list","read","write","run"].includes(kind)) throw err("HOST_SCOPE_DENIED");
+      const base = await policyFor(run.conversationId);
       assertCurrent();
       if (
         captured.mode === "chat" ||
-        (captured.mode === "ask" && !["list", "read"].includes(kind))
+        (captured.mode === "ask" && !["list", "read", "write"].includes(kind))
       ) {
         throw err("HOST_SCOPE_DENIED");
       }
+      const policy = kind === "run" ? base : fileAccessPolicy(base);
       if (kind === "list") {
         const result = await listHost({ policy, path: args.path, lease });
         await release();
@@ -54,7 +57,7 @@ export function createHostExecutor({
         return result;
       }
       if (kind === "write") {
-        if (captured.mode !== "full") throw err("HOST_SCOPE_DENIED");
+        if (!["full", "ask"].includes(captured.mode)) throw err("HOST_SCOPE_DENIED");
         const result = await writeHost({
           policy,
           path: args.path,

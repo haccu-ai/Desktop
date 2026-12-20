@@ -17,6 +17,9 @@ export function createAccessOwner({
   if (typeof cancelEffects !== "function" || typeof joinEffects !== "function")
     throw new TypeError("HOST_ACCESS_DEPENDENCY_INVALID");
   const records = new Map();
+  // The single shield preference once published; null until the UI sets it
+  // (after a restart) so a first capture can still seed it from the request.
+  let global = null;
   let retiring = false;
   const get = (conversationId) =>
     Object.freeze({ ...(records.get(conversationId) ?? { mode: "chat", epoch: 0 }) });
@@ -29,6 +32,7 @@ export function createAccessOwner({
     current();
     if (typeof conversationId !== "string" || !conversationId || !modes.has(mode)) throw stale();
     assertUiAction(actionRef, "access_set", subject);
+    if (global !== null && mode !== global) throw stale();
     const previous = get(conversationId);
     if (previous.mode === mode) {
       const debts = cancelEffects(
@@ -55,12 +59,35 @@ export function createAccessOwner({
     }
     return next;
   }
+  // One preference for every chat: publish the mode (and its denial) to all
+  // known records before cancelling any effect that held an older epoch.
+  async function setAll(actionRef, subject = {}) {
+    const { mode } = subject;
+    current();
+    if (!modes.has(mode)) throw stale();
+    assertUiAction(actionRef, "access_set_all", subject);
+    global = mode;
+    for (const [conversationId, record] of records)
+      if (record.mode !== mode)
+        records.set(conversationId, Object.freeze({ mode, epoch: record.epoch + 1 }));
+    const affected = cancelEffects(
+      (lease, entry) => entry.debt || records.get(entry.conversationId)?.epoch !== entry.epoch,
+      stale(),
+    );
+    try {
+      await joinEffects(affected);
+    } catch (error) {
+      throw incomplete(error);
+    }
+    return Object.freeze({ mode });
+  }
   function capture(actionRef, subject = {}) {
     const { conversationId, requestedMode } = subject;
     current();
     if (typeof conversationId !== "string" || !conversationId || !modes.has(requestedMode))
       throw stale();
     assertUiAction(actionRef, "access_capture", subject);
+    if (global !== null && requestedMode !== global) throw stale();
     const existing = records.get(conversationId);
     if (existing && existing.mode !== requestedMode) throw stale();
     const value = existing ?? Object.freeze({ mode: requestedMode, epoch: 0 });
@@ -70,5 +97,5 @@ export function createAccessOwner({
   function beginRetire() {
     retiring = true;
   }
-  return Object.freeze({ get, set, capture, beginRetire });
+  return Object.freeze({ get, set, setAll, capture, beginRetire });
 }

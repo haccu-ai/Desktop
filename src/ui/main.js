@@ -119,7 +119,7 @@ export async function start(dependencies) {
     const {projectDetailsPage, projectDialog} = projectEditor;
     const threadSettingsPage = createThreadSettingsSurface(uiHtml);
 
-    accessUi = createAccessController({ ui, uiHtml, getActiveConversationRow: activeConversationRow, api, showError: (...args) => showAppMessage(...args), confirmFullAccess: (...args) => confirmFullAccess(...args), wirePromptPopover });
+    accessUi = createAccessController({ ui, uiHtml, api, showError: (...args) => showAppMessage(...args), confirmFullAccess: (...args) => confirmFullAccess(...args), wirePromptPopover });
     const signIn = installGoogleSearchSetup({api, ui, showAppMessage:(...args) => showAppMessage(...args)});
     const googleSignin = async () => {
       try { await signIn(); } catch (error) { await showAppMessage(error.message); }
@@ -226,7 +226,7 @@ export async function start(dependencies) {
     for (const menu of [filePopup, aboutPopup]) configureMenuSurface(menu, "menubar");
 
     const sidebarRoutes = createSidebarRoutes({
-      projectsUi, resetAccess: () => accessUi.resetToDefault(), closeManagementPages, refreshProjectOptions,
+      projectsUi, closeManagementPages, refreshProjectOptions,
       isSettingsRoute: () => settingsShellUi.isSettingsRoute(), getHistory: () => pageHistory,
       hasFirstPrompt: id => threadsUi.firstPrompts.has(id)
     });
@@ -286,7 +286,6 @@ export async function start(dependencies) {
     const {renderManager:renderKnowledgeManager} = knowledgeUi;
 
     function restoreComposerContext(id) {
-      accessUi.restoreConversationMode(id);
       const project = projectsUi.currentId();
       const assignment = personasUi.assignment(id, project);
       personasUi.setActiveIds(project, assignment?.personaIds || (assignment?.personaId ? [assignment.personaId] : []));
@@ -386,6 +385,7 @@ export async function start(dependencies) {
     const mcpPermissionsUi = createMcpPermissions({ earlyBridge, vendorDom, managedHostToolNames, managedToolNames, managedConversationId, managedServerId, getAccessMode: () => accessUi.currentMode(), api, ui });
     notifyManagedPermissionCards = mcpPermissionsUi.reconcile;
     accessUi.refresh();
+    void accessUi.publishToHost();
     exportsUi = mountConversationExports({
       createHouseSelect,
       api, ui, exportButton, threadsUi, threadNavigation, exportFormatDialog, archiveDialog, selectionBar,
@@ -435,7 +435,7 @@ export async function start(dependencies) {
         personaDots.render();
       }, onDraft: () => modelSelectorUi.armDraftModelLease(),
       refreshDeletion: () => deletion.refreshRemoved(), activeConversationRow, earlyBridge, vendorDom,
-      threadProjectIds, projects: projectsUi, access: accessUi, closeManagementPages, rememberChatTab,
+      threadProjectIds, projects: projectsUi, closeManagementPages, rememberChatTab,
       personas: personasUi, refreshProjectOptions, renderChatTabs, ui, configureEllipsisTrigger, beginInlineRename,
       openThreadSettings, configureMenuSurface, accessButton, configureThreadSections, projectDialog, renderProjectThreads
     });

@@ -121,9 +121,16 @@ export function composeSystemPrompt({ basePrompt, project, persona = null, confe
 }
 // Pi retains the original failure. Give the model a correction instead of
 // echoing thousands of rejected drawing commands into its next request.
-function flowchartFeedback(message) {
-  if (message?.role !== "toolResult" || !message.isError || message.toolName !== "documents_create_flowchart"
+function documentFeedback(message) {
+  if (message?.role !== "toolResult" || !message.isError
       || message.content?.length !== 1 || message.content[0]?.type !== "text") return message;
+  if (message.toolName === "documents_write_document" || message.toolName === "documents_replace_in_document") {
+    // Pi includes rejected content in its error. Keep its field diagnostics, not a second copy of the file.
+    const [reason, echo] = message.content[0].text.split("\n\nReceived arguments:", 2);
+    if (!echo || !reason.startsWith(`Validation failed for tool "${message.toolName}":`)) return message;
+    return { ...message, content: [{ type:"text", text: reason }] };
+  }
+  if (message.toolName !== "documents_create_flowchart") return message;
   // A validated Documents rejection is different from Pi rejecting the
   // wire shape. Never infer the intended link or publish a guessed chart.
   if (message.content[0].text === "The document input is invalid.") {
@@ -138,7 +145,7 @@ function flowchartFeedback(message) {
 
 export function promptExtensionFactory(operationAccess) {
   return pi => {
-    pi.on("context", event => ({ messages: filterContinuationControls(event.messages).map(flowchartFeedback) }));
+    pi.on("context", event => ({ messages: filterContinuationControls(event.messages).map(documentFeedback) }));
     pi.on("before_agent_start", () => {
       const operation = operationAccess.requireCurrent(); operation.assertCurrent(); operation.signal.throwIfAborted();
       return { systemPrompt: text(operation.systemPrompt) };

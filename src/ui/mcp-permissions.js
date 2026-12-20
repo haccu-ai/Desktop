@@ -74,33 +74,6 @@ export function createMcpPermissions({ earlyBridge, vendorDom, managedHostToolNa
     if (!label) { label = buildStatus({tag:"div", className:"local-ui-managed-location"}); label.dataset.localUiManagedLocation = "true"; label.classList.add("mira-status--single-line"); card.append(label); }
     label.textContent = path; label.title = path;
   }
-  function adaptInclude(match, path, conversationId, call, turn, verdict) {
-    showLocation(match.card, path);
-    match.trigger.hidden = true;
-    match.once.textContent = ui("protectedLocations.includeAction");
-    if (match.once.dataset.localUiManagedInclude === "true") return;
-    match.once.dataset.localUiManagedInclude = "true";
-    match.once.addEventListener("click", async (event) => {
-      if (match.once.dataset.localUiManagedIncludePass === "true") { delete match.once.dataset.localUiManagedIncludePass; match.card.dataset.localUiManagedResolved = "true"; consume(conversationId, call, turn); return; }
-      event.preventDefault(); event.stopImmediatePropagation();
-      const before = verdict();
-      if (before !== "current") return settleStale(match, turn, before);
-      match.once.disabled = true;
-      try {
-        await api("/_runtime/host-locations", { method: "POST", headers: { "content-type": "application/json", "x-ui-action": "include-location" }, body: JSON.stringify({ action: "include_path", path }) });
-        const after = verdict();
-        if (after !== "current") { settleStale(match, turn, after); return; }
-        match.once.dataset.localUiManagedIncludePass = "true"; match.once.disabled = false; match.once.click();
-      } catch (error) {
-        match.once.disabled = false;
-        const failed = verdict();
-        if (failed !== "current") return settleStale(match, turn, failed);
-        let status = match.card.querySelector("[data-local-ui-managed-location-error]");
-        if (!status) { status = buildStatus({tag:"div", tone:"error", className:"local-ui-managed-location-error"}); status.dataset.localUiManagedLocationError = "true"; status.classList.add("mira-status--single-line"); match.card.append(status); }
-        status.textContent = error.message;
-      }
-    }, true);
-  }
   // "replaced": another wire turn owns the chat, so nothing here may act.
   // "detached": our turn is live but its card is gone, so end that turn only.
   // "changed": same live card, but shield, tool, call or location moved: deny it.
@@ -165,7 +138,8 @@ export function createMcpPermissions({ earlyBridge, vendorDom, managedHostToolNa
     if (state !== "current") return settleStale(match, turn, state);
     if (decision.decision === "excluded") { match.deny.click(); return; }
     match.once.disabled = false;
-    if (decision.decision !== "included") return adaptInclude(match, decision.path, call.conversationId, call.call, turn, verdict);
+    if (!["included", "unknown"].includes(decision.decision)) return fail(card, turn);
+    showLocation(match.card, path);
     wireDecision(match.once, match, call.conversationId, call.call, turn, verdict);
     if (getAccessMode() === "full" && automaticallyAllow(name)) { match.once.dataset.localUiManagedResolved = "true"; match.once.click(); }
   }

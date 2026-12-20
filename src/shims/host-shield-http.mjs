@@ -79,7 +79,7 @@ export function createHostUiActions({ assertIncarnation = () => {} } = {}) {
   return Object.freeze({
     run(kind, subject, signal, invoke) {
       if (
-        !["access_set", "access_capture", "locations_read", "locations_mutate"].includes(kind) ||
+        !["access_set", "access_set_all", "access_capture", "locations_read", "locations_mutate"].includes(kind) ||
         typeof invoke !== "function" ||
         signal?.aborted
       )
@@ -113,7 +113,7 @@ export async function handleHostShieldHttp(req, res, { hostShield, actions, port
   // R06-A: route ownership is decided synchronously before any listener
   // allocation, body consumption or owner call; unowned routes fall through
   // untouched with zero listener operations.
-  if (!/^\/\_runtime\/chats\/[^/]+\/access$/.test(url.pathname) && url.pathname !== "/_runtime/host-locations" && url.pathname !== "/_runtime/host-locations/decision") return false;
+  if (!/^\/\_runtime\/chats\/[^/]+\/access$/.test(url.pathname) && url.pathname !== "/_runtime/access" && url.pathname !== "/_runtime/host-locations" && url.pathname !== "/_runtime/host-locations/decision") return false;
   const origin = `http://127.0.0.1:${port}`;
   // R06-D: the exact actual-port Host is required; Origin is optional but,
   // when present, must equal the same origin.  Query/fragment are rejected
@@ -130,6 +130,21 @@ export async function handleHostShieldHttp(req, res, { hostShield, actions, port
   const controller = new AbortController();
   req.once("aborted", () => controller.abort());
   try {
+    if (url.pathname === "/_runtime/access") {
+      if (req.method !== "PUT") {
+        error(res, 405, "HOST_METHOD_NOT_ALLOWED");
+        return true;
+      }
+      const value = await readJson(req, 4096);
+      if (!closed(value, ["mode"]) || !["chat", "ask", "full"].includes(value.mode))
+        throw fail("HOST_INPUT_INVALID", 400);
+      const subject = Object.freeze({ mode: value.mode });
+      const result = await actions.run("access_set_all", subject, controller.signal, (action) =>
+        hostShield.setAllAccess(action, subject),
+      );
+      reply(res, 200, { access: result });
+      return true;
+    }
     const access = /^\/_runtime\/chats\/([^/]+)\/access$/.exec(url.pathname);
     if (access) {
       if (req.method !== "PUT") {

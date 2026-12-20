@@ -1,5 +1,7 @@
+import { homedir } from "node:os";
+import { fileAccessPolicy } from "./file-access.mjs";
 import { constants } from "node:fs";
-import { open } from "node:fs/promises";
+import { open, realpath } from "node:fs/promises";
 import { resolveExistingTarget } from "./location-policy.mjs";
 import { bwrapLifetimeLayout } from "./bwrap-status.mjs";
 const fail = (code = "HOST_SANDBOX_UNAVAILABLE") => Object.assign(new Error(code), { code });
@@ -11,26 +13,23 @@ export async function prepareCommandSandbox({ policy, cwd, command, lease, prere
   const receipt = await prerequisite({ signal });
   lease.assertCurrent();
   await receipt.revalidate(signal);
-  const target = await resolveExistingTarget(policy, cwd);
+  // Full Access is established by the live host executor, never by tool arguments.
+  // Apply ordinary path restrictions to cwd, but do not require folder inclusion.
+  const scope = fileAccessPolicy(policy);
+  const target = await resolveExistingTarget(scope, cwd ?? "~");
   if (!target.stat.isDirectory()) throw fail("HOST_SCOPE_DENIED");
-  const included = policy.registry.filter((row) => row.included && row.status === "available");
   const handles = [];
   try {
-    for (const row of included) {
-      const root = await resolveExistingTarget(policy, row.canonicalPath ?? row.displayPath);
-      if (!root.stat.isDirectory()) continue;
-      handles.push(
-        Object.freeze({
-          handle: await open(
-            root.canonicalPath,
-            constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
-          ),
-          path: root.canonicalPath,
-          stat: root.stat,
-        }),
-      );
-    }
-    if (!handles.length) throw fail("HOST_SCOPE_DENIED");
+    const handle = await open(target.canonicalPath, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+    handles.push({handle});
+    const checkDirectory = async () => {
+      const current = await resolveExistingTarget(scope, cwd ?? "~");
+      const stat = await handle.stat({bigint:true});
+      if (current.canonicalPath !== target.canonicalPath || current.stat.dev !== stat.dev ||
+          current.stat.ino !== stat.ino || target.stat.dev !== stat.dev || target.stat.ino !== stat.ino)
+        throw fail("HOST_SCOPE_DENIED");
+    };
+    await checkDirectory();
     const layout = bwrapLifetimeLayout(handles.map(({ handle }) => handle.fd));
     const argv = [
       "--die-with-parent",
@@ -50,35 +49,29 @@ export async function prepareCommandSandbox({ policy, cwd, command, lease, prere
       "--setenv",
       "TMPDIR",
       "/tmp",
-      "--tmpfs",
-      "/",
-      "--ro-bind",
-      "/usr",
-      "/usr",
-      // Supported Ubuntu/Mint/WSL systems use a merged /usr. The empty
-      // sandbox root must retain the shell and dynamic-loader aliases.
-      "--symlink", "usr/bin", "/bin",
-      "--symlink", "usr/lib", "/lib",
-      "--symlink", "usr/lib64", "/lib64",
-      "--proc",
-      "/proc",
-      "--dev",
-      "/dev",
-      "--tmpfs",
-      "/tmp",
+      "--setenv", "HOME", process.env.MIRA_WINDOWS_USER_HOME || homedir(),
+      // Keep the supervised PID/session lifetime and clean environment. The
+      // filesystem view now follows the account, not a list of included roots.
+      "--bind", "/", "/", "--bind-fd", "3", target.canonicalPath,
+      "--proc", "/proc", "--dev", "/dev",
     ];
-    // Node duplicates included handles into child descriptors starting at 3;
-    // status/lifetime options are added once by the sole process runner.
-    for (const [index, { path }] of handles.entries()) argv.push("--bind-fd", String(index + 3), path);
-    for (const row of policy.registry.filter((entry) => !entry.included))
-      for (const alias of [row.displayPath, row.canonicalPath].filter(Boolean))
-        argv.push("--tmpfs", alias);
+    // Mask existing explicit exclusions as defence in depth, not a guarantee
+    // against arbitrary shell code. Do not create missing mountpoints on disk.
+    const masks = new Set();
+    for (const row of policy.registry.filter(entry => !entry.included)) {
+      for (const path of [row.displayPath, row.canonicalPath].filter(Boolean)) {
+        const mask = await realpath(path).catch(error => {
+          if (error.code !== "ENOENT") throw error;
+        });
+        if (mask) masks.add(mask);
+      }
+    }
+    for (const path of masks) argv.push("--tmpfs", path);
     argv.push("--chdir", target.canonicalPath, "--", "/bin/sh", "-lc", command);
     const revalidate = async (currentSignal) => {
       lease.assertCurrent();
       await receipt.revalidate(currentSignal);
-      const current = await resolveExistingTarget(policy, cwd);
-      if (current.canonicalPath !== target.canonicalPath) throw fail("HOST_SCOPE_DENIED");
+      await checkDirectory();
       lease.assertCurrent();
     };
     return Object.freeze({

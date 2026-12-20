@@ -1,7 +1,7 @@
 const managedToolGroups = Object.freeze([
   Object.freeze({ id: "sources", labelKey: "mcp.searchProjectSources", mode: "chat", names: Object.freeze(["search_project_sources"]) }),
-  Object.freeze({ id: "read", labelKey: "mcp.readHostFiles", mode: "ask", names: Object.freeze(["host_list", "host_read"]) }),
-  Object.freeze({ id: "full", labelKey: "mcp.changeHost", mode: "full", names: Object.freeze(["host_write", "host_run"]) })
+  Object.freeze({ id: "read", labelKey: "mcp.readHostFiles", mode: "ask", names: Object.freeze(["host_list", "host_read", "host_write"]) }),
+  Object.freeze({ id: "full", labelKey: "mcp.changeHost", mode: "full", names: Object.freeze(["host_run"]) })
 ]);
 const projectStorageKey = "local-ui-active-project";
 const personaStorageKey = "local-ui-active-personas";

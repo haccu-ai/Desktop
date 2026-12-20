@@ -239,7 +239,7 @@ export function createThreads({ storageKey, initialTabs = {} }) {
     for (const row of vendorDom.conversationRows()) { const id = row.dataset.conversationRow; const existing = records.get(id); records.set(id, { id, name: conversationTitle(vendorDom, row, fallbackTitle), metadata: existing?.metadata || {} }); }
     return [...records.values()].map(record => ({ ...record, hasConversation: hasConversation(record.id), name: displayName(record.id, record.name) })).sort((left, right) => (new Date(threadRecordDate(right.metadata)).getTime() || 0) - (new Date(threadRecordDate(left.metadata)).getTime() || 0));
   };
-  const reconcileStockRows = ({ vendorDom, threadProjectIds, projects, access, closeManagementPages, rememberChatTab, personas, refreshProjectOptions, renderChatTabs, ui, configureEllipsisTrigger, beginInlineRename, openThreadSettings, configureMenuSurface, earlyBridge, accessButton, activeConversationRow, configureThreadSections, aside, navigationButton, projectDialog, renderProjectThreads }) => {
+  const reconcileStockRows = ({ vendorDom, threadProjectIds, projects, closeManagementPages, rememberChatTab, personas, refreshProjectOptions, renderChatTabs, ui, configureEllipsisTrigger, beginInlineRename, openThreadSettings, configureMenuSurface, earlyBridge, accessButton, activeConversationRow, configureThreadSections, aside, navigationButton, projectDialog, renderProjectThreads }) => {
     for (const row of vendorDom.conversationRows()) {
       reserveRowActions(row);
       row.removeAttribute("title");
@@ -254,7 +254,6 @@ export function createThreads({ storageKey, initialTabs = {} }) {
           const currentMemberships = threadProjectIds(row.dataset.conversationRow);
           const projectId = requestedProjectId && requestedProjectId !== "general" && currentMemberships.includes(requestedProjectId) ? requestedProjectId : "general";
           projects.setCurrentId(projectId);
-          access.restoreConversationMode(row.dataset.conversationRow);
           closeManagementPages();
           rememberChatTab(row, true);
           const assignment = personas.assignment(row.dataset.conversationRow, projects.currentId());
@@ -276,7 +275,6 @@ export function createThreads({ storageKey, initialTabs = {} }) {
     if (currentRow && accessButton.dataset.thread !== currentRow.dataset.conversationRow) {
       earlyBridge?.setActiveConversationId(syncActiveIdFromRow(currentRow));
       accessButton.dataset.thread = currentRow.dataset.conversationRow;
-      access.restoreConversationMode(currentRow.dataset.conversationRow);
     } else if (!currentRow) {
       syncActiveIdFromRow(null);
       earlyBridge?.setActiveConversationId("");

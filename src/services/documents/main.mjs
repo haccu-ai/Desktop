@@ -243,6 +243,11 @@ const zodField = (z, kind) => {
 export function documentInputSchema(z, name) {
   const fields = {};
   for (const [key, kind] of Object.entries(DOCUMENT_TOOL_SCHEMAS[name])) fields[key] = zodField(z, kind);
+  if (name === "documents_write_document" || name === "documents_replace_in_document") {
+    for (const key of name === "documents_write_document" ? ["path", "content"] : ["path", "oldText", "newText"]) {
+      fields[key] = fields[key].unwrap();
+    }
+  }
   if (name === "documents_create_flowchart") {
     fields.svgPath = fields.svgPath.unwrap().describe("Output filename, e.g. chart.svg. Not SVG drawing commands.");
     fields.mermaidPath = fields.mermaidPath.unwrap().describe("Second output filename, e.g. chart.mmd. Not diagram text.");
@@ -326,8 +331,8 @@ export async function main() {
       documents_list_documents: "List documents in the confined document workspace.",
       documents_read_document: "Extract readable content from a document.",
       documents_ocr_document: "OCR an image or scanned PDF locally.",
-      documents_write_document: "Write a text document.",
-      documents_replace_in_document: "Replace exact text in a text document.",
+      documents_write_document: "Generate a downloadable text document with a relative output path. This does not save to the user’s folders. For an explicit filesystem request use host_write if available; otherwise explain the limitation.",
+      documents_replace_in_document: "Replace exact text in a listed document input by path and return a new download. This cannot modify a host file or a previous download in place.",
       documents_create_word_document: "Create a Word DOCX.",
       documents_create_spreadsheet: "Create an Excel XLSX workbook.",
       documents_create_presentation: "Create a PowerPoint PPTX.",

@@ -10286,5 +10286,69 @@
         "1663aeca5247a3328af05ac105f72b5cd5d81318e990ade594145c1059aad226"
       ]
     }
+  },
+  "shieldFileAccess632": {
+    "files": {
+      "config/ui-text.json": [
+        "1804ffe6fb42642ab0c413b9d1d782733f0173b4355a1bb10389b18f8b4af2ac",
+        "38e5346b0b3ae1fdddc408c20da9287c958d9e0044587767ccffe3021d3004e8"
+      ],
+      "src/ui/access.js": [
+        "61e38b492b5676b95109708d4931da15fa3adc5ae582ea5dd4ce48d3b0ea3702",
+        "74dd602b028c0d6baf777c4dc984d2aa659838ec215ecd53024b1a20c3e9011b"
+      ],
+      "src/ui/bootstrap.js": [
+        "efb8643538b4334c66c8b61fd144e1408da9fac440df5d449837fbd8c4892e82",
+        "3f040cfae7ddcd8b851a730fbce56f0c014fa8dad9fb9e06ad7b4bdcd3e77e67"
+      ],
+      "src/ui/mcp-permissions.js": [
+        "0e5527e858f98dbc3e254a30d032d0554c6c0702d88904c590df37e6e656fe39",
+        "0b8ac371ccb0b9c52d3e74299058eef5407863de1a725ca398585fc616d50b6b"
+      ],
+      "src/ui/ui-constants.js": [
+        "e3e43b2382338882a88d869a794dcd5ca46195189d24a55bcdb4049556fc5c5f",
+        "fc656743675d60b2cb33f84cd9d1a829e7b44462cb5345a4838187098a5e75de"
+      ]
+    }
+  },
+  "shieldCommands633": {
+    "files": {
+      "src/ui/mcp-permissions.js": [
+        "0b8ac371ccb0b9c52d3e74299058eef5407863de1a725ca398585fc616d50b6b",
+        "36863d16380ed09b8cb34c99b479f62a4de67f1d4d2953aaf1c0049351829d4b"
+      ],
+      "config/ui-text.json": [
+        "38e5346b0b3ae1fdddc408c20da9287c958d9e0044587767ccffe3021d3004e8",
+        "88d2cb992e92b6a8651f31f6fd79c261904e2e481194473468a8676259e77728"
+      ]
+    }
+  },
+  "shieldGlobal635": {
+    "files": {
+      "config/ui-text.json": [
+        "88d2cb992e92b6a8651f31f6fd79c261904e2e481194473468a8676259e77728",
+        "ad4f90befc2acece0a74bbc8d33826943f11cf5bf146bcc89aaaeadbd6e3dd17"
+      ],
+      "src/ui/access.js": [
+        "74dd602b028c0d6baf777c4dc984d2aa659838ec215ecd53024b1a20c3e9011b",
+        "40ee61d9ca6b84c2a42211d52ec512da0fee67674b641685ee614fdf434c5cd3"
+      ],
+      "src/ui/main.js": [
+        "7d83f0b8a1bb522fdfa2c3fe48ab64123f678f17a2dd39f2acdcfdee8c9e6a6b",
+        "ebecea1198587f1b8ad52afae89625bce1252d318792f6a5b23e0f0d52f04a87"
+      ],
+      "src/ui/mounted-navigation.js": [
+        "5e65f8a0fbebebd519f6c02dcff86fa50cdaccf1fcc89df8b229fdf5abda6d4f",
+        "42261ba0a714a63563f2ed557d989594f18765a33bf7770b3d2338dfc70d6005"
+      ],
+      "src/ui/threads.js": [
+        "34e073194ebe15c4152710475b367117f09351209a991b90d1ab16c0b50eaec9",
+        "4941fe80788126af5a9c0069c10cc4bddb83ad2256f101966e25997485b4bbf9"
+      ],
+      "src/ui/turn-observers.js": [
+        "212b2d7bc1f23da0ef1e28044c4f62f9ee152bc757c6a45dba35822d80ef5213",
+        "5697bb1917339b3929cc1c05430d0c6628ed22042d8b673555b52073c4f26735"
+      ]
+    }
   }
 }

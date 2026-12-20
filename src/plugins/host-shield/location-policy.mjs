@@ -55,6 +55,11 @@ export function scopeForPath(policy, path) {
       record: excluded.sort((a, b) => b.displayPath.length - a.displayPath.length)[0],
       identity,
     });
+  if (policy.fileScope) {
+    return policy.fileScope(target, identity)
+      ? Object.freeze({state:"included",record:null,identity})
+      : Object.freeze({state:"excluded",record:null,identity});
+  }
   const included = policy.registry.filter(
     (row) => row.included && row.status === "available" && matches(row),
   );
@@ -100,7 +105,7 @@ export async function markerAncestor(policy, path) {
   const scope = scopeForPath(policy, path);
   if (scope.state !== "included") return null;
   let cursor = resolve(path),
-    root = resolve(scope.record.canonicalPath ?? scope.record.displayPath);
+    root = scope.record ? resolve(scope.record.canonicalPath ?? scope.record.displayPath) : "/";
   for (;;) {
     try {
       await lstat(join(cursor, LOCATION_MARKER));
@@ -114,8 +119,9 @@ export async function markerAncestor(policy, path) {
   return null;
 }
 export async function resolveExistingTarget(policy, value) {
-  const displayPath = input(value),
-    canonicalPath = await realpath(displayPath).catch(() => {
+  const displayPath = input(value);
+  if (policy.fileScope && (scopeForPath(policy, displayPath).state !== "included" || await markerAncestor(policy, displayPath))) throw deny();
+  const canonicalPath = await realpath(displayPath).catch(() => {
       throw deny();
     }),
     info = await lstat(canonicalPath, { bigint: true });
@@ -125,8 +131,9 @@ export async function resolveExistingTarget(policy, value) {
   return Object.freeze({ displayPath, canonicalPath, stat: info, scope });
 }
 export async function resolveWriteTarget(policy, value) {
-  const target = input(value),
-    name = target.slice(dirname(target).length + 1);
+  const target = input(value);
+  if (policy.fileScope && (scopeForPath(policy, target).state !== "included" || await markerAncestor(policy, target))) throw deny();
+  const name = target.slice(target.lastIndexOf("/") + 1);
   if (!name || name.includes(sep)) throw deny("HOST_INPUT_INVALID");
 
   // A write may create descendants of an admitted location, but never gains
