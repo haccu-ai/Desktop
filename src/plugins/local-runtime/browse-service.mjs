@@ -223,7 +223,6 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
   const commitActionDecision = (action, selectedDeviceIds, remember, evidence, continuing) => owner.commitGpuPreference({
     devices: action.devices, freshDevices: evidence.devices, selectedDeviceIds, remember,
     basis: action.basis, generation: action.generation,
-    displayedRecommendation: recommendGpuSet(action.devices),
     // F00-A07/A15 — the caller-side pre-commit staleness probe.
     isStale: () => retired || action.controller.signal.aborted,
     // F00-A15 — the synchronous acceptance callback. It validates the
@@ -242,9 +241,9 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
     },
   }).then((committed) => {
     if (committed.refresh) {
-      // F00-B5 — drift/replacement invalidates the pending decision before
-      // any acceptance: fresh facts are re-read (inside the new action) and
-      // the user re-selects.
+      // Refresh the snapshot behind the replacement prompt as well as its
+      // recommendation so the next confirmation compares the same hardware.
+      startup.decisionDevices = evidence.devices;
       unsettleStartup();
       const action2 = ensureStartupAction(action.controller);
       return action2.then((freshAction) => ({ refresh: true, action: freshAction, recommendation: committed.recommendation }));
@@ -283,6 +282,7 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
     const devices = await readCycleADevices({ runFacts, signal: controller.signal });
     const ids = validateStartupSelection(devices);
     if (!ids) {
+      startup.decisionDevices = devices;
       unsettleStartup();
       const action = await ensureStartupAction(controller);
       return await response(action);

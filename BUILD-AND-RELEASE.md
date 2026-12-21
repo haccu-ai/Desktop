@@ -8,7 +8,7 @@ To obtain the exact runtime inputs without a private registry, verify the Linux 
 
 ~~~sh
 work=$(mktemp -d)
-dpkg-deb -x /path/to/HACCUDesktop_0.1.1.74b_amd64.deb "$work"
+dpkg-deb -x /path/to/HACCUDesktop_0.1.1.75b_amd64.deb "$work"
 export XDG_CACHE_HOME="$work/cache"
 mkdir -p "$XDG_CACHE_HOME/mira/vendor"
 cp -a "$work/opt/local-llm-desktop/vendor-cache" "$XDG_CACHE_HOME/mira/vendor/v1"

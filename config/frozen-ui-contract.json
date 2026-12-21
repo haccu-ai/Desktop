@@ -10914,5 +10914,37 @@
         "0a1fec7a0a95da13bdb98f41d2b066b50f97b782a14e2ee46ab6194e405ecb4c"
       ]
     }
+  },
+  "reportLinkSafety1ea1481b": {
+    "files": {
+      "src/ui/report-capture.js": [
+        "28e6b8339e848e5c5023384be96d114b83e59f358a1617afeef32a7309c25691",
+        "ad660bbfc18e4ed9824bf0de90acf05d653fbdb197ea5eae4fa3befa5951f928"
+      ]
+    }
+  },
+  "uat75": {
+    "files": {
+      "config/product.json": [
+        "0a1fec7a0a95da13bdb98f41d2b066b50f97b782a14e2ee46ab6194e405ecb4c",
+        "61bdffb968c6c76ceeac9ecabc2f381cf95a0379dd4b72ae5dd31b5a9998b5e5"
+      ],
+      "src/ui/dialogs.js": [
+        "92bd1b70c904817f75ba37e1321ef4a1577137dbd41bdf674e38cc6d42253f9c",
+        "27be464c3f540a58ac8d4c2bfc6a42e0a48d7f7ac78d3ea1b9f5d7b770c6960a"
+      ],
+      "src/ui-styles/16-dialog.css": [
+        "b5f3a4b7fbd49a95e7a35f480a59e6a362a765ce0b5579aa31fe26b4ee25ef18",
+        "81f62072c411bdc3380a612855dff721f9bb310e613dc6a4b36122a979979456"
+      ],
+      "src/ui-styles/33-page.css": [
+        "16a03564e6ddad45620ca4817444ade9e3e95c2d6ec522ec8de143902860c836",
+        "5c910a2a3c77e6ed4d1cb5ffa91d224b4d69f07b1eecdbdd872fe9fc69ded61b"
+      ],
+      "src/ui/mira-css.generated.js": [
+        "a09928130eddc06ce62fb1dff381f8ac139ee14f1adc21454a6873ef07d535bb",
+        "75d9edb40b650866cefe39a4eba88bffd588081f9b48c730d28c0721debc5c7a"
+      ]
+    }
   }
 }

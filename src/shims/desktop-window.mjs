@@ -3,7 +3,7 @@
 import { readCheckedFile } from "../lib/checked-read.mjs";
 import { mkdtemp, rm, writeFile, stat, access, mkdir, lstat } from 'node:fs/promises';
 import { constants } from 'node:fs';
-import { delimiter, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { once } from 'node:events';
@@ -26,12 +26,16 @@ async function windowAlreadyRecorded(dataRoot) {
   } catch { return false; }
 }
 export async function resolveDesktopBrowser() {
-  const names = ['chromium', 'chromium-browser', 'google-chrome-stable', 'google-chrome', 'microsoft-edge-stable', 'microsoft-edge'];
-  const candidates = process.env.MIRA_BROWSER_EXECUTABLE ? [resolve(process.env.MIRA_BROWSER_EXECUTABLE)] : (process.env.PATH || '').split(delimiter).filter(Boolean).flatMap(dir => names.map(name => join(dir, name)));
-  if (!process.env.MIRA_BROWSER_EXECUTABLE) candidates.push(fileURLToPath(new URL('../../browser/chromium', import.meta.url)));
-  let binary;
-  for (const path of candidates) { try { await access(path, constants.X_OK); binary = path; break; } catch {} }
-  if (!binary) throw Error('MIRA_BROWSER_UNAVAILABLE: install Chromium, Chrome or Edge, or use --no-browser and the displayed local URL.');
+  // Desktop and search share the packaged runtime, never a browser found on PATH.
+  const binary = process.env.MIRA_BROWSER_EXECUTABLE
+    ? resolve(process.env.MIRA_BROWSER_EXECUTABLE)
+    : fileURLToPath(new URL('../../browser/chromium', import.meta.url));
+  try {
+    if (!(await stat(binary)).isFile()) throw Error('not a file');
+    await access(binary, constants.X_OK);
+  } catch (cause) {
+    throw Error('MIRA_BROWSER_UNAVAILABLE: use --no-browser and the displayed local URL.', { cause });
+  }
   return binary;
 }
 // Only the live app-window child is eligible to parent native file pickers.

@@ -82,10 +82,12 @@ export function validateRememberedGpuSelection(bytes, devices) {
   return evaluateRememberedStartupSelection(bytes, devices).selected;
 }
 
-function materiallyChanged(displayed, fresh, materialIds) {
+// A recommendation is not a reservation. Only inventory changes require
+// another choice; llama.cpp checks current capacity when fitting the model.
+function inventoryChanged(displayed, fresh) {
   if (!validDevices(displayed) || !validDevices(fresh) || displayed.length !== fresh.length) return true;
   const now = new Map(fresh.map((device) => [device.id, device]));
-  for (const old of displayed) { const current = now.get(old.id); if (!current || current.name !== old.name || current.description !== old.description || current.totalBytes !== old.totalBytes || (materialIds.has(old.id) && Math.abs(current.freeBytes - old.freeBytes) > Math.max(GiB, old.totalBytes * .05))) return true; }
+  for (const old of displayed) { const current = now.get(old.id); if (!current || current.name !== old.name || current.description !== old.description || current.totalBytes !== old.totalBytes) return true; }
   return false;
 }
 
@@ -104,7 +106,7 @@ export function createGpuPreferenceOwner({ dataRoot, read = readFile, write = at
   const debtMarkerPresent = async () => { try { await read(debtPath); return true; } catch (error) { if (error?.code === "ENOENT") return false; throw error; } };
   const enqueue = (job) => { const active = tail.then(job, job); tail = active.catch(() => {}); return active; };
   return Object.freeze({ path, debtPath, get generation() { return generation; }, get debt() { return debt; }, snapshot, async initialize(devices) { const state = await snapshot(); const quarantined = await debtMarkerPresent(); debt = quarantined; return { ...state, debt: quarantined, selectedDeviceIds: quarantined ? null : state.bytes ? validateRememberedGpuSelection(state.bytes, devices) : null }; }, commitGpuPreference(input) { return enqueue(async () => {
-    const { devices, freshDevices = devices, selectedDeviceIds, remember, basis, generation: capturedGeneration, displayedRecommendation, isStale, acceptCommit } = input;
+    const { devices, freshDevices = devices, selectedDeviceIds, remember, basis, generation: capturedGeneration, isStale, acceptCommit } = input;
     // F00-A07/A15 — the caller's staleness probe (incarnation retirement or
     // the action's abort) fences every PRE-commit step: a decision that is
     // no longer live must not even approach the commit point.
@@ -122,8 +124,7 @@ export function createGpuPreferenceOwner({ dataRoot, read = readFile, write = at
     const current = await snapshot(); if (current.basis !== basis || capturedGeneration !== generation) fail("PHASE3_CYCLE_A_ACTION_STALE");
     if (staleProbe()) fail("PHASE3_CYCLE_A_ACTION_STALE");
     const selected = sorted(selectedDeviceIds); if (!selected.length || !selected.every((id) => freshDevices.some((device) => device.id === id))) fail("PHASE3_CYCLE_A_GPU_SELECTION_INVALID");
-    const displayed = sorted(displayedRecommendation); const recommendation = recommendGpuSet(freshDevices);
-    if (materiallyChanged(devices, freshDevices, new Set([...selected, ...displayed])) || (JSON.stringify(selected) === JSON.stringify(displayed) && JSON.stringify(sorted(recommendation)) !== JSON.stringify(displayed))) return { refresh: true, recommendation, generation };
+    if (inventoryChanged(devices, freshDevices)) return { refresh: true, recommendation: recommendGpuSet(freshDevices), generation };
     // F00-A07/A15 — the synchronous gate before directory preparation: a
     // probe hit here starts nothing.
     if (staleProbe()) fail("PHASE3_CYCLE_A_ACTION_STALE");

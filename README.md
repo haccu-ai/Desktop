@@ -20,7 +20,7 @@ HACCU Desktop is available for Windows and Linux.
 
 **Windows upgrade: export a HACCU backup before installing. [Restore it after upgrading.](USER-MANUAL.md#backups-and-imports)**
 
-**74b beta** · [Windows 11 x64 (.msi)](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.74b/HACCUDesktop_0.1.1.74b_amd64.msi) · [Linux x64 (.deb)](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.74b/HACCUDesktop_0.1.1.74b_amd64.deb) · [SHA256SUMS](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.74b/SHA256SUMS)
+**[Download the latest published installers and checksums](https://github.com/haccu-ai/Desktop/releases/latest)**
 
 HACCU Desktop first-party code is licensed under Apache 2.0; third-party components retain their own licences.
 
@@ -30,10 +30,10 @@ HACCU Desktop first-party code is licensed under Apache 2.0; third-party compone
 
 For published builds, use the **Releases** section of the HACCU Desktop GitHub repository. Choose the installer for your system from the same release as its `SHA256SUMS`. The beta installers are unsigned. Compare the entire hash with the entry for your filename. If it differs, stop. Do not disable system protection to install the app.
 
-| System | 74b installer | Check from the download folder |
+| System | 75b installer | Check from the download folder |
 | --- | --- | --- |
-| Windows 11 x64 | `HACCUDesktop_0.1.1.74b_amd64.msi` | PowerShell: `Get-FileHash .\HACCUDesktop_0.1.1.74b_amd64.msi` |
-| Ubuntu 24.04 or Linux Mint 22 x86-64 | `HACCUDesktop_0.1.1.74b_amd64.deb` | Terminal: `sha256sum HACCUDesktop_0.1.1.74b_amd64.deb` |
+| Windows 11 x64 | `HACCUDesktop_0.1.1.75b_amd64.msi` | PowerShell: `Get-FileHash .\HACCUDesktop_0.1.1.75b_amd64.msi` |
+| Ubuntu 24.04 or Linux Mint 22 x86-64 | `HACCUDesktop_0.1.1.75b_amd64.deb` | Terminal: `sha256sum HACCUDesktop_0.1.1.75b_amd64.deb` |
 
 No model is bundled. You can use an existing GGUF file or connect a provider. Before updating, [back up your work](USER-MANUAL.md#backups-and-imports). There is no macOS installer in this beta.
 
@@ -48,10 +48,10 @@ Target: x86-64 Ubuntu 24.04 or Linux Mint 22, and a compatible NVIDIA driver. Th
 Open the DEB in your package manager, or run this command from the download folder:
 
 ```sh
-sudo apt install ./HACCUDesktop_0.1.1.74b_amd64.deb
+sudo apt install ./HACCUDesktop_0.1.1.75b_amd64.deb
 ```
 
-On a fresh install, HACCU tries to open automatically when it can identify your unlocked Linux desktop. If it does not open, use the applications menu or run `local-llm-desktop`. The app looks for Chromium, Chrome or Edge on your system path, then falls back to its bundled Chromium. It does not change your default browser. For a browser you manage yourself, run `local-llm-desktop --no-browser` and open the displayed local URL; finish with File → Exit.
+On a fresh install, HACCU tries to open automatically when it can identify your unlocked Linux desktop. If it does not open, use the applications menu or run `local-llm-desktop`. HACCU Desktop uses bundled Chromium for both the app and search. It does not change your default browser. For a browser you manage yourself, run `local-llm-desktop --no-browser` and open the displayed local URL; finish with File → Exit.
 
 Select an existing chat model using the model control, then choose the available GPUs and a fitted context profile. No default chat model is downloaded or selected. Image/audio operations depend on the selected model or a configured specialist; image generation requires a supported configured provider. A model lacking those capabilities is not made capable by installing HACCU Desktop.
 
@@ -68,6 +68,10 @@ HACCU Desktop remembers the local browser address to preserve browser-stored his
 Open the MSI and follow setup. You need internet access, WSL graphics support (WSLg) and a computer capable of running WSL2 with virtualisation enabled. Setup may request administrator permission and a restart. After signing back in, setup resumes automatically. If it does not reappear, open HACCU Desktop from the Start menu to continue. HACCU Desktop runs in its own WSL2 distribution, using bundled Chromium for both the app and search.
 
 For an existing installation, review the update, repair or fresh-start choices carefully. Use the data-retaining option to keep your work. See [closing, updating and removing](USER-MANUAL.md#closing-updating-and-removing).
+
+## What changed in 75b
+
+The graphics card chooser no longer reopens just because available memory changed. Free and total memory now line up across cards. HACCU uses its bundled Chromium for the desktop and web search.
 
 ## What changed in 74b
 

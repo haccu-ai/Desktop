@@ -59,6 +59,17 @@
   box-shadow:var(--mira-shadow-editor);
 }
 .mira-dialog--setup.mira-dialog--equipment { width:min(520px,calc(100vw - 32px)); }
+.mira-dialog--equipment .mira-dialog__body > p { font-size:var(--mira-type-size-row); }
+.mira-dialog--equipment .mira-stack--editor > div:has(.mira-choice-detail) {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) max-content;
+}
+.mira-dialog--equipment .mira-choice-row--option:has(.mira-choice-detail) {
+  display:grid;
+  grid-template-columns:subgrid;
+  grid-column:1 / -1;
+  align-items:center;
+}
 .mira-dialog--compact.mira-dialog--checking { width:min(240px,calc(100vw - 32px)); }
 .mira-dialog--checking .mira-dialog__body { text-align:center; gap:var(--mira-gap-form-actions); }
 .mira-dialog--checking .mira-dialog-actions {

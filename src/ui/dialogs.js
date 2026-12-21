@@ -13,7 +13,7 @@ function modelPanel(id, title, copy, proceed) {
   confirm?.classList.add("local-ui-model-use");
   panel.append(heading, row);
   dialog.append(panel);
-  return {dialog, row, cancel, confirm};
+  return {dialog, row, cancel, confirm, heading};
 }
 
 export function buildPlanningDialog(copy) {
@@ -33,9 +33,10 @@ export function buildPlanningDialog(copy) {
 }
 
 export function buildGpuDialog(copy, action) {
-  const {dialog, row, cancel, confirm} = modelPanel("local-ui-gpu-dialog", "startup.chooseGraphicsCards", copy, copy("common.continue"));
+  const {dialog, row, cancel, confirm, heading} = modelPanel("local-ui-gpu-dialog", "startup.chooseGraphicsCards", copy, copy("common.continue"));
   setDialogSize(dialog, "setup");
   dialog.classList.add("mira-dialog--equipment");
+  heading.classList.add("mira-heading--strong");
   row.classList.add("mira-dialog-actions--end");
   const gib = bytes => (bytes / 2 ** 30).toFixed(1);
   const help = document.createElement("p");

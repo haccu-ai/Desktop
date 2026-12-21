@@ -246,6 +246,7 @@ details[open]>.mira-heading--disclosure>.mira-picker__chevron {
   background:transparent;
   text-align:left;
 }
+.mira-heading--strong { font-weight:var(--mira-weight-selected); }
 .mira-heading--title {
   margin:0;
   font-size:var(--mira-type-size-page-heading);
