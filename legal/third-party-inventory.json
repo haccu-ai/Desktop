@@ -3,13 +3,13 @@
   "generatedAt": "2026-12-17T00:00:00.000Z",
   "scope": "source-application",
   "generatedFrom": {
-    "catalogueSha256": "ae0b3a166701fb845fbee33f06ce26de2f74ed66554c3838136572232b00e768",
-    "productConfigSha256": "2333410838ede5c189959d6670490ccd556227ddf2a82a2d25e78769f9de68c8",
+    "catalogueSha256": "770fa3592ad3024119c7aaa88876a7e3c8a6291a5498caefdc87f60a8a83f356",
+    "productConfigSha256": "0a1fec7a0a95da13bdb98f41d2b066b50f97b782a14e2ee46ab6194e405ecb4c",
     "legalInputModuleSha256": "c7371e80fd6f0ae03f4a7ede56e60a9b57c95e7b2d8e2345a80ae6990b1429e2",
     "legalComponentsSha256": "9f332be9ed369bfafb3a04f4f815cd38b2277f9eafd0a08d470c49c95dc1748d",
     "noticeGeneratorSha256": "fb0ed45103dcdaace5e9f6836200a6b3b3f524b48dce34ffb61799c748945dea"
   },
-  "noticesSha256": "6d4e931a52e459fc7dbcd022df945df1885f4d69ff9d6109d60ba4213de5a91a",
+  "noticesSha256": "43506b134cd4bf0cfed8e89d035fc7091358d64b1ed6f4d8cc3c0bd6855d8a99",
   "summary": {
     "components": 380,
     "declarationOnly": 8,
@@ -80,7 +80,7 @@
     {
       "id": "windows-browser",
       "path": "config/distribution/windows-browser.json",
-      "sha256": "eb4d2317f8109b197f13f58d95337a9da8e52fa5b52d202e174eddc47c7f20f3"
+      "sha256": "0292b275744304de59e120fb673594d007b042116b8103287c57847d7343f20f"
     },
     {
       "id": "mingw-runtime-notice",
@@ -8665,7 +8665,7 @@
       "metadata": {
         "binding": "windows-browser",
         "path": "config/distribution/windows-browser.json",
-        "sha256": "eb4d2317f8109b197f13f58d95337a9da8e52fa5b52d202e174eddc47c7f20f3"
+        "sha256": "0292b275744304de59e120fb673594d007b042116b8103287c57847d7343f20f"
       },
       "evidence": "bundled_notice",
       "notices": [

@@ -64,7 +64,8 @@ export async function recoverWindowsSearch(data, root, shell, prove = nativeProo
     const storage = join(root,'web-browser',hash(browser)), store = await anchor(storage);
     const identity = await prove(root,shell,storage);
     const expected = hash(identity + '\0' + browser);
-    if (!new RegExp('^MIRA_CONTAINMENT_DEBT_V1\nroot=' + expected + '\nnonce=[0-9a-f]{64}\n$').test(bytes)) fail();
+    const debt = /^MIRA_CONTAINMENT_DEBT_V1\nroot=([0-9a-f]{64})\nnonce=[0-9a-f]{64}\n$/.exec(bytes);
+    if (debt?.[1] !== expected) fail();
     const entries = await readdir(store);
     const retiredName = 'retired-' + names[0];
     const requests = entries.filter(name => name.startsWith('request-'));

@@ -66,7 +66,7 @@
     {
       "id": "windows-browser",
       "path": "config/distribution/windows-browser.json",
-      "sha256": "eb4d2317f8109b197f13f58d95337a9da8e52fa5b52d202e174eddc47c7f20f3"
+      "sha256": "0292b275744304de59e120fb673594d007b042116b8103287c57847d7343f20f"
     },
     {
       "id": "mingw-runtime-notice",
@@ -275,7 +275,7 @@
       "metadata": {
         "binding": "windows-browser",
         "path": "config/distribution/windows-browser.json",
-        "sha256": "eb4d2317f8109b197f13f58d95337a9da8e52fa5b52d202e174eddc47c7f20f3"
+        "sha256": "0292b275744304de59e120fb673594d007b042116b8103287c57847d7343f20f"
       },
       "evidence": "bundled_notice",
       "notices": [

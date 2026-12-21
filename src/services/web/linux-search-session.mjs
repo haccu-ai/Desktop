@@ -1,16 +1,20 @@
 // The native supervisor owns both this worker and its Chromium child.
-import { lstat, readFile } from 'node:fs/promises';
+import { lstat } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { openBrowserPipe } from '../../shims/browser-verification.mjs';
 
 import { presentBrowser } from '../../shims/linux-browser-presentation.mjs';
+import { readCheckedFile } from '../../lib/checked-read.mjs';
 
 const {file} = JSON.parse(Buffer.from(process.argv[2],'base64url'));
-const {url,profile,executable,captureExpression,login,accountOrigin} = JSON.parse(await readFile(file,'utf8'));
+const requestInfo = await lstat(file), requestDirectory = await lstat(dirname(file));
+if (basename(file) !== 'session.json' || !requestInfo.isFile() || requestInfo.uid !== process.getuid() || (requestInfo.mode & 0o077) || requestInfo.size > 1048576 ||
+    !requestDirectory.isDirectory() || requestDirectory.uid !== process.getuid() || (requestDirectory.mode & 0o077)) throw Error('Invalid search request');
+const {url,profile,executable,captureExpression,login,accountOrigin} = JSON.parse(await readCheckedFile(file,requestInfo,'utf8'));
 const env = {...process.env,HOME:dirname(profile)};
 if (login) {
   if (url !== 'https://accounts.google.com/') throw Error('Invalid sign-in address');
@@ -30,7 +34,7 @@ if (login) {
   process.exit(code === 0 ? 0 : 1);
 }
 const broker = new URL(url);
-if (broker.protocol !== 'http:' || broker.hostname !== '127.0.0.1' || !/^#[a-f0-9]{64}$/.test(broker.hash)) throw Error('Invalid search broker');
+if (broker.protocol !== 'http:' || broker.hostname !== '127.0.0.1' || !broker.port || broker.username || broker.password || !/^#[a-f0-9]{64}$/.test(broker.hash)) throw Error('Invalid search broker');
 async function post(path,id,body) {
   const response = await fetch(broker.origin+path,{method:'POST',redirect:'error',
     headers:{Authorization:'Bearer '+broker.hash.slice(1), ...(id ? {'X-Mira-Search':id} : {})},

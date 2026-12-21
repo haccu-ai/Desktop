@@ -3503,7 +3503,7 @@ Membership: windows-browser:gcc-runtime
 Scope: bundled
 Declared licence: GPL-3.0-or-later WITH GCC-exception-3.1
 Evidence: bundled_notice
-Metadata: windows-browser:config/distribution/windows-browser.json SHA256 eb4d2317f8109b197f13f58d95337a9da8e52fa5b52d202e174eddc47c7f20f3
+Metadata: windows-browser:config/distribution/windows-browser.json SHA256 0292b275744304de59e120fb673594d007b042116b8103287c57847d7343f20f
 Notice: mingw-runtime-notice:legal/upstream/MinGW-runtime-copyright SHA256 7a832f32755bac848445324a38e90862b0eea6cc238a6c275a8dbb8dfa1ca761
 
 ==============================================================================

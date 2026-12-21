@@ -10906,5 +10906,13 @@
         "32d4abb3b0a1cc8265e7fa49ad9d641e8abbfff248be2730d6344c3938a315e5"
       ]
     }
+  },
+  "uat74": {
+    "files": {
+      "config/product.json": [
+        "2333410838ede5c189959d6670490ccd556227ddf2a82a2d25e78769f9de68c8",
+        "0a1fec7a0a95da13bdb98f41d2b066b50f97b782a14e2ee46ab6194e405ecb4c"
+      ]
+    }
   }
 }

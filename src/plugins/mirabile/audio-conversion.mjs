@@ -151,20 +151,21 @@ export async function convertAudio({ bytes, kind, scratchRoot, startAuxiliary, f
   const linked = AbortSignal.any([signal, controller.signal]);
   const leaf = randomBytes(16).toString("hex");
   const dir = join(scratchRoot, leaf);
-  const inputPath = join(dir, kind === "wav" ? "input.wav" : "input.media");
+  const inputName = kind === "wav" ? "input.wav" : "input.media";
+  const inputPath = join(dir, inputName);
   const outputPath = join(dir, "output.wav");
   let heldInput = null, outputDir = null, readerDir = null, child, outputRelease, readerRelease, transitionReleased = false, physical, result, watch;
   const cleanupDebts = [];
   const captureCleanup = (work) => (work ? work.catch((error) => { cleanupDebts.push(error); }) : Promise.resolve());
   try {
     await mkdir(dir, { recursive: false, mode: 0o700 });
+    outputDir = await open(dir, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+    readerDir = await open(join("/proc/self/fd", String(outputDir.fd)), constants.O_RDONLY | constants.O_DIRECTORY);
     const canonical = await realpath(dir);
-    await writeFile(inputPath, bytes, { mode: 0o600 });
+    await writeFile(join("/proc/self/fd", String(outputDir.fd), inputName), bytes, { flag: "wx", mode: 0o600 });
     const assertCurrent = () => { assertIncarnation(); linked.throwIfAborted(); };
     heldInput = await holdNativeInput(Object.freeze({ id: leaf, path: inputPath, bytes: bytes.byteLength,
       sha256: createHash("sha256").update(bytes).digest("hex") }), { role: "input", signal: linked, assertCurrent });
-    outputDir = await open(dir, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
-    readerDir = await open(dir, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
     const [outFacts, readerFacts] = [await outputDir.stat(), await readerDir.stat()];
     if (!outFacts.isDirectory() || !readerFacts.isDirectory() || outFacts.dev !== readerFacts.dev || outFacts.ino !== readerFacts.ino ||
         (await realpath(join("/proc/self/fd", String(outputDir.fd)))) !== canonical ||

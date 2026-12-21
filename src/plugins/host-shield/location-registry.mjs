@@ -159,19 +159,19 @@ export function createLocationRegistry({ file, controlRoots = [], assertIncarnat
     const directory = await markerDirectory(path);
     try {
       const marker = `/proc/self/fd/${directory.fd}/${LOCATION_MARKER}`;
-      let entry;
+      let handle;
       try {
-        entry = await lstat(marker);
+        handle = await open(marker, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       } catch (cause) {
         if (cause?.code === "ENOENT") return;
+        if (cause?.code === "ELOOP") throw failure("HOST_LOCATION_REGISTRY_INVALID", cause);
         throw cause;
       }
-      const matches = item => item.isFile() && item.dev === entry.dev && item.ino === entry.ino &&
-        item.size === Buffer.byteLength(markerContents) && item.nlink === 1;
-      if (!matches(entry)) throw failure("HOST_LOCATION_REGISTRY_INVALID");
-      const handle = await open(marker, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       try {
-        if (!matches(await handle.stat()) || await handle.readFile("utf8") !== markerContents ||
+        const entry = await handle.stat();
+        const matches = item => item.isFile() && item.dev === entry.dev && item.ino === entry.ino &&
+          item.size === Buffer.byteLength(markerContents) && item.nlink === 1;
+        if (!matches(entry) || await handle.readFile("utf8") !== markerContents ||
             !matches(await lstat(marker))) throw failure("HOST_LOCATION_REGISTRY_INVALID");
       } finally { await handle.close(); }
       await unlink(marker);

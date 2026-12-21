@@ -13,7 +13,8 @@ const leafNames = (count) => count === 1 ? ["model.gguf"] : Array.from({ length:
 
 export function createModelPathAliases({ uid, directoryIdentityDigest, vendorProjector, fsOps = fs } = {}) {
   if (!Number.isSafeInteger(uid) || uid < 0 || !/^[0-9a-f]{64}$/.test(directoryIdentityDigest)) ambiguous();
-  const root = `/tmp/mira-model-aliases-${uid}-${directoryIdentityDigest}`;
+  const rootName = `mira-model-aliases-${uid}-${directoryIdentityDigest}`;
+  const root = join("/tmp", rootName);
   const marker = join(root, "owner.json"), markerBytes = Buffer.from(`${JSON.stringify({ v: 1, uid, directoryIdentityDigest })}\n`);
   const records = new Map(), handles = new WeakMap(), pending = new Set();
   let rootIdentity, markerIdentity, initialized = false, initialization, retired = false, disposal;
@@ -21,14 +22,19 @@ export function createModelPathAliases({ uid, directoryIdentityDigest, vendorPro
   const directory = (entry) => { if (!entry.isDirectory() || entry.isSymbolicLink() || entry.uid !== uid || (entry.mode & 0o7777) !== 0o700) ambiguous(); return entry; };
   async function missing(path) { try { await fsOps.lstat(path); return false; } catch (error) { if (error.code === "ENOENT") return true; throw error; } }
   async function checkedRoot() {
-    const temp = await fsOps.lstat("/tmp"); if (!temp.isDirectory() || temp.isSymbolicLink()) ambiguous();
-    const entry = directory(await fsOps.lstat(root)); if (!sameIdentity(entry, rootIdentity)) ambiguous();
-    const owner = await fsOps.lstat(marker);
-    if (!owner.isFile() || owner.isSymbolicLink() || owner.uid !== uid || (owner.mode & 0o7777) !== 0o600 || !sameIdentity(owner, markerIdentity)) ambiguous();
-    const handle = await fsOps.open(marker, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const flags = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
+    const temp = await fsOps.open("/tmp", flags);
+    let pinned;
     try {
-      if (!sameIdentity(await handle.stat(), markerIdentity) || !(await handle.readFile()).equals(markerBytes)) ambiguous();
-    } finally { await handle.close(); }
+      pinned = await fsOps.open(`/proc/self/fd/${temp.fd}/${rootName}`, flags);
+      if (!sameIdentity(directory(await pinned.stat()), rootIdentity)) ambiguous();
+      const handle = await fsOps.open(`/proc/self/fd/${pinned.fd}/owner.json`, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      try {
+        const owner = await handle.stat();
+        if (!owner.isFile() || owner.uid !== uid || (owner.mode & 0o7777) !== 0o600 || !sameIdentity(owner, markerIdentity) ||
+            !(await handle.readFile()).equals(markerBytes)) ambiguous();
+      } finally { await handle.close(); }
+    } finally { try { await pinned?.close(); } finally { await temp.close(); } }
   }
   function operation(work) {
     if (retired || !initialized) return Promise.reject(new Error("LOCAL_MODEL_ALIASES_UNAVAILABLE"));

@@ -1,5 +1,5 @@
 static int directory_id(const char *path) {
-  int fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  int fd = open_validated(path, O_RDONLY | O_DIRECTORY, true, true); // WSL root reads the runtime user’s directory identity.
   struct stat st {};
   if (fd < 0 || fstat(fd, &st)) {
     if (fd >= 0)
@@ -113,7 +113,7 @@ static bool remove_marker(const char *path, const char *root, const char *nonce)
   if (slash == std::string::npos)
     return false;
   parent.resize(slash ? slash : 1);
-  int dir = open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+  int dir = open_validated(parent.c_str(), O_RDONLY | O_DIRECTORY, false);
   if (dir < 0)
     return false;
   bool ok = remove_marker_at(dir, path + slash + 1, root, nonce);
@@ -156,7 +156,7 @@ static int supervise(pid_t owner, const char *marker, const char *root, const ch
     dup2(2, 1);
     if (n > 2)
       close(n);
-    execv(argv[0], argv);
+    exec_validated(argv);
     _exit(127);
   }
   close(ready[1]);
@@ -245,7 +245,7 @@ static int supervise_auxiliary(pid_t owner, const char *marker, const char *root
     dup2(2, 1);
     if (n > 2)
       close(n);
-    execv(argv[0], argv);
+    exec_validated(argv);
     _exit(127);
   }
   close(ready[1]);
