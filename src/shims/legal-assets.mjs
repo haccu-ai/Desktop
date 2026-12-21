@@ -2,8 +2,9 @@
 // fixed eight-document map is read once, validated and decoded before any
 // listener is published; request handling performs no filesystem access and
 // no descriptor/ID/title is inferred from a request or a filename.
+import { readCheckedFile } from "../lib/checked-read.mjs";
 import { productRevision } from "../../scripts/product-metadata.mjs";
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { join } from "node:path";
 const DOCUMENTS = Object.freeze([
   { id: "beta", title: "Beta notice", file: "BETA-NOTICE.md" },
@@ -29,7 +30,7 @@ async function readAsset(path, limit) {
   if (!info.isFile() || info.size > limit) throw fail("MIRA_LEGAL_ASSET_UNAVAILABLE");
   let buffer;
   try {
-    buffer = await readFile(path);
+    buffer = await readCheckedFile(path, info);
   } catch {
     throw fail("MIRA_LEGAL_ASSET_UNAVAILABLE");
   }

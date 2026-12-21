@@ -1,5 +1,6 @@
 // Presentation is pinned independently of the inference runtime. These are
 // unchanged vendor UI assets from the frozen contract's original vendor build.
+import { readCheckedFile } from "../lib/checked-read.mjs";
 import { bridgeReplacementCount } from "./stock-source-asset.mjs";
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
@@ -33,7 +34,7 @@ export async function readFrozenUiPresentation(repoRoot, recipe) {
     const path = join(root, entry.file);
     const stat = await lstat(path);
     if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 16000000) invalid();
-    const compressed = await readFile(path);
+    const compressed = await readCheckedFile(path, stat);
     if (hash(compressed) !== entry.compressedSha256) invalid();
     const body = gunzipSync(compressed, { maxOutputLength: 16000000 });
     if (body.length !== entry.bytes || hash(body) !== entry.sha256) invalid();

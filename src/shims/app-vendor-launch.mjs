@@ -1,3 +1,4 @@
+import { readCheckedFile } from "../lib/checked-read.mjs";
 import { prepareLibraryDirectory } from "../plugins/local-runtime/model-library.mjs";
 import { recoverWindowsSearch } from "./windows-search-recovery.mjs";
 import { assertSearchBrowserSettled } from "./search-browser-process.mjs";
@@ -5,7 +6,7 @@ import { spawn } from "node:child_process";
 import { onceClose } from "./app-child-transport.mjs";
 import { dirname, isAbsolute, join } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, realpath, lstat, readFile } from "node:fs/promises";
+import { mkdir, realpath, lstat } from "node:fs/promises";
 import { connect, createServer } from "node:net";
 import { atomicReplaceFile } from "../lib/atomic-file.mjs";
 import { observeLlamaListeningPort } from "./llama-listening-port.mjs";
@@ -238,7 +239,7 @@ export async function spawnAcquired({
     }
     if (!present) {
       await atomicReplaceFile(presetPath, "");
-      if ((await readFile(presetPath)).length !== 0)
+      if ((await readCheckedFile(presetPath, await lstat(presetPath))).length !== 0)
         throw new Error("MIRA_MODEL_PRESET_READBACK_FAILED");
     }
   }

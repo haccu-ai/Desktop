@@ -1,3 +1,4 @@
+import { readCheckedFileSync } from "../lib/checked-read.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync, lstatSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -15,8 +16,8 @@ export const safePath = (path) => typeof path === "string" && /^[A-Za-z0-9_@.+/-
 const freeze = (value) => { if (value && typeof value === "object") { for (const child of Object.values(value)) freeze(child); Object.freeze(value); } return value; };
 
 function canonicalJson(path) {
-  if (!lstatSync(path).isFile()) invalid();
-  const bytes = readFileSync(path);
+  const info = lstatSync(path); if (!info.isFile()) invalid();
+  const bytes = readCheckedFileSync(path, info);
   const value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   if (!bytes.equals(Buffer.from(`${JSON.stringify(value)}\n`, "utf8"))) invalid();
   return value;

@@ -1,10 +1,11 @@
+import { readCheckedFile } from "../../lib/checked-read.mjs";
 import { modelId } from "./remembered-models.mjs";
 // local-runtime's backup part (O3): the remembered models list (not the
 // models), GPU and model selection, and the models folder by its name only.
 // A restore (O28) keeps only what fits this computer: a GPU selection the
 // owner's own startup check would refuse, a selected model whose file is not
 // here, and remembered models whose files are not here are listed, never set.
-import { lstat, readlink, readFile } from "node:fs/promises";
+import { lstat, readlink } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileBackupPart } from "../../lib/backup-files.mjs";
 import { evaluateRememberedStartupSelection } from "./gpu-policy.mjs";
@@ -61,7 +62,7 @@ async function gpuDescription(dataRoot, signal) {
   try {
     const info = await lstat(path);
     if (!info.isFile() || info.size > 1024 * 1024) return "";
-    const preference = parse(await readFile(path, { signal }));
+    const preference = parse(await readCheckedFile(path, info, undefined, signal));
     if (!Array.isArray(preference?.inventory) || !Array.isArray(preference.selected)) return "";
     const names = new Map();
     for (const item of preference.inventory) {

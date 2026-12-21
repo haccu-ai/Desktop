@@ -1,5 +1,6 @@
+import { readCheckedFile } from "../lib/checked-read.mjs";
 import { randomBytes } from "node:crypto";
-import { lstat, open, readFile, unlink } from "node:fs/promises";
+import { lstat, open, unlink } from "node:fs/promises";
 import { connect } from "node:net";
 import { join } from "node:path";
 
@@ -144,7 +145,7 @@ export function createPrimaryMarkers({
         before.ino !== identity.ino
       )
         throw cleanupDebt();
-      const bytes = await markerOps.readFile(markerPath, "utf8");
+      const bytes = await markerOps.readFile(markerPath, "utf8", before);
       const again = await markerOps.lstat(markerPath);
       if (
         bytes !== identity.bytes ||
@@ -211,14 +212,14 @@ export function createPrimaryMarkers({
         );
       }
       if (!stat.isFile()) throw new Error("LEASE_PATH_AMBIGUOUS");
-      const bytes = await readFile(socketPath, "utf8");
+      const bytes = await readCheckedFile(socketPath, stat, "utf8");
       const again = await lstat(socketPath);
-      const rechecked = await readFile(socketPath, "utf8");
+      if (!again.isFile()) throw new Error("LEASE_PATH_AMBIGUOUS");
+      const rechecked = await readCheckedFile(socketPath, again, "utf8");
       if (
         bytes !== legacyBytes() ||
         rechecked !== legacyBytes() ||
         attempt ||
-        !again.isFile() ||
         again.dev !== stat.dev ||
         again.ino !== stat.ino
       )

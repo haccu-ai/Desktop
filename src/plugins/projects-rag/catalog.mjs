@@ -1,6 +1,7 @@
+import { readCheckedFile } from "../../lib/checked-read.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
-import { mkdir, lstat, readFile } from "node:fs/promises";
+import { mkdir, lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { atomicReplaceFile } from "../../lib/atomic-file.mjs";
 import { applySetup, exportSetup } from "./area-setup.mjs";
@@ -158,7 +159,7 @@ export function createCatalog({ root, now = () => new Date(), onInvalidate = () 
     async initialize() {
       if (retired) fail("MIRA_CATALOG_RETIRED"); if (state) return state;
       await mkdir(root, { recursive: true, mode: 0o700 });
-      try { const stat = await lstat(path); if (!stat.isFile() || stat.isSymbolicLink()) fail("MIRA_CATALOG_INVALID"); state = validateState(JSON.parse(await readFile(path, "utf8"))); }
+      try { const stat = await lstat(path); if (!stat.isFile() || stat.isSymbolicLink()) fail("MIRA_CATALOG_INVALID"); state = validateState(JSON.parse(await readCheckedFile(path, stat, "utf8"))); }
       catch (error) { if (error?.code !== "ENOENT") { if (error.message === "MIRA_CATALOG_INVALID") throw error; fail("MIRA_CATALOG_INVALID"); } state = validateState(initial(now)); await atomicReplaceFile(path, `${JSON.stringify(state)}\n`); }
       return state;
     },

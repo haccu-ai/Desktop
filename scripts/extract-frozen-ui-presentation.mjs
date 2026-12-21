@@ -14,7 +14,9 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const payload=join(homedir(),'.cache/mira/vendor/v1/llama-runtime-linux-x86_64-cuda',sourceId,'payload');
 const sourceManifest=JSON.parse(await readFile(join(repo,'vendor/manifests/llama-runtime-linux-x86_64-cuda',sourceId+'.json')));
 for(const file of ['bin/llama-server','licenses/llama.cpp-LICENSE']){const entry=sourceManifest.files.find(e=>e.path===file);if(!entry||sha(await readFile(join(payload,file)))!==entry.sha256)throw Error('source artifact integrity mismatch');}
-const get=async path=>{let r=await fetch(origin.origin+path,{signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('asset unavailable '+path);return {bytes:Buffer.from(await r.arrayBuffer()),type:r.headers.get('content-type')};};
+const get=async path=>{
+  if(!/^\/[A-Za-z0-9_./-]*$/.test(path)||path.includes('..'))throw Error('unsafe asset '+path);
+  let r=await fetch(origin.origin+path,{redirect:'error',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('asset unavailable '+path);return {bytes:Buffer.from(await r.arrayBuffer()),type:r.headers.get('content-type')};};
 const initial=new Map(await Promise.all(['/', '/sw.js',recipe.stockPath].map(async p=>[p,await get(p)])));
 for(const [p,d] of [['/',recipe.rootSha256],['/sw.js',recipe.serviceWorkerSha256],[recipe.stockPath,recipe.stockSha256]])if(sha(initial.get(p).bytes)!==d)throw Error('frozen source drift '+p);
 const root=initial.get('/').bytes.toString(), sw=initial.get('/sw.js').bytes.toString();
@@ -24,7 +26,7 @@ for(const m of root.matchAll(/(?:href|src)="(?:\.\/)?([^"?#]+)"/g)){if(!/^(?:htt
 for(const m of sw.matchAll(/url:"([^"?#]+)"/g))paths.add('/'+m[1].replace(/^\//,''));
 for(const m of sw.matchAll(/define\(\["\.\/([^"\]]+)"/g))paths.add('/'+m[1]+'.js');
 if(paths.size>150)throw Error('unbounded asset inventory');
-for(const p of paths)if(!/^\/[A-Za-z0-9_./-]*$/.test(p)||p.includes('..'))throw Error('unsafe asset '+p);
+
 let size=0;const assets=[];let output=join(repo,'vendor/ui-frozen',sourceId);await mkdir(output,{recursive:true});
 for(const p of [...paths].sort()){
  const a=initial.get(p)||await get(p);size+=a.bytes.length;if(size>64000000)throw Error('unbounded asset bytes');

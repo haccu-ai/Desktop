@@ -1,4 +1,5 @@
 // Windows setup calls this only while holding both application incarnation guards.
+import { readCheckedFile } from "../lib/checked-read.mjs";
 import { runCycleAChild } from './app-child-transport.mjs';
 import { directoryIdentity } from './app-vendor-launch.mjs';
 import { createHash } from 'node:crypto';
@@ -23,7 +24,7 @@ async function nativeProof(root, shell, storage) {
   const host = dirname(root);
   const binary = join(host, 'mira-browser-supervisor.exe');
   const config = JSON.parse(await readFile(new URL('../../config/distribution/windows-browser.json', import.meta.url), 'utf8'));
-  if (hash(await readFile(binary)) !== config.sha256) fail();
+  if (hash(await readCheckedFile(binary, await lstat(binary))) !== config.sha256) fail();
   const identity = await directoryIdentity({supervisor:binary, dataRoot:win(host), platform:'win32', runCycleAChild:run});
   // UI mode uses a non-breakaway, kill-on-close Job. Refuse any remaining
   // supervisor, unreadable Edge identity, or Edge using this search profile.
@@ -59,7 +60,7 @@ export async function recoverWindowsSearch(data, root, shell, prove = nativeProo
     if (names.length !== 1 || !/^[a-f0-9]{32}\.debt$/.test(names[0])) fail();
     const marker = join(markerDir,names[0]), stat = await lstat(marker);
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > 200 || stat.uid !== (await lstat(data)).uid) fail();
-    const bytes = await readFile(marker,'utf8');
+    const bytes = await readCheckedFile(marker, stat,'utf8');
     const storage = join(root,'web-browser',hash(browser)), store = await anchor(storage);
     const identity = await prove(root,shell,storage);
     const expected = hash(identity + '\0' + browser);
@@ -74,7 +75,7 @@ export async function recoverWindowsSearch(data, root, shell, prove = nativeProo
       const dir = join(storage,name), requestDir = await anchor(dir);
       const input = join(requestDir,'windows-request.json'), info = await lstat(input);
       if (!info.isFile() || info.nlink !== 1 || info.size > 65536) fail();
-      const request = JSON.parse(await readFile(input,'utf8'));
+      const request = JSON.parse(await readCheckedFile(input, info,'utf8'));
       for (const [key,path] of Object.entries({hostRoot:dirname(root),dataRoot:root,profile:join(storage,'profile'),ready:join(dir,'ready')})) {
         if (request[key]?.toLowerCase() !== win(path).toLowerCase()) fail();
       }
@@ -89,7 +90,7 @@ export async function recoverWindowsSearch(data, root, shell, prove = nativeProo
     }
     if (requests.length || entries.includes(retiredName)) await finishRetired(join(storage,retiredName));
     const again = await lstat(marker);
-    if (again.ino !== stat.ino || again.dev !== stat.dev || await readFile(marker,'utf8') !== bytes) fail();
+    if (again.ino !== stat.ino || again.dev !== stat.dev || await readCheckedFile(marker, again,'utf8') !== bytes) fail();
     await unlink(marker);
     await handles[0].sync();
   } catch (cause) { throw Error('MIRA_SEARCH_BROWSER_CLEANUP_DEBT',{cause}); }

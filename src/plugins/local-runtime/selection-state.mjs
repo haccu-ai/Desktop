@@ -1,5 +1,6 @@
+import { readCheckedFile } from "../../lib/checked-read.mjs";
 import { createHash } from "node:crypto";
-import { lstat, readFile } from "node:fs/promises";
+import { lstat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { parseStoredBasis } from "./context-native.mjs";
 import { normalizeExecutionConfig } from "./execution-config.mjs";
@@ -155,7 +156,7 @@ export async function inspectSelectionStartup(dataRoot) {
   }
   let journalBytes, error;
   if (entry.isFile() && !entry.isSymbolicLink()) {
-    try { journalBytes = await readFile(path); } catch (cause) { error = cause; }
+    try { journalBytes = await readCheckedFile(path, entry); } catch (cause) { error = cause; }
   }
   return Object.freeze({ blocked: true, journalPresent: true, journalBytes, error });
 }

@@ -25,7 +25,7 @@ export function createModelPathAliases({ uid, directoryIdentityDigest, vendorPro
     const entry = directory(await fsOps.lstat(root)); if (!sameIdentity(entry, rootIdentity)) ambiguous();
     const owner = await fsOps.lstat(marker);
     if (!owner.isFile() || owner.isSymbolicLink() || owner.uid !== uid || (owner.mode & 0o7777) !== 0o600 || !sameIdentity(owner, markerIdentity)) ambiguous();
-    const handle = await fsOps.open(marker, constants.O_RDONLY | constants.O_NOFOLLOW);
+    const handle = await fsOps.open(marker, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {
       if (!sameIdentity(await handle.stat(), markerIdentity) || !(await handle.readFile()).equals(markerBytes)) ambiguous();
     } finally { await handle.close(); }

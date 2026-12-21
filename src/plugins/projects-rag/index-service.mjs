@@ -1,7 +1,8 @@
+import { restoreIndexRecords } from "./index-restore.mjs";
 import { contention, acquireIndexEmbedding, deferredAdmission } from "./index-admission.mjs";
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { mkdir, open, readFile, readdir, rm, lstat, rename, writeFile } from "node:fs/promises";
+import { mkdir, open, rm, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { atomicReplaceFile } from "../../lib/atomic-file.mjs";
 import { chunkText, splitChunk } from "./chunks.mjs";
@@ -328,20 +329,7 @@ export function createIndexService({ root, catalog, sources, extract, acquireEmb
       if (retiring) fail("MIRA_INDEX_RETIRED");
       if (initialized) return;
       await mkdir(root, { recursive: true, mode: 0o700 });
-      for (const name of await readdir(root)) {
-        if (!/^[0-9a-f-]{36}\.json$/.test(name)) continue;
-        const path = join(root, name);
-        // lstat: the selected path itself must be a regular non-symlink
-        // file; a symlink into a valid record outside the indexes namespace
-        // is disposable derived state, never adopted.
-        const info = await lstat(path);
-        if (!info.isFile() || info.isSymbolicLink()) { await rm(path, { force: true }); continue; }
-        let record;
-        try { record = JSON.parse(await readFile(path, "utf8")); } catch { await rm(path, { force: true }); continue; }
-        if (!validRecord(record) || record.source.id !== name.slice(0, -5)) { await rm(path, { force: true }); continue; }
-        if (!catalog.snapshot().sources.some((row) => row.id === record.source.id)) { await rm(path, { force: true }); continue; }
-        derived.set(record.source.id, record);
-      }
+      await restoreIndexRecords(root, catalog, validRecord, derived);
       initialized = true;
     },
     enqueue(record) {

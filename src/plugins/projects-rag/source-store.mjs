@@ -1,6 +1,7 @@
+import { readCheckedFile } from "../../lib/checked-read.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { constants, createReadStream, read } from "node:fs";
-import { lstat, mkdir, open, readFile, unlink } from "node:fs/promises";
+import { lstat, mkdir, open, unlink } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
 import { atomicReplaceFile } from "../../lib/atomic-file.mjs";
@@ -22,7 +23,7 @@ async function bytesOf(body, signal) {
 }
 async function verified(path, hash, expectedBytes) {
   const stat = await lstat(path); if (!stat.isFile() || stat.isSymbolicLink() || stat.size !== expectedBytes || stat.size > LIMIT) fail("MIRA_SOURCE_CONTENT_INVALID");
-  const bytes = await readFile(path); if (createHash("sha256").update(bytes).digest("hex") !== hash) fail("MIRA_SOURCE_CONTENT_INVALID"); return bytes;
+  const bytes = await readCheckedFile(path, stat); if (createHash("sha256").update(bytes).digest("hex") !== hash) fail("MIRA_SOURCE_CONTENT_INVALID"); return bytes;
 }
 
 // Immutable content bytes are owned here; catalogue visibility remains solely

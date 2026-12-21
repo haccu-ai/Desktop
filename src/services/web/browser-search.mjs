@@ -1,3 +1,4 @@
+import { readCheckedFile } from "../../lib/checked-read.mjs";
 import { mkdir, mkdtemp, lstat, readFile, writeFile, readdir, rm } from 'node:fs/promises';
 import { join, basename } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
@@ -53,7 +54,7 @@ export function createBrowserSearch({ dataRoot, repoRoot, cheerio, renderer, win
         await owner.run({ executable: windowsHost ? undefined : await resolveDesktopBrowser(), profile, output, ready, url: url.href, visible, captureExpression: verifiedResultsExpression(query) }, effect, settlement => { operation.settlement = settlement; });
         const info = await lstat(output);
         if (!info.isFile() || info.isSymbolicLink() || info.size > 5 * 1048576) throw Error('MIRA_WEB_SEARCH_RESPONSE_TOO_LARGE');
-        const bytes = await readFile(output); effect.throwIfAborted();
+        const bytes = await readCheckedFile(output, info); effect.throwIfAborted();
         return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
       } catch (error) {
         if (error.message === 'MIRA_SEARCH_BROWSER_CLEANUP_DEBT') cleanupDebt = error;

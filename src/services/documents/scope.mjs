@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { lstat, open } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import { createPermitLedger, manifestDigest } from "../../plugins/projects-rag/documents/operation-permit.mjs";
 import { createReplayClaims } from "../../plugins/projects-rag/documents/replay-claims.mjs";
 import { validateInputManifest } from "../../plugins/projects-rag/documents/input-manifest.mjs";
@@ -9,9 +9,11 @@ const fail = (code) => { const error = new Error(code); error.code = code; throw
 const tool = (value) => typeof value === "string" && /^documents_[a-z][a-z0-9_]{0,95}$/.test(value);
 
 async function directory(path) {
-  const stat = await lstat(path);
-  if (!stat.isDirectory() || stat.isSymbolicLink()) fail("DOCUMENT_SCOPE_ROOT_INVALID");
-  return open(path, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+  try { return await open(path, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW); }
+  catch (error) {
+    if (error.code === "ENOTDIR" || error.code === "ELOOP") fail("DOCUMENT_SCOPE_ROOT_INVALID");
+    throw error;
+  }
 }
 async function file(parent, name) {
   const handle = await open(`/proc/self/fd/${parent.fd}/${name}`, constants.O_RDONLY | constants.O_NOFOLLOW);

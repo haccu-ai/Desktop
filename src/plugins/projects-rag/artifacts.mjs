@@ -1,5 +1,6 @@
+import { readCheckedFile } from "../../lib/checked-read.mjs";
 import { constants } from "node:fs";
-import { mkdir, lstat, open, readFile, rmdir, unlink } from "node:fs/promises";
+import { mkdir, lstat, open, rmdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { atomicReplaceFile } from "../../lib/atomic-file.mjs";
 import { createArtifactPublication } from "./artifact-publication.mjs";
@@ -65,7 +66,7 @@ export function createArtifacts({ root, now = Date.now, resolveOperation } = {})
   return Object.freeze({
     async initialize() {
       if (state) return; await mkdir(join(root, "objects"), { recursive: true, mode: 0o700 });
-      try { const info = await lstat(indexPath); if (!info.isFile() || info.isSymbolicLink()) fail("MIRA_ARTIFACT_INVALID"); const parsed = JSON.parse(await readFile(indexPath, "utf8")); if (!stateValid(parsed)) fail("MIRA_ARTIFACT_INVALID");
+      try { const info = await lstat(indexPath); if (!info.isFile() || info.isSymbolicLink()) fail("MIRA_ARTIFACT_INVALID"); const parsed = JSON.parse(await readCheckedFile(indexPath, info, "utf8")); if (!stateValid(parsed)) fail("MIRA_ARTIFACT_INVALID");
         // A ready record whose physical content is missing or not a regular
         // non-symlink file is malformed durable truth: reject activation,
         // never adopt it.  No directory scan imports arbitrary files.

@@ -1,6 +1,7 @@
 // Retained Legacy14909a app-window mechanics, rebound to the current root.
 // Chromium owns rendering/profile persistence; this adapter owns only its child.
-import { mkdtemp, rm, writeFile, stat, access, mkdir, lstat, readFile } from 'node:fs/promises';
+import { readCheckedFile } from "../lib/checked-read.mjs";
+import { mkdtemp, rm, writeFile, stat, access, mkdir, lstat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -20,7 +21,7 @@ async function windowAlreadyRecorded(dataRoot) {
     const path = join(dataRoot, 'browser-window.json');
     const info = await lstat(path);
     if (!info.isFile() || info.isSymbolicLink()) return false;
-    const { x, y, width, height } = JSON.parse(await readFile(path, 'utf8'));
+    const { x, y, width, height } = JSON.parse(await readCheckedFile(path, info, 'utf8'));
     return decodeGeometry({ x, y, width, height }) !== null;
   } catch { return false; }
 }

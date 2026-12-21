@@ -1,6 +1,7 @@
 // Attach the exact platform documents to the same download on both hosts.
 // Only an explicit refresh reads build inputs; installed verification uses
 // the frozen text hashes and the tracked guide, not a maintainer's cache.
+import { readCheckedFile } from "../src/lib/checked-read.mjs";
 import {readFile,writeFile,lstat} from 'node:fs/promises';
 import {join,resolve,dirname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -25,8 +26,8 @@ export async function platformNotices(root,catalogue,refresh=false) {
     const notices=[];
     for(const path of paths) {
       const file=join(root,path);
-      if(!(await lstat(file)).isFile())throw Error('Non-regular notice: '+path);
-      const bytes=await readFile(file),digest=sha256(bytes);
+      const info=await lstat(file); if(!info.isFile())throw Error('Non-regular notice: '+path);
+      const bytes=await readCheckedFile(file, info),digest=sha256(bytes);
       if(refresh) catalogue.texts[digest]=bytes.toString('utf8');
       if(catalogue.texts[digest]!==bytes.toString('utf8'))throw Error('Unreviewed platform notice: '+path);
       notices.push({binding,path,sha256:digest});

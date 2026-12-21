@@ -1,4 +1,5 @@
-import { lstat, readFile, open, unlink, realpath } from "node:fs/promises";
+import { readCheckedFile } from "../lib/checked-read.mjs";
+import { lstat, open, unlink, realpath } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { createHostCommandRunner } from "./host-command-runner.mjs";
 import { createLinuxDesktop } from "./app-linux-desktop.mjs";
@@ -42,7 +43,7 @@ export class AppProcess {
     this.supervisor = supervisor;
     this.repoRoot = repoRoot;
     this.initializeModelPreset = initializeModelPreset;
-    this.markerOps = markerOps || { open, lstat, readFile, unlink };
+    this.markerOps = markerOps || { open, lstat, unlink, readFile: (path, encoding, info) => readCheckedFile(path, info, encoding) };
     this.signalController = new AbortController();
     this.cycleAChildren = new Set();
     this.hostCommands = hostCommandCapabilities
@@ -460,12 +461,12 @@ export class AppProcess {
       if (!debt && this.legacyIdentity) {
         try {
           const stat = await lstat(this.socketPath);
-          const bytes = await readFile(this.socketPath, "utf8");
+          if (!stat.isFile()) throw new Error("MIRA_LEGACY_CLEANUP_DEBT");
+          const bytes = await readCheckedFile(this.socketPath, stat, "utf8");
           const again = await lstat(this.socketPath);
-          const rechecked = await readFile(this.socketPath, "utf8");
+          if (!again.isFile()) throw new Error("MIRA_LEGACY_CLEANUP_DEBT");
+          const rechecked = await readCheckedFile(this.socketPath, again, "utf8");
           if (
-            !stat.isFile() ||
-            !again.isFile() ||
             stat.dev !== this.legacyIdentity.dev ||
             stat.ino !== this.legacyIdentity.ino ||
             again.dev !== stat.dev ||

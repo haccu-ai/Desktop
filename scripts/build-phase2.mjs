@@ -1,3 +1,4 @@
+import { readCheckedFile } from "../src/lib/checked-read.mjs";
 import { lstat, mkdir, open, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,7 +91,7 @@ for (const pid of await readdir('/proc')) {
 if (existing && targetBinary) {
   // Preserve the existing binary's exact original bytes in owned durable evidence
   // before replacing a proven inactive owned build.
-  const bytes = await readFile(supervisorBinary);
+  const bytes = await readCheckedFile(supervisorBinary, targetBinary);
   const digest = createHash('sha256').update(bytes).digest('hex');
   const evidenceDir = join(repoRoot, '.phase4-evidence', 'f0');
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
@@ -100,7 +101,7 @@ if (existing && targetBinary) {
     try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
   } catch (error) {
     if (error?.code !== 'EEXIST') throw error;
-    const kept = createHash('sha256').update(await readFile(evidencePath)).digest('hex');
+    const kept = createHash('sha256').update(await readCheckedFile(evidencePath, await lstat(evidencePath))).digest('hex');
     if (kept !== digest) throw new Error('MIRA_BUILD_DIR_UNSAFE');
   }
   process.stdout.write(`MIRA_SUPERVISOR_BINARY_PRESERVED ${digest}\n`);
@@ -111,7 +112,7 @@ run('cmake', ['-S', supervisorSource, '-B', supervisorBuild, '-G', 'Unix Makefil
 run('cmake', ['--build', supervisorBuild, '--target', 'mira-process-supervisor', '--parallel', '2']);
 const output = await stat(verified.paths.supervisor);
 if (!output.isFile() || output.isSymbolicLink() || output.uid !== uid || output.nlink > 1 || (output.mode & 0o111) === 0) throw new Error('MIRA_BUILD_ARTIFACT_MISSING');
-process.stdout.write(`MIRA_SUPERVISOR_BINARY_OUTPUT ${createHash('sha256').update(await readFile(verified.paths.supervisor)).digest('hex')}\n`);
+process.stdout.write(`MIRA_SUPERVISOR_BINARY_OUTPUT ${createHash('sha256').update(await readCheckedFile(verified.paths.supervisor, output)).digest('hex')}\n`);
 // The stock UI is frozen into this selected server's recipe/inventory. Actual
 // root/sw.js serving and UiHost injection are retained production proof gates.
 if (!verified.llama.manifest.recipeIdentity.stockUiInputDigest) throw new Error('MIRA_BUILD_ARTIFACT_MISSING');

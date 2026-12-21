@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Reproduce/reuse the existing S-APP Windows Job supervisor; no AI vendor build.
+import { readCheckedFile } from "../src/lib/checked-read.mjs";
 import { readFile, mkdir, lstat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { dirname, resolve, join } from 'node:path';
@@ -18,7 +19,7 @@ for (const parent of [join(root, 'build'), dirname(output)]) {
 }
 try {
   const info = await lstat(output);
-  if (!info.isFile() || info.isSymbolicLink() || hash(await readFile(output)) !== config.sha256) throw Error('MIRA_BROWSER_BUILD_OUTPUT_CHANGED');
+  if (!info.isFile() || info.isSymbolicLink() || hash(await readCheckedFile(output, info)) !== config.sha256) throw Error('MIRA_BROWSER_BUILD_OUTPUT_CHANGED');
   console.log('REUSED_EXACT_WINDOWS_BROWSER_SUPERVISOR');
 } catch (error) {
   if (error.code !== 'ENOENT') throw error;
@@ -26,6 +27,6 @@ try {
   if (compiler.status !== 0 || compiler.stdout.split('\n')[0] !== config.compiler) throw Error('MIRA_BROWSER_BUILD_COMPILER_REQUIRED');
   await mkdir(dirname(output), { recursive: true });
   const built = spawnSync('x86_64-w64-mingw32-g++', [...config.arguments, 'native/process-supervisor/main.cpp', '-o', output], { cwd: root, shell: false, encoding: 'utf8', timeout: 30000 });
-  if (built.status !== 0 || hash(await readFile(output)) !== config.sha256) throw Error('MIRA_BROWSER_BUILD_NOT_REPRODUCED');
+  if (built.status !== 0 || hash(await readCheckedFile(output, await lstat(output))) !== config.sha256) throw Error('MIRA_BROWSER_BUILD_NOT_REPRODUCED');
   console.log('BUILT_EXACT_WINDOWS_BROWSER_SUPERVISOR');
 }

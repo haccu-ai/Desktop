@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // Recipient materials for the two standard installers. No publication or network.
+import {createHash} from 'node:crypto';
+import {readCheckedFile} from '../src/lib/checked-read.mjs';
 import {copyFile,lstat,mkdir,readdir,readFile,writeFile,rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {join,dirname,resolve} from 'node:path';
@@ -35,8 +37,10 @@ export async function seal(dir) {
 }
 export async function verify(dir,expected) {
   const sums=join(dir,'SHA256SUMS');
-  if(!/^[0-9a-f]{64}$/.test(expected)||!(await lstat(sums)).isFile()||
-      await sha256(sums)!==expected||await readFile(sums,'utf8')!==await manifest(dir))
+  const info=await lstat(sums);
+  if(!/^[0-9a-f]{64}$/.test(expected)||!info.isFile()) throw Error('Source inventory mismatch');
+  const contents=await readCheckedFile(sums, info);
+  if(createHash('sha256').update(contents).digest('hex')!==expected||contents.toString('utf8')!==await manifest(dir))
     throw Error('Source inventory mismatch');
 }
 async function copy(source,to,expected) {

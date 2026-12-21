@@ -2,6 +2,7 @@
 // allowlisted inventory once, performs the v4 stock-source transformation and
 // the shared revision computation, and returns frozen prepared assets. No
 // listener, filesystem watcher, plugin registry or second revision authority.
+import { readCheckedFile } from "../lib/checked-read.mjs";
 import { productRevision } from "../../scripts/product-metadata.mjs";
 import { createHash } from "node:crypto";
 import { lstat, readFile, readdir } from "node:fs/promises";
@@ -62,7 +63,7 @@ async function readVerifiedUiBundleMember(verifiedLlama, recipe) {
   }
   const info = await lstat(path);
   if (!info.isFile() || (info.mode & 0o7777) !== 0o644) invalid("MIRA_UI_STOCK_OVERLAY_INVALID");
-  return await readFile(path);
+  return await readCheckedFile(path, info);
 }
 export async function prepareUiHostAssets({ repoRoot, router, toolInventory, verifiedLlama }) {
   const nonvisual = ["cycle-a-browser-bridge.js", "media-capability-bridge.js", "browser-source-bridge.js", "browser-cancellation-bridge.js", "browser-turn-path.js", "tool-wire-parser.js", "tool-wire-adapter.js", "browser-persisted-receipt.js", "stock-tool-settings.js"];

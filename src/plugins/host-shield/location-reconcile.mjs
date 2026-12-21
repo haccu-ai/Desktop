@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { open, lstat, realpath, writeFile } from "node:fs/promises";
+import { open, lstat, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { LOCATION_MARKER, parseLocationRegistry } from "./location-registry.mjs";
 import { mountIdentity, readMountSnapshot } from "./location-mounts.mjs";
@@ -10,7 +10,7 @@ const unavailable = (code) =>
     : ["EACCES", "EROFS"].includes(code)
       ? "read_only"
       : "error";
-const markerContents = "Protected by the application.\n";
+export const markerContents = "Protected by the application.\n";
 const inside = (path, root) => {
   const part = relative(root, path);
   return part === "" || (part !== ".." && !part.startsWith(`..${sep}`) && !isAbsolute(part));
@@ -22,21 +22,21 @@ const sameIdentity = (left, right) =>
   left.ino === right.ino &&
   JSON.stringify(left.mount) === JSON.stringify(right.mount);
 
-async function ensureDeniedMarker(directory) {
+export async function ensureDeniedMarker(directory) {
   const path = `/proc/self/fd/${directory.fd}/${LOCATION_MARKER}`;
+  let marker;
   try {
-    await lstat(path);
+    marker = await open(path, "wx", 0o600);
   } catch (cause) {
-    if (cause?.code !== "ENOENT") throw cause;
-    await writeFile(path, markerContents, { flag: "wx", mode: 0o600 });
-    const marker = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
-    try {
-      await marker.sync();
-    } finally {
-      await marker.close();
-    }
-    await directory.sync();
+    // Any existing object denies access. Never open it for writing.
+    if (cause.code === "EEXIST") return;
+    throw cause;
   }
+  try {
+    await marker.writeFile(markerContents);
+    await marker.sync();
+  } finally { await marker.close(); }
+  await directory.sync();
 }
 
 // Reconciliation is deliberately conservative: any uncertain inspection preserves an

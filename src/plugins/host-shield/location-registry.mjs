@@ -1,15 +1,14 @@
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { readFile, mkdir, lstat, open, unlink, writeFile, realpath } from "node:fs/promises";
+import { readFile, mkdir, lstat, open, unlink, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { atomicReplaceFile } from "../../lib/atomic-file.mjs";
-import { reconcileLocationRegistry } from "./location-reconcile.mjs";
+import { ensureDeniedMarker, markerContents, reconcileLocationRegistry } from "./location-reconcile.mjs";
 import { mountIdentity, readMountSnapshot } from "./location-mounts.mjs";
 
 export const LOCATION_REGISTRY_VERSION = 1;
 export const LOCATION_MARKER = ".agentdenied";
-const MARKER_CONTENTS = "Protected by the application.\n";
 export const failure = (code, cause) => Object.assign(new Error(code), { code, cause });
 const validPath = (value) => typeof value === "string" && value === resolve(value) && isAbsolute(value) && !value.includes("\0") && !value.split("/").includes(LOCATION_MARKER);
 const clone = (record) =>
@@ -151,21 +150,7 @@ export function createLocationRegistry({ file, controlRoots = [], assertIncarnat
   async function createDeniedMarker(path) {
     const directory = await markerDirectory(path);
     try {
-      const marker = `/proc/self/fd/${directory.fd}/${LOCATION_MARKER}`;
-      try {
-        await lstat(marker);
-        return;
-      } catch (cause) {
-        if (cause?.code !== "ENOENT") throw cause;
-      }
-      await writeFile(marker, MARKER_CONTENTS, { flag: "wx", mode: 0o600 });
-      const markerHandle = await open(marker, constants.O_RDONLY | constants.O_NOFOLLOW);
-      try {
-        await markerHandle.sync();
-      } finally {
-        await markerHandle.close();
-      }
-      await directory.sync();
+      await ensureDeniedMarker(directory);
     } finally {
       await directory.close();
     }
@@ -181,15 +166,14 @@ export function createLocationRegistry({ file, controlRoots = [], assertIncarnat
         if (cause?.code === "ENOENT") return;
         throw cause;
       }
-      const markerHandle = await open(marker, constants.O_RDONLY | constants.O_NOFOLLOW);
-      let contents;
+      const matches = item => item.isFile() && item.dev === entry.dev && item.ino === entry.ino &&
+        item.size === Buffer.byteLength(markerContents) && item.nlink === 1;
+      if (!matches(entry)) throw failure("HOST_LOCATION_REGISTRY_INVALID");
+      const handle = await open(marker, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       try {
-        contents = await markerHandle.readFile("utf8");
-      } finally {
-        await markerHandle.close();
-      }
-      if (!entry.isFile() || contents !== MARKER_CONTENTS)
-        throw failure("HOST_LOCATION_REGISTRY_INVALID");
+        if (!matches(await handle.stat()) || await handle.readFile("utf8") !== markerContents ||
+            !matches(await lstat(marker))) throw failure("HOST_LOCATION_REGISTRY_INVALID");
+      } finally { await handle.close(); }
       await unlink(marker);
       await directory.sync();
     } finally {

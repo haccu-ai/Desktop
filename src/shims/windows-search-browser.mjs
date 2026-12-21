@@ -1,5 +1,6 @@
 // Typed WSL→Windows browser mechanics reuse the existing Windows supervisor,
 // PowerShell argument serializer and native Job settlement reader.
+import { readCheckedFile } from "../lib/checked-read.mjs";
 import { readFile, mkdir, lstat, writeFile, unlink } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -18,7 +19,8 @@ export async function resolveWindowsUiSupervisor({ repoRoot, hostRoot }) {
   const config = JSON.parse(await readFile(join(repoRoot, 'config/distribution/windows-browser.json'), 'utf8'));
   if (config.filename !== 'mira-browser-supervisor.exe' || !/^[0-9a-f]{64}$/.test(config.sha256)) throw Error('MIRA_SEARCH_BROWSER_HOST_INVALID');
   const supervisor = join(hostRoot, config.filename);
-  if (!(await lstat(supervisor)).isFile() || digest(await readFile(supervisor)) !== config.sha256) throw Error('MIRA_SEARCH_BROWSER_HOST_INVALID');
+  const info = await lstat(supervisor);
+  if (!info.isFile() || digest(await readCheckedFile(supervisor, info)) !== config.sha256) throw Error('MIRA_SEARCH_BROWSER_HOST_INVALID');
   return supervisor;
 }
 export async function createWindowsSearchBrowserProcess({ dataRoot, repoRoot, hostRoot, windowsDataRoot, signal }) {

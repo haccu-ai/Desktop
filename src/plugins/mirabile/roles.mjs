@@ -1,3 +1,4 @@
+import { readCheckedFile } from "../../lib/checked-read.mjs";
 import { connectedChoices, automaticGeneration } from "./connected-models.mjs";
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
@@ -76,8 +77,7 @@ export function createRoleOwner({
     if (initialized) return current();
     try {
       const entry = await lstat(file);
-      if (!entry.isFile() || entry.isSymbolicLink()) fail("MIRA_ROLE_UNAVAILABLE");
-      state = parseRoleState(await readFile(file));
+      state = parseRoleState(await readCheckedFile(file, entry));
     } catch (error) {
       if (error?.code === "ENOENT") state = emptyRoleState();
       else { unavailable = true; throw error.message === "MIRA_ROLE_UNAVAILABLE" ? error : new Error("MIRA_ROLE_UNAVAILABLE"); }

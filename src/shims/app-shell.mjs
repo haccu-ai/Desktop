@@ -3,8 +3,9 @@
 // one serialized write tail, and no second lifecycle owner: the root
 // requestStop is scheduled exactly once, only after the HTTP response has
 // finished or closed.
+import { readCheckedFile } from "../lib/checked-read.mjs";
 import { join } from "node:path";
-import { lstat, mkdir, readFile } from "node:fs/promises";
+import { lstat, mkdir } from "node:fs/promises";
 import { atomicReplaceFile } from "../lib/atomic-file.mjs";
 
 const RECORD_KEYS = "height,updatedAt,width,x,y";
@@ -98,7 +99,7 @@ export function createAppShell({ dataRoot, requestStop = async () => {}, reportF
       }
       let text;
       try {
-        text = await readFile(path, "utf8");
+        text = await readCheckedFile(path, stat, "utf8");
       } catch (error) {
         uncertain = true;
         reportFailure(error);

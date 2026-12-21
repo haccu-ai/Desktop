@@ -1,5 +1,6 @@
+import { readCheckedFile } from "../lib/checked-read.mjs";
 import { randomBytes } from "node:crypto";
-import { mkdir, open, lstat, readFile, unlink } from "node:fs/promises";
+import { mkdir, open, lstat, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 const debt = () =>
@@ -91,7 +92,7 @@ export function createAuxiliaryMarkerOps({ dataRoot, rootDigest }) {
         identity,
         async assertCurrent() {
           const first = await lstat(path),
-            actual = await readFile(path, "utf8"),
+            actual = await readCheckedFile(path, first, "utf8"),
             second = await lstat(path);
           if (
             !first.isFile() ||
