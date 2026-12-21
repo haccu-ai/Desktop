@@ -1,12 +1,28 @@
 # HACCU Desktop
 
+## What is HACCU Desktop?
+
+HACCU Desktop is a workspace for working with AI models, your conversations and your documents. You can run models locally on your own computer, connect to online AI services, or use a combination of both.
+
+## What can I do with it?
+
+- **Work with different AI models** — switch between local models and connected AI services within the same application.
+- **Organise your work** — bring conversations, documents and other reference material together in projects and portfolios.
+- **Create specialist AI personas** — give each persona its own instructions, model and reference library.
+- **Hold roundtable discussions** — bring several personas together to examine a question from different perspectives.
+- **Work with your documents** — search indexed material and ask questions about its contents.
+- **Keep track of useful information** — tag and annotate individual prompts, responses and other material.
+- **Create reports** — turn selected material into reports that you can edit, save and share.
+- **Bring your existing conversations with you** — import from Claude, ChatGPT, AnythingLLM and Open WebUI.
+- **Control access to your computer** — choose what AI agents are permitted to access and do.
+
+HACCU Desktop is available for Windows and Linux.
+
 **Windows upgrade: export a HACCU backup before installing. [Restore it after upgrading.](USER-MANUAL.md#backups-and-imports)**
 
 **74b beta** · [Windows 11 x64 (.msi)](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.74b/HACCUDesktop_0.1.1.74b_amd64.msi) · [Linux x64 (.deb)](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.74b/HACCUDesktop_0.1.1.74b_amd64.deb) · [SHA256SUMS](https://github.com/haccu-ai/Desktop/releases/download/v0.1.1.74b/SHA256SUMS)
 
 HACCU Desktop first-party code is licensed under Apache 2.0; third-party components retain their own licences.
-
-HACCU Desktop lets you chat with local or hosted models, organise conversations and documents into projects, and ask several personas to discuss a question. It uses Pi and llama.cpp.
 
 [First conversation](USER-MANUAL.md#first-conversation) · [Models](USER-MANUAL.md#model-settings) · [Backups and imports](USER-MANUAL.md#backups-and-imports) · [Privacy and storage](legal/PRIVACY-AND-STORAGE.md)
 
