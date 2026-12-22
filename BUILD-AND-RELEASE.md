@@ -19,6 +19,8 @@ Keep that environment for staging. Use the browser and source preparation proced
 
 ## Vendor versions for builds and reviews
 
+For every release, update the **Pinned in** line in the README alongside the installer links, even when neither vendor changed. State the release label, Pi version and llama.cpp inference version with a link to the exact upstream commit. Check them against the release label in `config/product.json`, the Pi dependencies and lockfile, the `third_party/llama.cpp` gitlink and the [dependency register](DEPENDENCIES.md). Do not substitute the downloader or web UI version. Resolve any mismatch before publishing.
+
 Start with the [dependency and vendor register](DEPENDENCIES.md) at the source commit being packaged. The inference engine, downloader and frozen presentation have independent pins. To recover a previous Pi installation, restore both the prior executable and its matching untouched pre-upgrade data backup while HACCU Desktop is closed. Never open a store written by the new Pi with the old executable. Use the API declarations and implementation from the selected packages when reviewing behaviour.
 
 Build the Pi production payload from the lock (vendor code unchanged, unused doom-overlay example excluded) with

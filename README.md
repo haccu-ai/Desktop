@@ -39,7 +39,7 @@ No model is bundled. You can use an existing GGUF file or connect a provider. Be
 
 **Corresponding source:** The two `HACCU-Sources` volumes are not needed to install the app. To inspect the supplied sources, download both parts from the same release, verify their hashes and open `.7z.001` with 7-Zip alongside `.002`. Read [the source guide](legal/SOURCE-GUIDE.md). GitHub’s automatic source archive alone is not the full companion.
 
-In the source checkout, see the [dependency and vendor register](DEPENDENCIES.md) for vendor versions, lockfiles and platform inputs.
+**Pinned in 77b:** Pi **1.10.0** (agent and provider SDK) and llama.cpp **v1.1.1** (inference engine, [commit `1579b025`](https://github.com/ggml-org/llama.cpp/commit/1579b02545274244eb159d204218d8dfab37baf0)). See the [dependency and vendor register](DEPENDENCIES.md) for other versions, lockfiles and platform inputs.
 
 ## Linux
 
