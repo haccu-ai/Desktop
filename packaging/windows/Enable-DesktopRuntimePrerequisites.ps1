@@ -34,6 +34,7 @@ $result = [ordered]@{
     status = "fail"
     failure_code = $null
     detail = $null
+    progress_id = $ProgressId
     requested_failure_code = $RequestedFailureCode
     commands = @()
 }
@@ -84,7 +85,15 @@ try {
         }
     } elseif ($RequestedFailureCode -eq "wsl_update_required") {
         Publish-PrerequisiteStage updateWsl
-        $commands += ,(Invoke-DesktopRuntimeWslCommand -Arguments @("--update", "--web-download"))
+        $update = Invoke-DesktopRuntimeWslCommand -Arguments @("--update", "--web-download")
+        # Microsoft's default updater is independent of --web-download. Never retry a
+        # cancellation, reboot, or offline install. Only the final outcome gates setup.
+        $output = ((@($update.stdout) + @($update.stderr)) -join ' ').Replace([string][char]0, '')
+        if ($update.exit_code -eq 1 -and $output -notmatch '0x800704c7|cancel(l)?ed|reboot|restart') {
+            $result.commands += [ordered]@{ command=$update.command; exit_code=$update.exit_code; detail=(Get-WslFailureDetail $update) }
+            $update = Invoke-DesktopRuntimeWslCommand -Arguments @("--update")
+        }
+        $commands += ,$update
     } elseif ($RequestedFailureCode -ne "wsl_features_disabled" -and $null -ne (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
         Publish-PrerequisiteStage installWsl
         $commands += ,(Invoke-DesktopRuntimeWslCommand -Arguments @("--install", "--no-distribution", "--web-download"))
@@ -98,9 +107,13 @@ try {
     $restartRequired = $false
     foreach ($command in $commands) {
         $result.commands += [ordered]@{ command=$command.command; exit_code=[int]$command.exit_code }
-        $merged = ((@($command.stdout) + @($command.stderr)) -join "`n").ToLowerInvariant()
+        $merged = ((@($command.stdout) + @($command.stderr)) -join "`n").Replace([string][char]0, "").ToLowerInvariant()
         if ([int]$command.exit_code -in @(1641, 3010) -or (-not $OfflineRoot -and $merged -match 'reboot|restart')) { $restartRequired = $true }
         if ([int]$command.exit_code -notin @(0, 1641, 3010)) {
+            if ($command.command -like 'wsl.exe --update*') {
+                $result.commands[-1].detail = Get-WslFailureDetail $command
+                throw "windows_prerequisite_enable_failed: $($result.commands[-1].detail)"
+            }
             throw "windows_prerequisite_enable_failed: $($command.command) returned Windows error $($command.exit_code)"
         }
     }

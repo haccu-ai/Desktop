@@ -11174,5 +11174,17 @@
         "408967ac05e4e86f8a2f4cac7a924a2036ca430de9e3690298945f068d43f584"
       ]
     }
+  },
+  "uat77": {
+    "files": {
+      "config/product.json": [
+        "3f760e267617ff1707274d38c76cad5dfa47efa662feb144ee19fadb7613d967",
+        "a291f89fc876533a2d3ba437ea9b232dd2ede96c17dac5b6a322ec443d681bfb"
+      ],
+      "config/ui-text.json": [
+        "6755ae1f532527e94243cfbcbadde722f4301df9ac771a897ad2201906b6208f",
+        "403ef302e5092c03617ea553e868f6988720bd340ae52924c9b1556ea300fb32"
+      ]
+    }
   }
 }

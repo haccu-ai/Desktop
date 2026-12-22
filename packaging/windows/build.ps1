@@ -30,7 +30,7 @@ $required = @(
     "product.json",
     "ui-text.json",
     "linux-package.json",
-    "launch.vbs", "Mira.ico", "MiraWizardBanner.bmp", "MiraWizardDialog.bmp",
+    "HACCU.exe", "Mira.ico", "MiraWizardBanner.bmp", "MiraWizardDialog.bmp",
     "Product.wxs",
     "windows-License.rtf"
 )

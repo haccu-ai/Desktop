@@ -28,19 +28,35 @@ function Write-PreparationResult {
 
 $result = [ordered]@{
     schema_version = 1
+    worker_id = $env:HACCU_SETUP_WORKER_ID
     status = "fail"
     failure_code = $null
     detail = $null
     stage = "preflight"
+    probes = @()
     prerequisite = $null
     install = $null
+}
+
+function Get-SetupReadiness {
+    foreach ($attemptNumber in 1,2) {
+        try {
+            $state = Invoke-DesktopRuntimePreflight -InstallationRoot $InstallationRoot -SetupProbe -ProgressPath $ProgressPath
+            $result.probes += $state.classification
+            if ($state.classification.failure_code -notin @('wsl_probe_failed','wsl_update_required') -or $attemptNumber -eq 2) { return $state }
+        } catch {
+            if ($_.Exception.Message -notlike 'wsl_probe_timeout:*' -or $attemptNumber -eq 2) { throw }
+            $result.probes += @{failure_code='wsl_probe_timeout';detail=$_.Exception.Message}
+        }
+        Start-Sleep -Milliseconds 500
+    }
 }
 
 function Invoke-GuardedPrepare {
 try {
     $configuration = Get-DesktopRuntimeConfiguration
     $OfflineRoot = Resolve-DesktopRuntimeOfflineRoot -Configuration $configuration -OfflineRoot $OfflineRoot
-    $preflight = Invoke-DesktopRuntimePreflight -InstallationRoot $InstallationRoot -SetupProbe -ProgressPath $ProgressPath
+    $preflight = Get-SetupReadiness
     $failureCode = $preflight.classification.failure_code -as [string]
 
     # The feature reboot can leave a working inbox wsl.exe even though the
@@ -64,11 +80,11 @@ try {
             "-ResultPath", $prerequisiteResultPath,
             "-ModulePath", $modulePath
         )
+        $progressId = [guid]::NewGuid().ToString("N")
         if ($ProgressPath) {
-            $progressId = [guid]::NewGuid().ToString("N")
             [IO.File]::WriteAllText($ProgressPath, "windowsPrerequisite|$progressId")
-            $elevatedArguments += @("-ProgressId", $progressId)
         }
+        $elevatedArguments += @("-ProgressId", $progressId)
         if ($OfflineRoot) { $elevatedArguments += @("-OfflineRoot", $OfflineRoot) }
         try {
             $elevated = Start-Process -FilePath "powershell.exe" -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList (ConvertTo-DesktopRuntimeArgumentString $elevatedArguments)
@@ -83,6 +99,9 @@ try {
             throw "windows_prerequisite_enable_failed: Windows could not enable WSL2"
         }
         $result.prerequisite = Get-Content -LiteralPath $prerequisiteResultPath -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
+        if ($result.prerequisite -and (!$result.prerequisite.PSObject.Properties['progress_id'] -or $result.prerequisite.progress_id -ne $progressId)) {
+            $result.prerequisite = $null
+        }
         if ($elevated.ExitCode -eq 3) {
             $result.status = "restart_required"
             $result.failure_code = "wsl_reboot_required"
@@ -90,11 +109,12 @@ try {
             Write-PreparationResult ([pscustomobject]$result)
             exit 3
         }
-        if ($elevated.ExitCode -ne 0) {
+        $onlineUpdate = !$OfflineRoot -and $failureCode -eq 'wsl_update_required'
+        if ($elevated.ExitCode -eq 0 -or $onlineUpdate) { $preflight = Get-SetupReadiness }
+        if ($elevated.ExitCode -ne 0 -and (!$onlineUpdate -or ($preflight.classification.status -ne 'pass' -and $preflight.classification.failure_code -ne 'wsl_reboot_required'))) {
             $detail = if ($null -ne $result.prerequisite) { $result.prerequisite.detail -as [string] } else { "Windows could not enable WSL2" }
-            throw "windows_prerequisite_enable_failed: $detail"
+            throw "windows_prerequisite_enable_failed: $($detail -replace '^windows_prerequisite_enable_failed: ', '')"
         }
-        $preflight = Invoke-DesktopRuntimePreflight -InstallationRoot $InstallationRoot -SetupProbe -ProgressPath $ProgressPath
         $failureCode = $preflight.classification.failure_code -as [string]
     }
 

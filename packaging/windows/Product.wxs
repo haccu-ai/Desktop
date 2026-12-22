@@ -32,7 +32,7 @@
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch $(var.ProductDisplayName)" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
     <?endif?>
-    <Property Id="WixShellExecTarget" Value="[#LaunchVbsFile]" />
+    <Property Id="WixShellExecTarget" Value="[#LauncherExeFile]" />
     <WixVariable Id="WixUIBannerBmp" Value="$(var.PackagingDir)\MiraWizardBanner.bmp" />
     <WixVariable Id="WixUIDialogBmp" Value="$(var.PackagingDir)\MiraWizardDialog.bmp" />
     <WixVariable Id="WixUILicenseRtf" Value="$(var.PackagingDir)\windows-License.rtf" />
@@ -61,7 +61,7 @@
         <RegistryValue Root="HKCU" Key="Software\LocalAIDesktopRuntime" Name="CurrentProduct" Type="string" Value="[ProductCode]" />
         <RegistryValue Root="HKCU" Key="Software\LocalAIDesktopRuntime" Name="FreshSetupProduct" Type="string" Value="[MiraFreshProduct]" />
         <File Id="SetupRecoveryFile" Source="$(var.SourceDir)\SetupRecovery.ps1" />
-        <File Id="LaunchVbsFile" Source="$(var.PackagingDir)\launch.vbs" />
+        <File Id="LauncherExeFile" Source="$(var.PackagingDir)\HACCU.exe" />
         <File Id="BrowserSupervisorFile" Source="$(var.SourceDir)\mira-browser-supervisor.exe" />
         <File Id="BrowserNativeConfigFile" Source="$(var.SourceDir)\windows-browser.json" />
         <File Id="BrowserRuntimeNoticeFile" Source="$(var.SourceDir)\MinGW-runtime-copyright" />
@@ -93,7 +93,7 @@
                   Description="Start $(var.ProductDisplayName)"
                   Advertise="no"
                   Icon="MiraIcon"
-                  Target="[#LaunchVbsFile]"
+                  Target="[#LauncherExeFile]"
                   WorkingDirectory="INSTALLFOLDER" />
         <Shortcut Id="RemoveDataShortcut"
                   Directory="ApplicationProgramMenuFolder"
@@ -117,7 +117,7 @@
                   Description="Start $(var.ProductDisplayName)"
                   Advertise="no"
                   Icon="MiraIcon"
-                  Target="[INSTALLFOLDER]launch.vbs"
+                  Target="[INSTALLFOLDER]HACCU.exe"
                   WorkingDirectory="INSTALLFOLDER" />
       </Component>
     </DirectoryRef>

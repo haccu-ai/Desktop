@@ -666,6 +666,8 @@
     "failed": "{productName} could not be prepared",
     "closeApplication": "Close HACCU Desktop and its search window, then choose Retry setup.",
     "searchCleanupPending": "HACCU Desktop could not confirm its search window closed. Close the search window if it is open. Your existing data has been kept.",
+    "checkFailed": "HACCU couldn’t check a required Windows component. Restart your computer, then open HACCU again.",
+    "componentFailed": "Windows couldn’t finish setting up a component HACCU needs. Restart your computer, then open HACCU again.",
     "failedDetail": "Setup could not finish. Choose Retry setup to try again."
   },
   "windowsData": {

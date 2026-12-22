@@ -9,7 +9,7 @@ if ([string]::IsNullOrWhiteSpace($InstalledRoot)) {
 if ([string]::IsNullOrWhiteSpace($InstallationRoot)) { $InstallationRoot = Join-Path $InstalledRoot "runtime" }
 
 $required = @(
-    "launch.vbs", "mira-browser-supervisor.exe", "windows-browser.json", "MinGW-runtime-copyright",
+    "HACCU.exe", "mira-browser-supervisor.exe", "windows-browser.json", "MinGW-runtime-copyright",
     "MinGW-w64-runtime.txt", "WiX-LICENSE.txt", "WiX-SOURCE.txt", "wix3-3.14.1-wrapper-source.tar.gz",
     "DesktopWslRuntime.psm1", "offline-apt.sh", "DesktopRuntimePackage.ps1", "DesktopRuntimeStorage.ps1", "DesktopRuntimeMaintenance.ps1",
     "Enable-DesktopRuntimePrerequisites.ps1",
@@ -57,10 +57,12 @@ Assert-SetupComplete
 $nativeWindowsFiles = @(Get-ChildItem -LiteralPath $InstalledRoot -Recurse -File | Where-Object { $_.Extension -match '^\.(exe|dll)$' })
 $browserConfig = Get-Content (Join-Path $InstalledRoot 'windows-browser.json') -Raw | ConvertFrom-Json
 $browserHelper = Join-Path $InstalledRoot 'mira-browser-supervisor.exe'
-if ($browserConfig.filename -ne 'mira-browser-supervisor.exe' -or $nativeWindowsFiles.Count -ne 1 -or
-    $nativeWindowsFiles[0].FullName -ne $browserHelper -or
+if ($browserConfig.filename -ne 'mira-browser-supervisor.exe' -or $nativeWindowsFiles.Count -ne 2 -or
+    $browserHelper -notin $nativeWindowsFiles.FullName -or
+    (Join-Path $InstalledRoot 'HACCU.exe') -notin $nativeWindowsFiles.FullName -or
+    (Get-FileHash -LiteralPath (Join-Path $InstalledRoot 'HACCU.exe')).Hash -ne $browserConfig.launcher.sha256 -or
     (Get-FileHash $browserHelper -Algorithm SHA256).Hash.ToLowerInvariant() -ne $browserConfig.sha256) {
-    throw 'Unexpected native Windows binary: only the exact browser Job supervisor is permitted'
+    throw 'Unexpected native Windows binary: expected only the pinned launcher and browser Job supervisor'
 }
 
 $preflight = Invoke-DesktopRuntimePreflight -InstallationRoot $InstallationRoot -RequiredFreeBytes 0

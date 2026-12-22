@@ -314,6 +314,21 @@ function Get-DesktopRuntimeDistroStatus {
     return [pscustomobject]$status
 }
 
+# Keep command diagnostics separate from user histories and distribution lists.
+function Get-WslFailureDetail {
+    param($Command)
+    $output = @($Command.stdout)
+    if ($Command.command -like 'wsl.exe --list*') {
+        $output = @($output | Where-Object { $_ -notmatch '\s+[12]\s*$' })
+    }
+    $lines = ($output + @($Command.stderr)) -join ' '
+    $text = Protect-DesktopRuntimeLogText (($lines -replace '\x00','') -replace '\s+', ' ').Trim()
+    $text = $text -replace '(?i)(authorization|proxy-authorization|cookie)\s*[:=].*', '[...]'
+    $text = $text -replace '(?i)https?://\S+|[a-z]:\\users\\[^\\]+|\x1b\[[0-9;]*[a-z]', '[...]'
+    if ($text.Length -gt 512) { $text = $text.Substring($text.Length - 512) }
+    return ("$($Command.command) ($($Command.exit_code)) " + $text).Trim()
+}
+
 function New-DesktopRuntimeClassification {
     param([string]$Status, [string]$FailureCode, [string]$WslStatus, [string]$DistroStatus, [string]$EdgeStatus, [string]$StorageStatus, [string]$Detail)
 
@@ -336,6 +351,7 @@ function Invoke-DesktopRuntimePreflight {
         [scriptblock]$EdgeResolver = $null,
         [Nullable[bool]]$WslExeAvailable = $null,
         [scriptblock]$DisabledFeatureResolver = $null,
+        [scriptblock]$InboxResolver = $null,
         [switch]$SetupProbe, [string]$ProgressPath = ""
     )
 
@@ -389,7 +405,20 @@ function Invoke-DesktopRuntimePreflight {
         }
     }
     if ($merged -match 'virtualization|virtual machine platform|hyper-v|hypervisor') { $result.classification=New-DesktopRuntimeClassification "blocked" "wsl2_virtualization_unavailable" "blocked" "not_run" "pass" "pass" "WSL2 virtualization is unavailable"; return [pscustomobject]$result }
-    if ($version.exit_code -ne 0 -or $distroStatus.list.exit_code -ne 0) { $result.classification=New-DesktopRuntimeClassification "blocked" "wsl_update_required" "blocked" "not_run" "pass" "pass" "WSL must be updated"; return [pscustomobject]$result }
+    if ($version.exit_code -ne 0 -or $distroStatus.list.exit_code -ne 0) {
+        $failed = if ($version.exit_code -ne 0) { $version } else { $distroStatus.list }
+        $code = 'wsl_probe_failed'
+        if ($version.exit_code -ne 0) {
+            # Only the inbox client without the modern service needs bootstrapping.
+            # Failed service enumeration, a list failure or a modern client are not upgrade evidence.
+            $inbox = if ($InboxResolver) { & $InboxResolver } elseif (!$CommandRunner) {
+                try { !(Get-Service -ErrorAction Stop | Where-Object Name -eq 'WslService') } catch { $false }
+            }
+            if ($inbox -and $version.exit_code -notin @(5, 1223) -and $merged -notmatch '0x80070005|access denied|access is denied') { $code = 'wsl_update_required' }
+        }
+        $result.classification = New-DesktopRuntimeClassification 'blocked' $code 'blocked' 'not_run' 'pass' 'pass' (Get-WslFailureDetail $failed)
+        return [pscustomobject]$result
+    }
     if ($result.distro.present -and $result.distro.version -ne "2") { $result.classification=New-DesktopRuntimeClassification "fail" "wsl1_rejected" "pass" "wsl1_rejected" "pass" "pass" "The application-owned distribution must use WSL2"; return [pscustomobject]$result }
     if ($result.distro.present -and (-not $result.distro.ownership_marker_present -or -not (Test-DesktopRuntimeOwnershipMarkerJson $result.distro.ownership_marker_json))) { $result.classification=New-DesktopRuntimeClassification "fail" "wsl_distro_conflict" "pass" "conflict" "pass" "pass" "An unowned or invalid distribution already uses the runtime identifier"; return [pscustomobject]$result }
     $distroState = if($result.distro.present){"owned"}else{"absent"}
@@ -547,6 +576,7 @@ Export-ModuleMember -Function `
     ConvertTo-DesktopRuntimeShellPayloadBase64, `
     ConvertTo-DesktopRuntimeBashSingleQuoted, `
     ConvertTo-DesktopRuntimeLinuxPath, `
+    Get-WslFailureDetail, `
     Protect-DesktopRuntimeLogText, `
     ConvertTo-DesktopRuntimeArgumentString, `
     Invoke-DesktopRuntimeNativeCommand, `

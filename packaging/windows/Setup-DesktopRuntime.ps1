@@ -23,9 +23,10 @@ Import-Module (Join-Path $PSScriptRoot "DesktopWslRuntime.psm1") -Force
 try { $setupLock = @{ held = Enter-DesktopRuntimeOperation Setup } }
 catch { if ($_.Exception.Message -eq 'windows_application_running') { exit }; throw }
 try {
-    $InstallationRoot = Get-DesktopRuntimeStorageRoot $InstallationRoot
-    $setupProduct = Get-RecoveryProduct -Current
-    $attempt = Start-RecoveryRecord
+    $storage = Initialize-SetupStorage -InstallationRoot $InstallationRoot
+    $InstallationRoot = $storage.root
+    $setupProduct = $storage.product
+    $attempt = $storage.attempt
 } catch {
     Release-SetupLock
     [void][Windows.Forms.MessageBox]::Show((Format-DesktopRuntimeUiCopy 'windowsData.ownershipFailure'), $displayName)
@@ -37,14 +38,25 @@ function Get-SetupCopy {
     return Format-DesktopRuntimeUiCopy -Key $Key -Variables $Variables
 }
 
+function Get-SetupFailureText($Report) {
+    if ($Report) {
+        if ($Report.failure_code -in 'wsl_probe_failed','wsl_probe_timeout') { return Get-SetupCopy 'windowsSetup.checkFailed' }
+        if ($Report.failure_code -in 'windows_prerequisite_enable_failed','wsl_update_required','wsl_missing','wsl_features_disabled') {
+            return Get-SetupCopy 'windowsSetup.componentFailed'
+        }
+    }
+    return Get-SetupCopy "windowsSetup.failedDetail"
+}
+
 # The shell can defer RunOnce for a minute. Race it with a limited,
 # interactive logon trigger; the setup lock serialises both entry points.
 $resumeTask = 'HACCU-Resume-' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 function Set-DesktopRuntimeResume {
-    $resumeArguments = @("//B", "//Nologo", (Join-Path $PSScriptRoot "launch.vbs"), "/resume")
+    $launcher = Join-Path $PSScriptRoot "HACCU.exe"
+    $resumeArguments = @("/resume")
     if ($OfflineRoot -or $InstallationRoot -ne (Join-Path $PSScriptRoot "runtime")) { $resumeArguments += $InstallationRoot }
     if ($OfflineRoot) { $resumeArguments += $OfflineRoot }
-    $command = '"' + (Join-Path $env:SystemRoot "System32\wscript.exe") + '" ' + (ConvertTo-DesktopRuntimeArgumentString $resumeArguments)
+    $command = '"' + $launcher + '" ' + (ConvertTo-DesktopRuntimeArgumentString $resumeArguments)
     # RunOnce commands over 260 characters are ignored by Windows; setup resumes from the app shortcut instead.
     if ($command.Length -gt 260) { Clear-DesktopRuntimeResume; return $false }
     $runOnce = "HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce"
@@ -56,7 +68,7 @@ function Set-DesktopRuntimeResume {
         $trigger.EndBoundary = (Get-Date).AddDays(2).ToString('s')
         $principal = New-ScheduledTaskPrincipal -UserId $user.User.Value -LogonType Interactive -RunLevel Limited
         $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -DeleteExpiredTaskAfter (New-TimeSpan -Minutes 1)
-        $action = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\wscript.exe') -Argument (ConvertTo-DesktopRuntimeArgumentString ($resumeArguments + '/early'))
+        $action = New-ScheduledTaskAction -Execute $launcher -Argument (ConvertTo-DesktopRuntimeArgumentString ($resumeArguments + '/early'))
         Register-ScheduledTask -TaskName $resumeTask -Action $action -Principal $principal -Trigger $trigger -Settings $settings -Force | Out-Null
     } catch { } # Managed desktops may deny tasks. RunOnce remains armed.
     return $true
@@ -93,6 +105,8 @@ $status.Text = Get-SetupCopy "windowsSetup.checking" @{ productName=$displayName
 $status.Font = [Drawing.Font]::new("Segoe UI", 9)
 $status.Location = [Drawing.Point]::new(24, 68)
 $status.Size = [Drawing.Size]::new(470, 52)
+$status.UseMnemonic = $false
+$status.AutoEllipsis = $true
 $form.Controls.Add($status)
 
 $progress = [Windows.Forms.ProgressBar]::new()
@@ -160,6 +174,7 @@ $retry.Add_Click({
     $progress.Style = "Marquee"
     $title.Text = $preparingTitle
     $status.Text = Get-SetupCopy "windowsSetup.checking" @{ productName=$displayName }
+    $startInfo.EnvironmentVariables['HACCU_SETUP_WORKER_ID'] = [guid]::NewGuid().ToString('N')
     [void]$process.Start()
     $timer.Start()
 })
@@ -298,6 +313,7 @@ $timer.Add_Tick({
     $progress.Style = "Continuous"
     $progress.Value = if ($process.ExitCode -eq 0) { 100 } else { 0 }
     $report = Get-Content -LiteralPath $resultPath -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
+    if ($report -and (!$report.PSObject.Properties['worker_id'] -or $report.worker_id -ne $startInfo.EnvironmentVariables['HACCU_SETUP_WORKER_ID'])) { $report = $null }
     if ($process.ExitCode -eq 0) {
         Clear-DesktopRuntimeResume
         $status.Text = Get-SetupCopy "windowsSetup.ready"
@@ -346,7 +362,9 @@ $timer.Add_Tick({
             Get-SetupCopy "windowsSetup.closeApplication"
         } elseif ($null -ne $report -and $report.failure_code -eq "windows_search_cleanup_pending") {
             Get-SetupCopy "windowsSetup.searchCleanupPending"
-        } else { Get-SetupCopy "windowsSetup.failedDetail" }
+        } else {
+            Get-SetupFailureText $report
+        }
         $close.Visible = $true
     }
 })
@@ -387,6 +405,7 @@ $form.Add_Shown({
         $pulseClock.Start()
         $headingPulse.Start()
     }
+    $startInfo.EnvironmentVariables['HACCU_SETUP_WORKER_ID'] = [guid]::NewGuid().ToString('N')
     [void]$process.Start()
     $timer.Start()
 })

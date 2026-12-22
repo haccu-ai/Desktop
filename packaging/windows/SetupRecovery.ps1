@@ -1,3 +1,30 @@
+# Setup holds its user lock throughout. Only Windows sharing/lock violations
+# can clear by waiting. Revalidate the entire root before any new attempt.
+function Test-SetupFileBusy($Failure) {
+    $cause = $Failure.Exception.GetBaseException()
+    return ($cause -is [IO.IOException] -and ($cause.HResult -band 65535) -in 32,33)
+}
+
+function Initialize-SetupStorage {
+    param([string]$InstallationRoot)
+    foreach ($delay in 0,150,350,750,1500) {
+        if ($delay) { Start-Sleep -Milliseconds $delay }
+        try {
+            try { $InstallationRoot = Get-DesktopRuntimeStorageRoot $InstallationRoot }
+            catch {
+                if ($_.Exception.Message -ne 'windows_setup_first_receipt_incomplete' -or
+                    !(Restore-FirstSetupReceipt $InstallationRoot)) { throw }
+                $InstallationRoot = Get-DesktopRuntimeStorageRoot $InstallationRoot
+            }
+            $current = Get-RecoveryProduct -Current
+            $record = Start-RecoveryRecord
+            return @{ root=$InstallationRoot; product=$current; attempt=$record }
+        } catch {
+            if ($delay -eq 1500 -or !(Test-SetupFileBusy $_)) { throw }
+        }
+    }
+}
+
 # Only the MSI marks a first install as removable. Never infer that from a
 # failed preflight or an absent installation.json (both also occur on repair).
 function Get-RecoveryProduct {
@@ -43,12 +70,50 @@ function Start-RecoveryRecord {
         rootExisted=$existed; priorPaths=@() }
     if ($resumeOnly) { $record.resumeOnly = $true }
     [void][IO.Directory]::CreateDirectory($InstallationRoot)
-    $stream = [IO.File]::Open($file,'CreateNew','Write','None')
-    try {
-        $bytes = [Text.Encoding]::UTF8.GetBytes(($record | ConvertTo-Json))
-        $stream.Write($bytes,0,$bytes.Length)
-    } finally { $stream.Dispose() }
+    Write-SetupRecord $InstallationRoot $file $record
     if (!$resumeOnly) { return [pscustomobject]$record }
+}
+
+# The first write in legacy setup could be interrupted. Only recover an
+# otherwise empty, MSI-confirmed first install. Never grant rollback rights.
+function Restore-FirstSetupReceipt {
+    param([string]$InstallationRoot)
+    if ($InstallationRoot -ne (Join-Path $PSScriptRoot 'runtime')) { return $false }
+    $productCode = Get-RecoveryProduct
+    if (!$productCode) { return $false }
+    $file = Join-Path $InstallationRoot 'setup-attempt.json'
+    $items = @(Get-ChildItem -LiteralPath $InstallationRoot -Force -ErrorAction Stop)
+    if ($items.Count -ne 1 -or $items[0].FullName -ne $file -or $items[0].PSIsContainer -or
+        ($items[0].Attributes -band [IO.FileAttributes]::ReparsePoint) -or $items[0].Length -gt 1024) { return $false }
+    $raw = [IO.File]::ReadAllText($file)
+    if ($raw.Length -and $raw -notmatch ('^\s*\{\s*"product"\s*:\s*"' + [regex]::Escape($productCode) + '"')) { return $false }
+    $record = [ordered]@{ product=$productCode; id=[guid]::NewGuid().ToString('D')
+        rootExisted=$true; priorPaths=@(); resumeOnly=$true }
+    $backup = Join-Path $PSScriptRoot ('interrupted-' + $record.id + '.bak')
+    Write-SetupRecord $InstallationRoot $file $record $backup
+    return $true
+}
+
+function Write-SetupRecord {
+    param($InstallationRoot,$file,$record,[string]$Backup)
+    # An ordinary write must not overwrite an existing receipt.
+    # Keep staging outside the standard runtime so a power cut during the
+    # first write cannot make that directory look like an unknown install.
+    $stage = if ($InstallationRoot -eq (Join-Path $PSScriptRoot 'runtime')) { $PSScriptRoot } else { $InstallationRoot }
+    $pending = Join-Path $stage ([IO.Path]::GetRandomFileName())
+    $stream = [IO.File]::Open($pending,'CreateNew','Write','None')
+    try {
+        try {
+            $bytes = [Text.Encoding]::UTF8.GetBytes(($record | ConvertTo-Json))
+            $stream.Write($bytes,0,$bytes.Length)
+            $stream.Flush($true)
+        } finally { $stream.Dispose() }
+        if ($Backup) { [IO.File]::Replace($pending,$file,$Backup) }
+        else { [IO.File]::Move($pending,$file) }
+    } catch {
+        [IO.File]::Delete($pending)
+        throw
+    }
 }
 
 # Called only after successful package installation. A superseded receipt

@@ -23,5 +23,9 @@
   "notice": {
     "file": "MinGW-runtime-copyright",
     "sha256": "7a832f32755bac848445324a38e90862b0eea6cc238a6c275a8dbb8dfa1ca761"
+  },
+  "launcher": {
+    "sourceSha256": "22f154d95ce3612ec31c2e18067b8f3dee511f30588111e3f2e6d52b4944e9d1",
+    "sha256": "c8138d0724604e283213a951f2158a0829fe2a2cc5d791032c40ae4d1a85de19"
   }
 }

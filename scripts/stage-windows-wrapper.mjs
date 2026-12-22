@@ -27,7 +27,7 @@ try {
 } finally {
   await rm(scratch,{recursive:true,force:true});
 }
-const names=['DesktopWslRuntime.psm1','DesktopRuntimePackage.ps1','DesktopRuntimeStorage.ps1','DesktopRuntimeMaintenance.ps1','Enable-DesktopRuntimePrerequisites.ps1','Install-DesktopRuntime.ps1','Launch-DesktopRuntime.ps1','Remove-DesktopRuntimeData.ps1','Repair-DesktopRuntime.ps1','SetupRecovery.ps1','Prepare-DesktopRuntime.ps1','Setup-DesktopRuntime.ps1','runtime-config.json','Product.wxs','launch.vbs','Mira.ico','MiraWizardBanner.bmp','MiraWizardDialog.bmp','build.ps1','verify-install.ps1','verify-wsl-module.ps1'];
+const names=['DesktopWslRuntime.psm1','DesktopRuntimePackage.ps1','DesktopRuntimeStorage.ps1','DesktopRuntimeMaintenance.ps1','Enable-DesktopRuntimePrerequisites.ps1','Install-DesktopRuntime.ps1','Launch-DesktopRuntime.ps1','Remove-DesktopRuntimeData.ps1','Repair-DesktopRuntime.ps1','SetupRecovery.ps1','Prepare-DesktopRuntime.ps1','Setup-DesktopRuntime.ps1','runtime-config.json','Product.wxs','Mira.ico','MiraWizardBanner.bmp','MiraWizardDialog.bmp','build.ps1','verify-install.ps1','verify-wsl-module.ps1'];
 for(const name of names)await cp(join(root,'packaging/windows',name),join(stage,name));
 await cp(join(root,'src/shims/windows-window-owner.ps1'),join(stage,'windows-window-owner.ps1'));
 names.push('windows-window-owner.ps1');
@@ -38,6 +38,8 @@ await writeFile(join(stage,'build-metadata.json'),JSON.stringify({...metadata,in
 await writeFile(join(stage,'linux-package.json'),JSON.stringify(receipt,null,2)+'\n');
 const browserBuild=spawnSync(process.execPath,[join(root,'scripts/build-search-browser-windows.mjs')],{encoding:'utf8',shell:false});if(browserBuild.status!==0)throw Error(browserBuild.stderr||'MIRA_BROWSER_SUPERVISOR_NOT_VERIFIED');
 const browser=JSON.parse(await readFile(join(root,'config/distribution/windows-browser.json'),'utf8'));
+await cp(join(root,'build/windows-launcher/HACCU.exe'),join(stage,'HACCU.exe'));
+names.push('HACCU.exe');
 await cp(join(root,browser.stagingPath),join(stage,browser.filename));
 await cp(join(root,'config/distribution/windows-browser.json'),join(stage,'windows-browser.json'));
 await cp(join(root,'legal/upstream/MinGW-runtime-copyright'),join(stage,'MinGW-runtime-copyright'));

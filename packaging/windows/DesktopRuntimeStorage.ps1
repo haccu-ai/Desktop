@@ -81,7 +81,10 @@ function Get-DesktopRuntimeStorageEntries {
     }
     $names = @($entries | ForEach-Object { $_.Name })
     if ('setup-attempt.json' -in $names) {
-        $attempt = Get-Content -LiteralPath (Join-Path $Root 'setup-attempt.json') -Raw | ConvertFrom-Json
+        $raw = [IO.File]::ReadAllText((Join-Path $Root 'setup-attempt.json'))
+        try { $attempt = $raw | ConvertFrom-Json -ErrorAction Stop }
+        catch { if ($entries.Count -eq 1) { throw 'windows_setup_first_receipt_incomplete' }; throw }
+        if (!$raw.Length -and $entries.Count -eq 1) { throw 'windows_setup_first_receipt_incomplete' }
         if ($attempt.id -notmatch '^[a-f0-9-]{36}$' -or $attempt.product -notmatch '^\{[a-f0-9-]{36}\}$' -or
             $attempt.priorPaths -isnot [array] -or $attempt.priorPaths.Count) { throw $unsafe }
     }
