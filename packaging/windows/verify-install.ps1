@@ -3,8 +3,7 @@ param([string]$InstalledRoot = "", [switch]$AllowCandidate, [string]$Installatio
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version 3.0
 if ([string]::IsNullOrWhiteSpace($InstalledRoot)) {
-    $bootstrap = Get-Content -LiteralPath (Join-Path $PSScriptRoot "product.json") -Raw | ConvertFrom-Json
-    $InstalledRoot = Join-Path $env:LOCALAPPDATA "Programs\$($bootstrap.name)"
+    $InstalledRoot = $PSScriptRoot
 }
 if ([string]::IsNullOrWhiteSpace($InstallationRoot)) { $InstallationRoot = Join-Path $InstalledRoot "runtime" }
 
@@ -55,13 +54,13 @@ Import-Module (Join-Path $InstalledRoot "DesktopWslRuntime.psm1") -Force
 $configuration = Get-DesktopRuntimeConfiguration -Path (Join-Path $InstalledRoot "runtime-config.json")
 Assert-SetupComplete
 $nativeWindowsFiles = @(Get-ChildItem -LiteralPath $InstalledRoot -Recurse -File | Where-Object { $_.Extension -match '^\.(exe|dll)$' })
-$browserConfig = Get-Content (Join-Path $InstalledRoot 'windows-browser.json') -Raw | ConvertFrom-Json
+$browserConfig = Get-Content -LiteralPath (Join-Path $InstalledRoot 'windows-browser.json') -Raw | ConvertFrom-Json
 $browserHelper = Join-Path $InstalledRoot 'mira-browser-supervisor.exe'
 if ($browserConfig.filename -ne 'mira-browser-supervisor.exe' -or $nativeWindowsFiles.Count -ne 2 -or
     $browserHelper -notin $nativeWindowsFiles.FullName -or
     (Join-Path $InstalledRoot 'HACCU.exe') -notin $nativeWindowsFiles.FullName -or
     (Get-FileHash -LiteralPath (Join-Path $InstalledRoot 'HACCU.exe')).Hash -ne $browserConfig.launcher.sha256 -or
-    (Get-FileHash $browserHelper -Algorithm SHA256).Hash.ToLowerInvariant() -ne $browserConfig.sha256) {
+    (Get-FileHash -LiteralPath $browserHelper -Algorithm SHA256).Hash.ToLowerInvariant() -ne $browserConfig.sha256) {
     throw 'Unexpected native Windows binary: expected only the pinned launcher and browser Job supervisor'
 }
 
@@ -71,12 +70,12 @@ $installationState = if (Test-Path -LiteralPath $installationStatePath -PathType
 $linuxPackageCurrent = if ($null -eq $installationState) { $null } else { ($installationState.package_sha256 -as [string]) -eq $linuxPackageSha256 }
 
 $product = Get-Content -LiteralPath (Join-Path $InstalledRoot "product.json") -Raw | ConvertFrom-Json
-$copy = Get-Content -LiteralPath (Join-Path $InstalledRoot "ui-text.json") -Raw | ConvertFrom-Json
+$copy = Get-Content -LiteralPath (Join-Path $InstalledRoot "ui-text.json") -Encoding UTF8 -Raw | ConvertFrom-Json
 $displayName = "$($product.name) $($product.displayVersion)"
 $removeDataShortcutName = ([string]$copy.windowsData.shortcut).Replace("{productName}", [string]$product.name)
-$startMenuShortcut = Test-Path (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$displayName\$displayName.lnk")
-$desktopShortcut = Test-Path (Join-Path ([Environment]::GetFolderPath("Desktop")) "$displayName.lnk")
-$dataRemovalShortcut = Test-Path (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$displayName\$removeDataShortcutName.lnk")
+$startMenuShortcut = Test-Path -LiteralPath (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$displayName\$displayName.lnk")
+$desktopShortcut = Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath("Desktop")) "$displayName.lnk")
+$dataRemovalShortcut = Test-Path -LiteralPath (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$displayName\$removeDataShortcutName.lnk")
 
 $desktopRequested = (Get-ItemPropertyValue -LiteralPath "HKCU:\Software\LocalAIDesktopRuntime" -Name DesktopShortcutInstalled -ErrorAction SilentlyContinue) -eq 1
 if (-not $startMenuShortcut -or ($desktopRequested -and -not $desktopShortcut) -or -not $dataRemovalShortcut) { throw "One or more Windows shortcuts are missing" }

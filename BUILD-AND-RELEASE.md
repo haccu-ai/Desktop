@@ -8,7 +8,7 @@ To obtain the exact runtime inputs without a private registry, verify the Linux 
 
 ~~~sh
 work=$(mktemp -d)
-dpkg-deb -x /path/to/HACCUDesktop_0.1.1.77b_amd64.deb "$work"
+dpkg-deb -x /path/to/HACCUDesktop_0.1.1.78b_amd64.deb "$work"
 export XDG_CACHE_HOME="$work/cache"
 mkdir -p "$XDG_CACHE_HOME/mira/vendor"
 cp -a "$work/opt/local-llm-desktop/vendor-cache" "$XDG_CACHE_HOME/mira/vendor/v1"
@@ -141,7 +141,7 @@ Do not refresh to bypass an integrity failure.
 
 ## Windows source prerequisite
 
-The pinned MinGW-w64 toolchain builds both the browser supervisor and the separate GUI launcher from source. Run `node scripts/build-search-browser-windows.mjs` before the native launcher tests. The Windows staging command also runs this check. Include `build/windows-launcher/HACCU.exe` in the Windows test checkout. Do not distribute the former VBScript launcher.
+The pinned MinGW-w64 toolchain builds the browser supervisor, GUI launcher and installer-only folder check from source. Run `node scripts/build-search-browser-windows.mjs` before the native launcher tests. The Windows staging command also runs this check. Include `build/windows-launcher/HACCU.exe` in the Windows test checkout. Do not distribute the former VBScript launcher.
 
 For the transition from the Edge-based Windows desktop, put the backup requirement above the installer links in the release notes. Existing users must export a HACCU backup before installing, then import it and verify their chats and files. Test this with disposable data; retaining the runtime alone does not migrate browser storage.
 

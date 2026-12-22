@@ -4,5 +4,6 @@
   "update": "Update existing (keep files and settings)",
   "fresh": "New installation (overwrite existing files and settings)",
   "warning": "You will lose your HACCU Desktop settings, chats, personas and files stored in HACCU Desktop. This cannot be undone. Start a new installation?",
+  "chooseFolder": "This directory isn’t empty. Please choose another directory.",
   "profileBackup": "Upgrading from the Edge version? Back up your chats in HACCU before continuing. The new version can’t see those chats until you import the backup."
 }

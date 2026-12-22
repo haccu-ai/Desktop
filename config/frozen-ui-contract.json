@@ -11186,5 +11186,13 @@
         "403ef302e5092c03617ea553e868f6988720bd340ae52924c9b1556ea300fb32"
       ]
     }
+  },
+  "uat78": {
+    "files": {
+      "config/product.json": [
+        "a291f89fc876533a2d3ba437ea9b232dd2ede96c17dac5b6a322ec443d681bfb",
+        "611c814ab913357654bb827a72006882edc4ab198635358ccf881c874a9d6b6c"
+      ]
+    }
   }
 }

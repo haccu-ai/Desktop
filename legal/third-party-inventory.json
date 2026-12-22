@@ -3,13 +3,13 @@
   "generatedAt": "2026-12-17T00:00:00.000Z",
   "scope": "source-application",
   "generatedFrom": {
-    "catalogueSha256": "44a5f752cb02ab7c6ce30213875e3502852bc6c976c7265393b64af1880fcc98",
-    "productConfigSha256": "a291f89fc876533a2d3ba437ea9b232dd2ede96c17dac5b6a322ec443d681bfb",
+    "catalogueSha256": "b69b094686688ead89870d0ce27bcf19b9a9da168c5efa8742799cfe8f22eb97",
+    "productConfigSha256": "611c814ab913357654bb827a72006882edc4ab198635358ccf881c874a9d6b6c",
     "legalInputModuleSha256": "c7371e80fd6f0ae03f4a7ede56e60a9b57c95e7b2d8e2345a80ae6990b1429e2",
     "legalComponentsSha256": "9f332be9ed369bfafb3a04f4f815cd38b2277f9eafd0a08d470c49c95dc1748d",
     "noticeGeneratorSha256": "fb0ed45103dcdaace5e9f6836200a6b3b3f524b48dce34ffb61799c748945dea"
   },
-  "noticesSha256": "6f2ba5f8d862446cab61ccaa674a456021a4dbd663c817f0e19828f9a8eebb9d",
+  "noticesSha256": "28bfd783f3fa6945ef752e24be61afab8294014765465e3a24fc4a309bb552c6",
   "summary": {
     "components": 380,
     "declarationOnly": 8,
@@ -80,7 +80,7 @@
     {
       "id": "windows-browser",
       "path": "config/distribution/windows-browser.json",
-      "sha256": "8a4ddd108e55db96a0072249ba78e07eaf15032405953c7891be2927633ac6d6"
+      "sha256": "83ca1190959a19dc52f46276ac11368c3e57a55a936bfa04fc322a8d6703b8a7"
     },
     {
       "id": "mingw-runtime-notice",
@@ -8657,15 +8657,15 @@
     {
       "id": "windows-browser:gcc-runtime",
       "family": "windows-native",
-      "name": "GCC runtime for HACCU Windows launcher and browser Job helper",
+      "name": "GCC runtime for HACCU Windows launcher, installer folder check and browser Job helper",
       "version": "13-win32",
       "scope": "bundled",
-      "location": "Windows wrapper/HACCU.exe and mira-browser-supervisor.exe (no native AI backend)",
+      "location": "Windows wrapper/HACCU.exe, embedded InstallFolder.dll and mira-browser-supervisor.exe (no native AI backend)",
       "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
       "metadata": {
         "binding": "windows-browser",
         "path": "config/distribution/windows-browser.json",
-        "sha256": "8a4ddd108e55db96a0072249ba78e07eaf15032405953c7891be2927633ac6d6"
+        "sha256": "83ca1190959a19dc52f46276ac11368c3e57a55a936bfa04fc322a8d6703b8a7"
       },
       "evidence": "bundled_notice",
       "notices": [

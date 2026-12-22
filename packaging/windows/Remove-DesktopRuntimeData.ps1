@@ -213,9 +213,11 @@ try {
     }
     $original = Get-RemovalIdentity
     if ($InstallerReset) { Stop-DesktopRuntimeForUpdate $fullRoot -Interactive }
+    # Bracket the first slash so pgrep cannot match its own shell command.
+    $programPattern = '[/]' + $configuration.packageRoot.Substring(1)
     $applicationProbe = Invoke-DesktopRuntimeWslCommand -Arguments @(
         "-d", $configuration.distroId, "-u", "root", "--", "sh", "-lc",
-        "command -v pgrep >/dev/null 2>&1 || exit 2; if pgrep -f '[/]usr/bin/local-llm-desktop|[/]opt/local-llm-desktop/src/launcher[.]mjs|[/]opt/local-llm-desktop/bin/llama-server|[/]opt/local-llm-desktop/src/gateway/server[.]mjs' >/dev/null; then printf running; else printf stopped; fi"
+        "command -v pgrep >/dev/null 2>&1 || exit 2; if pgrep -f '[/]usr/bin/local-llm-desktop|$programPattern/src/launcher[.]mjs|$programPattern/bin/llama-server|$programPattern/src/gateway/server[.]mjs' >/dev/null; then printf running; else printf stopped; fi"
     )
     $applicationState = ((@($applicationProbe.stdout) -join "`n") -replace [char]0, "").Trim()
     if ($applicationProbe.exit_code -ne 0 -or $applicationState -notin @("running", "stopped")) {

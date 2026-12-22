@@ -66,7 +66,7 @@
     {
       "id": "windows-browser",
       "path": "config/distribution/windows-browser.json",
-      "sha256": "8a4ddd108e55db96a0072249ba78e07eaf15032405953c7891be2927633ac6d6"
+      "sha256": "83ca1190959a19dc52f46276ac11368c3e57a55a936bfa04fc322a8d6703b8a7"
     },
     {
       "id": "mingw-runtime-notice",
@@ -267,15 +267,15 @@
     {
       "id": "windows-browser:gcc-runtime",
       "family": "windows-native",
-      "name": "GCC runtime for HACCU Windows launcher and browser Job helper",
+      "name": "GCC runtime for HACCU Windows launcher, installer folder check and browser Job helper",
       "version": "13-win32",
       "scope": "bundled",
-      "location": "Windows wrapper/HACCU.exe and mira-browser-supervisor.exe (no native AI backend)",
+      "location": "Windows wrapper/HACCU.exe, embedded InstallFolder.dll and mira-browser-supervisor.exe (no native AI backend)",
       "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
       "metadata": {
         "binding": "windows-browser",
         "path": "config/distribution/windows-browser.json",
-        "sha256": "8a4ddd108e55db96a0072249ba78e07eaf15032405953c7891be2927633ac6d6"
+        "sha256": "83ca1190959a19dc52f46276ac11368c3e57a55a936bfa04fc322a8d6703b8a7"
       },
       "evidence": "bundled_notice",
       "notices": [

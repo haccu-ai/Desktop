@@ -312,7 +312,7 @@ $timer.Add_Tick({
     $timer.Stop()
     $progress.Style = "Continuous"
     $progress.Value = if ($process.ExitCode -eq 0) { 100 } else { 0 }
-    $report = Get-Content -LiteralPath $resultPath -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
+    $report = Get-Content -LiteralPath $resultPath -Encoding UTF8 -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
     if ($report -and (!$report.PSObject.Properties['worker_id'] -or $report.worker_id -ne $startInfo.EnvironmentVariables['HACCU_SETUP_WORKER_ID'])) { $report = $null }
     if ($process.ExitCode -eq 0) {
         Clear-DesktopRuntimeResume

@@ -8,7 +8,7 @@ elif [ "$1" = configure ]; then
     rm -f "$state/installation"
 fi
 
-if [ "$1" = configure ] && [ -f /etc/apparmor.d/haccu-chromium ] && [ -x /opt/local-llm-desktop/browser/chromium ] && [ -x /sbin/apparmor_parser ] && [ -d /sys/kernel/security/apparmor ]; then
+if [ "$1" = configure ] && [ -f /etc/apparmor.d/haccu-chromium ] && [ -x @PACKAGE_ROOT@/browser/chromium ] && [ -x /sbin/apparmor_parser ] && [ -d /sys/kernel/security/apparmor ]; then
     /sbin/apparmor_parser -r /etc/apparmor.d/haccu-chromium
 fi
 

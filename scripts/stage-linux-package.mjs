@@ -6,7 +6,7 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cleanSource, packageReceipt } from './linux-package-receipt.mjs';
+import { cleanSource, packageReceipt, packageRoot, renderPackageRoot } from './linux-package-receipt.mjs';
 import { linuxControlFields, readProductMetadata } from './product-metadata.mjs';
 import { verifyInstalledVendorArtifacts } from '../src/shims/dist-artifacts.mjs';
 import { resolveMediaToolArtifact } from '../src/shims/dist-media-tool.mjs';
@@ -23,7 +23,7 @@ const metadata = await readProductMetadata(root);
 const verified = await verifyInstalledVendorArtifacts({repoRoot:root});
 const ffmpeg = await resolveMediaToolArtifact(root);
 if (process.version !== 'v22.24.0') throw Error('MIRA_PACKAGE_NODE_VERSION_INVALID');
-const stage = join(root,'build/deb-root'), app = join(stage,'opt/local-llm-desktop');
+const stage = join(root,'build/deb-root'), app = join(stage,packageRoot);
 // Never follow a replacement symlink through destructive staging.
 for (const path of [join(root,'build'),stage]) { try { const s=await lstat(path);if(!s.isDirectory()||s.isSymbolicLink()||s.uid!==process.getuid())throw Error('MIRA_STAGE_UNSAFE'); } catch(e){if(e.code!=='ENOENT')throw e;} }
 await rm(stage,{recursive:true,force:true});
@@ -57,14 +57,14 @@ await publicDirectories(app);
 const choices = JSON.parse(await readFile(join(root,"config/installation-choices.json"),"utf8"));
 const values={...Object.fromEntries(Object.entries(choices).map(([key,text])=>["CHOICE_"+key.toUpperCase(),text])),...linuxControlFields(metadata,desktop),COPYRIGHT_HOLDER:metadata.copyrightHolder,PRODUCT_DISPLAY_NAME:metadata.displayName,RELEASE_LABEL_LOWER:metadata.releaseSlug};
 const render=async(input,output,extra={})=>{
-  let text=await readFile(join(root,input),'utf8');for(const [k,v]of Object.entries({...values,...extra}))text=text.replaceAll(`@${k}@`,String(v));
+  let text=renderPackageRoot(await readFile(join(root,input),'utf8'));for(const [k,v]of Object.entries({...values,...extra}))text=text.replaceAll(`@${k}@`,String(v));
   if(/@[A-Z_]+@/.test(text))throw Error('MIRA_TEMPLATE_UNBOUND');await mkdir(dirname(join(stage,output)),{recursive:true});await writeFile(join(stage,output),text);
 };
-await mkdir(join(stage,'usr/bin'),{recursive:true});await cp(join(root,'packaging/linux/local-llm-desktop'),join(stage,'usr/bin/local-llm-desktop'));await chmod(join(stage,'usr/bin/local-llm-desktop'),0o755);
+await mkdir(join(stage,'usr/bin'),{recursive:true});await render('packaging/linux/local-llm-desktop','usr/bin/local-llm-desktop');await chmod(join(stage,'usr/bin/local-llm-desktop'),0o755);
 await render('packaging/linux/local-llm-desktop.desktop.in','usr/share/applications/local-llm-desktop.desktop');
 const installedSize=Number(run('du',['-sk',stage]).split(/\s/)[0]);await render('packaging/linux/control.in','DEBIAN/control',{INSTALLED_SIZE:installedSize,BROWSER_DEPENDS:browserDepends,DESKTOP_PRE_DEPENDS:desktop ? ", python3 (>= 3.9)" : ""});
 await render('packaging/linux/preinst.in','DEBIAN/preinst');
-await cp(join(root,'packaging/linux/postinst'),join(stage,'DEBIAN/postinst'));
+await render('packaging/linux/postinst','DEBIAN/postinst');
 for (const name of ['preinst','postinst']) await chmod(join(stage,'DEBIAN',name),0o755);
 await writeFile(join(app,'release-files.json'),JSON.stringify({schema:'mira-installed-files-v1',source,candidate,version:metadata.packageVersion,files:await inventoryTree(app)},null,2)+'\n');
 await verifyInstalledTree(app,{allowCandidate:candidate});

@@ -9,13 +9,16 @@ const secrets = [".config/haccu", ".local/share/local-llm-desktop", ".ssh", ".gn
   ".config/gh", ".config/chromium", ".config/haccu-claude-browser", ".config/google-chrome", ".mozilla/firefox",
   "AppData/Local/Microsoft/Edge/User Data", "AppData/Local/Google/Chrome/User Data", ".config/gcloud", ".docker/config.json", ".pi/agent/auth.json",
   "AppData/Local/Microsoft/Credentials", "AppData/Roaming/Microsoft/Credentials",
-  "AppData/Roaming/Microsoft/Protect", "AppData/Local/Programs/HACCU Desktop"];
+  "AppData/Roaming/Microsoft/Protect"];
 
 export function fileAccessPolicy(policy) {
   const windows = process.env.MIRA_WINDOWS_USER_HOME;
   const roots = [
     "/proc", "/sys", "/dev", "/run", "/etc/shadow", "/etc/gshadow",
     ...policy.controlRoots,
+    // The wrapper supplies the actual MSI location. If it is missing, guard the programs tree.
+    ...(windows ? [process.env.MIRA_WINDOWS_BROWSER_HOST || join(windows,"AppData/Local/Programs"),
+      process.env.MIRA_WINDOWS_BROWSER_DATA_ROOT].filter(Boolean) : []),
     ...policy.registry.filter(row => !row.included || row.status !== "available")
       .flatMap(row => [row.displayPath, row.canonicalPath]).filter(Boolean),
     ...secrets.map(name => join(windows || homedir(),name)),

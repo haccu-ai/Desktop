@@ -34,6 +34,9 @@ function Get-DesktopRuntimeConfiguration {
             throw "windows_runtime_configuration_invalid: $field must be absolute"
         }
     }
+    if ($configuration.packageRoot -cnotmatch '\A/opt/[a-z0-9][a-z0-9_-]*\z') {
+        throw "windows_runtime_configuration_invalid: unsafe packageRoot"
+    }
     $rootfs = $configuration.rootfs
     if ($null -eq $rootfs -or ($rootfs.url -as [string]) -notmatch '^https://releases\.ubuntu\.com/') {
         throw "windows_runtime_configuration_invalid: rootfs URL must use Canonical HTTPS"

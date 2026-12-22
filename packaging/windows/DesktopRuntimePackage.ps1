@@ -182,10 +182,10 @@ printf '%s' '__PAYLOAD__' | base64 -d > "$stage/install.sh"
 # Freeze the exact hash-verified input before MSI/source paths can be replaced.
 cp -- __PACKAGE__ "$stage/package.deb"
 if ! printf '%s  %s\n' '__SHA__' "$stage/package.deb" | sha256sum --check --status; then echo 'Package bytes changed after verification' >&2; exit 79; fi
-dpkg-deb --fsys-tarfile "$stage/package.deb" | tar -x -f - -C "$stage" --wildcards -- './opt/local-llm-desktop/release-files.json' './opt/local-llm-desktop/node/bin/node' './opt/local-llm-desktop/src/*' './opt/local-llm-desktop/config/distribution/windows-browser.json' './opt/local-llm-desktop/build/phase2-supervisor/bin/mira-process-supervisor'
+dpkg-deb --fsys-tarfile "$stage/package.deb" | tar -x -f - -C "$stage" --wildcards -- '.__ROOT__/release-files.json' '.__ROOT__/node/bin/node' '.__ROOT__/src/*' '.__ROOT__/config/distribution/windows-browser.json' '.__ROOT__/build/phase2-supervisor/bin/mira-process-supervisor'
 printf '%s\n' "$stage"
 '@
-    $stageScript=$stageScript.Replace('__PAYLOAD__',$payload).Replace('__PACKAGE__',$quotedPackagePath).Replace('__SHA__',$ExpectedSha256)
+    $stageScript=$stageScript.Replace('__ROOT__',$configuration.packageRoot).Replace('__PAYLOAD__',$payload).Replace('__PACKAGE__',$quotedPackagePath).Replace('__SHA__',$ExpectedSha256)
     $stagePayload=ConvertTo-DesktopRuntimeShellPayloadBase64 $stageScript
     $write=Invoke-DesktopRuntimeWslCommand -Arguments @('-d',$configuration.distroId,'-u','root','--','bash','-lc',"printf '%s' '$stagePayload' | base64 -d | bash") -CommandRunner $CommandRunner
     if ($write.exit_code -ne 0) {
@@ -201,7 +201,7 @@ printf '%s\n' "$stage"
     # Parent disconnect cannot drop a lease around a surviving sibling apt job.
     $recoveryRoot = ConvertTo-DesktopRuntimeLinuxPath (Split-Path -Parent $StatePath)
     $systemPowerShell = ConvertTo-DesktopRuntimeLinuxPath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe')
-    $installArgs = @('-d',$configuration.distroId,'-u','root','--','env',"MIRA_WINDOWS_BROWSER_DATA_ROOT=$recoveryRoot","MIRA_SEARCH_RECOVERY_POWERSHELL=$systemPowerShell","$stage/opt/local-llm-desktop/node/bin/node","$stage/opt/local-llm-desktop/src/shims/desktop-maintenance.mjs",$configuration.dataRoot,"$stage/opt/local-llm-desktop",'--install')
+    $installArgs = @('-d',$configuration.distroId,'-u','root','--','env',"MIRA_WINDOWS_BROWSER_DATA_ROOT=$recoveryRoot","MIRA_SEARCH_RECOVERY_POWERSHELL=$systemPowerShell","$stage$($configuration.packageRoot)/node/bin/node","$stage$($configuration.packageRoot)/src/shims/desktop-maintenance.mjs",$configuration.dataRoot,"$stage$($configuration.packageRoot)",'--install')
     if ($ProgressPath) { [IO.File]::WriteAllText($ProgressPath,"installingDesktop") }
     $install=Invoke-DesktopRuntimeWslCommand -Arguments $installArgs -CommandRunner $CommandRunner
     if ($install.exit_code -eq 3 -and ((@($install.stderr) -contains 'MIRA_INCARNATION_LIVE') -or (@($install.stderr) -contains 'MIRA_CONTAINMENT_CLEANUP_DEBT'))) {
@@ -209,7 +209,7 @@ printf '%s\n' "$stage"
         $visible = Test-DesktopRuntimeWindowPresent $profile
         if (-not $visible) {
             $retireArgs = @('-d',$configuration.distroId,'-u','root','--','/usr/bin/python3','-I',
-                "$stage/opt/local-llm-desktop/src/shims/retire-hidden-launcher.py",
+                "$stage$($configuration.packageRoot)/src/shims/retire-hidden-launcher.py",
                 $configuration.dataRoot,$configuration.packageRoot,$configuration.runtimeUser)
             $retired = Invoke-DesktopRuntimeWslCommand -Arguments $retireArgs -CommandRunner $CommandRunner
             if ($retired.exit_code -eq 0) {

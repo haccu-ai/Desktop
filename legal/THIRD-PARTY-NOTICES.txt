@@ -3498,12 +3498,12 @@ Notice: platform-guide:packaging/windows/WiX-SOURCE.txt SHA256 6591c9c1666da6865
 Notice: platform-guide:packaging/windows/MinGW-w64-runtime.txt SHA256 6d9584e2d10c2b7c55275309f63055622cf479396cdd81f0270b82cfb1074d1d
 
 ==============================================================================
-GCC runtime for HACCU Windows launcher and browser Job helper 13-win32
+GCC runtime for HACCU Windows launcher, installer folder check and browser Job helper 13-win32
 Membership: windows-browser:gcc-runtime
 Scope: bundled
 Declared licence: GPL-3.0-or-later WITH GCC-exception-3.1
 Evidence: bundled_notice
-Metadata: windows-browser:config/distribution/windows-browser.json SHA256 8a4ddd108e55db96a0072249ba78e07eaf15032405953c7891be2927633ac6d6
+Metadata: windows-browser:config/distribution/windows-browser.json SHA256 83ca1190959a19dc52f46276ac11368c3e57a55a936bfa04fc322a8d6703b8a7
 Notice: mingw-runtime-notice:legal/upstream/MinGW-runtime-copyright SHA256 7a832f32755bac848445324a38e90862b0eea6cc238a6c275a8dbb8dfa1ca761
 
 ==============================================================================

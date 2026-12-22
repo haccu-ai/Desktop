@@ -39,7 +39,8 @@ await writeFile(join(stage,'linux-package.json'),JSON.stringify(receipt,null,2)+
 const browserBuild=spawnSync(process.execPath,[join(root,'scripts/build-search-browser-windows.mjs')],{encoding:'utf8',shell:false});if(browserBuild.status!==0)throw Error(browserBuild.stderr||'MIRA_BROWSER_SUPERVISOR_NOT_VERIFIED');
 const browser=JSON.parse(await readFile(join(root,'config/distribution/windows-browser.json'),'utf8'));
 await cp(join(root,'build/windows-launcher/HACCU.exe'),join(stage,'HACCU.exe'));
-names.push('HACCU.exe');
+await cp(join(root,'build/windows-launcher/InstallFolder.dll'),join(stage,'InstallFolder.dll'));
+names.push('HACCU.exe','InstallFolder.dll');
 await cp(join(root,browser.stagingPath),join(stage,browser.filename));
 await cp(join(root,'config/distribution/windows-browser.json'),join(stage,'windows-browser.json'));
 await cp(join(root,'legal/upstream/MinGW-runtime-copyright'),join(stage,'MinGW-runtime-copyright'));

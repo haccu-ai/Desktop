@@ -30,7 +30,7 @@ $required = @(
     "product.json",
     "ui-text.json",
     "linux-package.json",
-    "HACCU.exe", "Mira.ico", "MiraWizardBanner.bmp", "MiraWizardDialog.bmp",
+    "HACCU.exe", "InstallFolder.dll", "Mira.ico", "MiraWizardBanner.bmp", "MiraWizardDialog.bmp",
     "Product.wxs",
     "windows-License.rtf"
 )
@@ -151,6 +151,7 @@ if ((Get-FileHash -LiteralPath $wixUtil -Algorithm SHA256).Hash -ne "bf55a3072b4
   "-dSourceDir=$Stage" "-dPackagingDir=$InputDir" "-dManufacturer=$($metadata.copyrightHolder)" `
   "-dProductName=$($metadata.installDirectoryName)" "-dProductDisplayName=$($metadata.displayName)" "-dProductVersion=$($metadata.msiVersion)" `
   "-dChoiceRepair=$($metadata.installationChoices.repair)" "-dChoiceUpdate=$($metadata.installationChoices.update)" `
+  "-dChooseFolder=$($metadata.installationChoices.chooseFolder)" `
   "-dProfileBackup=$($metadata.installationChoices.profileBackup)" `
   "-dChoiceTitle=$($metadata.installationChoices.title)" "-dChoiceFresh=$($metadata.installationChoices.fresh)" `
   "-dLinuxPackageName=$($packages[0])" `

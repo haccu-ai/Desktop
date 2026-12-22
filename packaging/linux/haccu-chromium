@@ -3,6 +3,6 @@ include <tunables/global>
 
 # Same user-namespace sandbox provision as Mint's chromium profile, bound
 # exclusively to the root-owned private binary. No global sysctl change.
-profile haccu-chromium /opt/local-llm-desktop/browser/chromium flags=(unconfined) {
+profile haccu-chromium @PACKAGE_ROOT@/browser/chromium flags=(unconfined) {
   userns,
 }

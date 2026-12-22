@@ -62,7 +62,7 @@ try {
     # The feature reboot can leave a working inbox wsl.exe even though the
     # requested offline package was never installed. Finish the recorded step.
     if ($OfflineRoot -and (Test-Path -LiteralPath $prerequisiteResultPath -PathType Leaf)) {
-        $prior = Get-Content -LiteralPath $prerequisiteResultPath -Raw | ConvertFrom-Json
+        $prior = Get-Content -LiteralPath $prerequisiteResultPath -Encoding UTF8 -Raw | ConvertFrom-Json
         if ($prior.PSObject.Properties["offline_wsl_package_pending"] -and
             $prior.offline_wsl_package_pending -and ($preflight.classification.status -eq "pass" -or
             $failureCode -in @("wsl_missing", "wsl_update_required", "wsl_features_disabled"))) {
@@ -98,7 +98,7 @@ try {
             }
             throw "windows_prerequisite_enable_failed: Windows could not enable WSL2"
         }
-        $result.prerequisite = Get-Content -LiteralPath $prerequisiteResultPath -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
+        $result.prerequisite = Get-Content -LiteralPath $prerequisiteResultPath -Encoding UTF8 -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
         if ($result.prerequisite -and (!$result.prerequisite.PSObject.Properties['progress_id'] -or $result.prerequisite.progress_id -ne $progressId)) {
             $result.prerequisite = $null
         }
@@ -140,7 +140,7 @@ try {
     if ($OfflineRoot) { $installArguments += @("-OfflineRoot", $OfflineRoot) }
     if ($ProgressPath) { $installArguments += @("-ProgressPath", $ProgressPath) }
     $installProcess = Invoke-DesktopRuntimeNativeCommand -FilePath (Join-Path $PSHOME "powershell.exe") -Arguments $installArguments
-    $result.install = Get-Content -LiteralPath $installResultPath -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
+    $result.install = Get-Content -LiteralPath $installResultPath -Encoding UTF8 -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
     if ($installProcess.exit_code -ne 0 -or $null -eq $result.install -or $result.install.status -ne "pass") {
         $installCode = if ($null -ne $result.install) { $result.install.failure_code -as [string] } else { "windows_wsl_install_failed" }
         $installDetail = if ($null -ne $result.install) { $result.install.detail -as [string] } else { "The private Linux runtime could not be prepared" }

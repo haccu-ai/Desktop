@@ -1,6 +1,6 @@
-import { cp, lstat, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { readFile, writeFile, cp, lstat, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { sha256 } from '../../scripts/linux-package-receipt.mjs';
+import { renderPackageRoot, sha256 } from '../../scripts/linux-package-receipt.mjs';
 
 // Linux amd64 browser for desktop and WSL search. The pin covers all resources and notices.
 const archive = 'chromium-159.0.8154.107-linux-x64.tar.gz';
@@ -45,7 +45,8 @@ export async function stageBrowser(root, stage, app, run, { desktop = true } = {
     }
     if (desktop) {
       await mkdir(join(stage, 'etc/apparmor.d'), {recursive:true});
-      await cp(join(root, 'packaging/linux/haccu-chromium'), join(stage, 'etc/apparmor.d/haccu-chromium'));
+      const profile = await readFile(join(root, 'packaging/linux/haccu-chromium'), 'utf8');
+      await writeFile(join(stage, 'etc/apparmor.d/haccu-chromium'), renderPackageRoot(profile), {mode:0o644});
     }
     return dependencies.join(', ');
   } finally {

@@ -75,11 +75,11 @@ function Start-RecoveryRecord {
 }
 
 # The first write in legacy setup could be interrupted. Only recover an
-# otherwise empty, MSI-confirmed first install. Never grant rollback rights.
+# otherwise empty, MSI-confirmed install. Never grant rollback rights.
 function Restore-FirstSetupReceipt {
     param([string]$InstallationRoot)
     if ($InstallationRoot -ne (Join-Path $PSScriptRoot 'runtime')) { return $false }
-    $productCode = Get-RecoveryProduct
+    $productCode = Get-RecoveryProduct -Current
     if (!$productCode) { return $false }
     $file = Join-Path $InstallationRoot 'setup-attempt.json'
     $items = @(Get-ChildItem -LiteralPath $InstallationRoot -Force -ErrorAction Stop)

@@ -2,11 +2,20 @@
 // Hash the copy that will actually enter WiX, not a sibling staging tree.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, readFileSync } from 'node:fs';
 import { lstat, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { verifyInstalledTree } from './verify-installed-tree.mjs';
+
+// One Linux payload location for native DEBs and Windows' embedded DEB.
+// Only a single safe /opt component can enter shell, tar and AppArmor templates.
+export const { packageRoot } = JSON.parse(readFileSync(new URL('../packaging/windows/runtime-config.json', import.meta.url), 'utf8'));
+export function renderPackageRoot(text, path = packageRoot) {
+  if (typeof path !== 'string' || !/^\/opt\/[a-z0-9][a-z0-9_-]*$/.test(path)) throw Error('MIRA_PACKAGE_ROOT_INVALID');
+  return text.replaceAll('@PACKAGE_ROOT@',path);
+}
+renderPackageRoot(''); // Validate before joining even a non-template staging path.
 
 export function cleanSource(root, expected) {
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
@@ -54,7 +63,7 @@ export async function verifyLinuxPackage(path, receiptPath, metadata, source) {
   const directory = await mkdtemp(join(tmpdir(), 'mira-deb-'));
   try {
     execFileSync('dpkg-deb', ['--extract', path, directory]);
-    const app = join(directory, 'opt/local-llm-desktop');
+    const app = join(directory, packageRoot);
     if (await sha256(join(app, 'release-files.json')) !== receipt.inventorySha256) {
       throw Error('MIRA_PACKAGE_INVENTORY_MISMATCH');
     }

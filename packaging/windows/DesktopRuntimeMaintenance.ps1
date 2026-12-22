@@ -85,7 +85,7 @@ function Get-RunningApplicationRuntime {
         $candidate = (($readback.stdout | ForEach-Object { $_ -as [string] }) -join "`n") | ConvertFrom-Json
         $pidValue = [int]$candidate.pid
         if ($pidValue -le 0 -or -not (Test-ApplicationLoopbackUrl ($candidate.publicUrl -as [string])) -or -not (Test-ApplicationLoopbackUrl ($candidate.progressUrl -as [string]))) { return $null }
-        $processCommand = "test -r /proc/$pidValue/cmdline && tr '\000' ' ' < /proc/$pidValue/cmdline | grep -Fq -- '/opt/local-llm-desktop/src/launcher.mjs'"
+        $processCommand = "test -r /proc/$pidValue/cmdline && tr '\000' ' ' < /proc/$pidValue/cmdline | grep -Fq -- '$($configuration.packageRoot)/src/launcher.mjs'"
         $processProbe = Invoke-DesktopRuntimeWslCommand -SetupProbe:$SetupProbe -Arguments @("-d",$configuration.distroId,"-u",$configuration.runtimeUser,"--","sh","-lc",$processCommand)
         if ($processProbe.exit_code -ne 0) { return $null }
 

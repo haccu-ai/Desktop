@@ -4,7 +4,7 @@ set -eu
 # WSL starts the headless runtime under the Windows launcher's own guard.
 for arg in "$@"; do
     if [ "$arg" = "--no-browser" ]; then
-        exec /opt/local-llm-desktop/node/bin/node /opt/local-llm-desktop/src/launcher.mjs "$@"
+        exec @PACKAGE_ROOT@/node/bin/node @PACKAGE_ROOT@/src/launcher.mjs "$@"
     fi
 done
 
@@ -13,7 +13,7 @@ mkdir -p -m 700 "$locks"
 exec 9>>"$locks/launch.lock"
 if flock -n -E 75 9; then
     export MIRA_DESKTOP_LOCK_FD=9
-    exec /opt/local-llm-desktop/node/bin/node /opt/local-llm-desktop/src/launcher.mjs "$@"
+    exec @PACKAGE_ROOT@/node/bin/node @PACKAGE_ROOT@/src/launcher.mjs "$@"
 else
     status=$?
     [ "$status" = 75 ] || exit "$status"

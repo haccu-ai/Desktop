@@ -64,13 +64,13 @@ fi
 
 # Shut down the installed desktop before dpkg replaces its runtime. Do not
 # trust user-writable PID files or signal unrelated Node / WSL processes.
-if [ '@PACKAGE_ID@' = haccu-desktop ] && [ -x /opt/local-llm-desktop/node/bin/node ]; then
+if [ '@PACKAGE_ID@' = haccu-desktop ] && [ -x @PACKAGE_ROOT@/node/bin/node ]; then
     /usr/bin/python3 -I -S - <<'PY'
 import os, select, signal, time
 from pathlib import Path
 
-node = Path("/opt/local-llm-desktop/node/bin/node")
-launcher = b"/opt/local-llm-desktop/src/launcher.mjs"
+node = Path("@PACKAGE_ROOT@/node/bin/node")
+launcher = b"@PACKAGE_ROOT@/src/launcher.mjs"
 deadline = time.monotonic() + 30
 expected = bytes(node) + b"\0" + launcher + b"\0"
 

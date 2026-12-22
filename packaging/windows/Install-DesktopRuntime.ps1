@@ -28,7 +28,7 @@ function Resolve-SinglePackage {
 }
 
 if ([string]::IsNullOrWhiteSpace($ModulePath)) { $ModulePath = Join-Path $scriptRoot "DesktopWslRuntime.psm1" }
-if ([string]::IsNullOrWhiteSpace($InstallationRoot)) { $InstallationRoot = Join-Path $env:LOCALAPPDATA "LocalLLMDesktop" }
+if ([string]::IsNullOrWhiteSpace($InstallationRoot)) { $InstallationRoot = Join-Path $PSScriptRoot "runtime" }
 if ([string]::IsNullOrWhiteSpace($ResultPath)) { $ResultPath = Join-Path $InstallationRoot "logs\windows-wsl-install-report.json" }
 
 $result = [ordered]@{

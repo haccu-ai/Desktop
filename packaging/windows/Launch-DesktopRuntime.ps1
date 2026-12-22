@@ -9,7 +9,7 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version 3.0
 $utf8NoBom = [Text.UTF8Encoding]::new($false)
 if ([string]::IsNullOrWhiteSpace($ModulePath)) { $ModulePath = Join-Path $PSScriptRoot "DesktopWslRuntime.psm1" }
-if ([string]::IsNullOrWhiteSpace($InstallationRoot)) { $InstallationRoot = Join-Path $env:LOCALAPPDATA "LocalLLMDesktop" }
+if ([string]::IsNullOrWhiteSpace($InstallationRoot)) { $InstallationRoot = Join-Path $PSScriptRoot "runtime" }
 if ([string]::IsNullOrWhiteSpace($LaunchLogPath)) { $LaunchLogPath = Join-Path $InstallationRoot "logs\windows-wsl-launch.json" }
 
 $result = [ordered]@{
@@ -313,7 +313,7 @@ try {
         "MIRA_WINDOWS_BROWSER_HOST=$(ConvertTo-DesktopRuntimeLinuxPath $PSScriptRoot)",
         "MIRA_WINDOWS_BROWSER_DATA_ROOT=$(ConvertTo-DesktopRuntimeLinuxPath $InstallationRoot)",
         "MIRA_SEARCH_RECOVERY_POWERSHELL=$(ConvertTo-DesktopRuntimeLinuxPath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'))",
-        "MIRA_BROWSER_EXECUTABLE=/opt/local-llm-desktop/browser/chromium",
+        "MIRA_BROWSER_EXECUTABLE=$($configuration.packageRoot)/browser/chromium",
         "LOCAL_LLM_DATA_DIR=$($configuration.dataRoot)"
     )
     $result.linux.status = "starting"
