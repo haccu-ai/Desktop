@@ -11,6 +11,14 @@ import { reportPassages } from "./report-builder.js";
 import { renderDocument } from "./reader-documents.js";
 import { annotationPair } from "./annotation-controls.js";
 import { styleActionButton } from "./control-button.js";
+import { pageReader } from "./reader-paging.js";
+import { showProperties } from "./reader-properties.js";
+import { evidenceHits, shareRows } from "./reader-matches.js";
+import { buildEvidenceFooter } from "./reader-footer.js";
+import { decoratePassage, documentAnnotations, openNote } from "./reader-turns.js";
+
+export { peekEvidence } from "./reader-evidence.js";
+export { openReportPreview, openArchivedReport } from "./reader-preview.js";
 
 function mountAnnotationPair(item, slot) {
   const editor = document.createElement("div");
@@ -90,7 +98,7 @@ export function mountReaderPane(deps = {}) {
 
   scroll.addEventListener("scroll", () => { state.onScroll?.(scroll.scrollTop); }, { passive: true });
 
-  function beginSession(kind, id, restoreScrollTop, onScroll) {
+  function beginSession(kind, id, restoreScrollTop, onScroll, owner) {
     state.controller?.abort();
     state.controller = new AbortController();
     state.generation += 1;
@@ -98,14 +106,31 @@ export function mountReaderPane(deps = {}) {
     state.settings = false;
     state.kind = kind; state.id = id; state.lastId = id;
     state.onScroll = onScroll || null;
+    host.classList.remove("local-ui-reader-pane--evidence");
+    header.querySelector(".local-ui-reader-actions")?.remove();
     scroll.replaceChildren();
+    footer.classList.remove("local-ui-reader-footer--evidence");
     footer.hidden = true; footer.replaceChildren();
     openLink.hidden = true; openLink.textContent = "Open"; openLink.removeAttribute("aria-label"); openLink.onclick=null;
     toolbar.hidden = false;
     status.textContent = "";
     scroll.scrollTop = restoreScrollTop || 0;
     setOpen(true);
-    return { generation, current: () => generation === state.generation };
+    function dispose() {
+      if (generation !== state.generation) return;
+      state.generation++;
+      state.controller.abort();
+      state.kind = state.id = state.onScroll = null;
+      header.querySelector(".local-ui-reader-actions")?.remove();
+      scroll.replaceChildren();
+      clearHeadingAnnotations();
+      footer.replaceChildren();
+      footer.hidden = openLink.hidden = true;
+      title.textContent = status.textContent = "";
+      if (state.open) setOpen(false);
+    }
+    owner?.addEventListener("abort",dispose,{once:true,signal:state.controller.signal});
+    return {generation, current: () => generation === state.generation, dispose};
   }
 
   // Keep reader picks apart from the live conversation and other projects.
@@ -115,9 +140,10 @@ export function mountReaderPane(deps = {}) {
     if (!record || record.id === undefined) return;
     const {
       projectId = null, scope = null, personaId = null, readThreadSnapshot, allThreadRecords, onOpen,
-      restoreScrollTop = 0, onScroll, reportTitle = record.name, onBuildReport
+      restoreScrollTop = 0, onScroll, reportTitle = record.name, onBuildReport, evidence = null
     } = options;
-    const session = beginSession("thread", record.id, restoreScrollTop, onScroll);
+    const session = beginSession("thread", record.id, restoreScrollTop, onScroll, options.signal);
+    host.classList.toggle("local-ui-reader-pane--evidence", Boolean(evidence));
     title.textContent = record.name || "";
     void mountAnnotationPair({ id: JSON.stringify(["thread", String(record.id)]), kind: "thread", name: record.name || "", text: "" }, annotationSlot);
     status.textContent = "Read-only thread";
@@ -144,32 +170,48 @@ export function mountReaderPane(deps = {}) {
     const selected = new Map();
     for (const p of passages) if (prior?.get(p.id) === p.text) selected.set(p.id,p.text);
     if (selected.size) readerPicks.set(key,selected); else readerPicks.delete(key);
-    const build = buildButton("Build report…", { type: null, variant: "action" });
+    const headingId = JSON.stringify(["thread", String(record.id)]);
+    const hits = evidence ? evidenceHits(passages,evidence.matches,headingId) : [];
+    const hitIds = new Set(hits.map(h => h.id));
+    const target = options.passageId || hits.find(h => !h.heading)?.id;
+    const build = evidence && typeof onBuildReport !== "function" ? null : buildButton("Build report…", { type: null, variant: "action" });
     const count = document.createElement("span");
     count.className = "local-ui-reader-selected-count text-muted-foreground";
+    let share = null, nav = null, pager = null;
     function syncFooter() {
       count.textContent = "(" + selected.size + " selected)";
-      build.disabled = !selected.size;
+      if (build) build.disabled = !selected.size;
+      if (share) share.disabled = !selected.size;
     }
-    build.onclick = () => onBuildReport(passages.filter(p=>selected.has(p.id)), record, { projectId, scope, title:reportTitle, branch:everything.at(-1).id });
-    footer.append(count, build);
+    if (build) build.onclick = () => onBuildReport(passages.filter(p=>selected.has(p.id)), record, { projectId, scope, title:reportTitle, branch:everything.at(-1).id });
+    function arrive(index) {
+      const hit = hits[index];
+      if (!hit) return;
+      nav?.set(index);
+      const node = hit.heading ? header : pager?.jump(hit.id);
+      for (const mark of host.querySelectorAll("[data-reader-current]")) delete mark.dataset.readerCurrent;
+      if (!node) return;
+      node.dataset.readerCurrent = "true";
+      if (hit.note) openNote(node);
+    }
+    if (evidence) {
+      ({share, nav} = buildEvidenceFooter(footer,{count,build,shareItems:evidence.shareItems,hits,terms:evidence.terms,
+        rows:() => shareRows(passages,selected),go:index => arrive(Math.min(hits.length-1,Math.max(0,index)))}));
+    } else footer.append(count, build);
     footer.hidden = false;
     syncFooter();
     // Use the same vendor bubble and Markdown components as live chat, without
     // its edit, branch, model-switch or regeneration action handlers.
-    const mounts = [];
-    state.controller.signal.addEventListener("abort", () => {
-      for (const dispose of mounts) dispose();
-    }, {once:true});
-    function renderPassage(passage) {
+    function renderPassage(passage, signal) {
       const article = document.createElement("article");
       article.className = "mira-page__reading-passage mira-stack local-ui-reader-passage";
       if (passage.role === "user") article.classList.add("mira-page__reading-passage--prompt");
       const who = document.createElement("span");
       who.className = "text-muted-foreground";
-      who.textContent = passage.speaker;
+      who.textContent = evidence && passage.speaker === "Assistant" ? "Agent" : passage.speaker;
       article.append(who);
-      mounts.push(globalThis.__miraReader.mount(article,passage.text,passage.role === "user"));
+      const unmount=globalThis.__miraReader.mount(article,passage.text,passage.role === "user");
+      signal.addEventListener("abort",()=>unmount(),{once:true});
       article.querySelector(".chat-message-user-bubble")?.classList.add("mira-page__reading-bubble");
       const annotations = document.createElement("div");
       annotations.className = "mira-stack mira-stack--flow mira-page__reading-tools local-ui-reader-tools";
@@ -183,74 +225,37 @@ export function mountReaderPane(deps = {}) {
       article.dataset.readerPassage = passage.id;
       mountAnnotationPair(passage, annotations);
       annotations.append(pick);
+      if (evidence) decoratePassage(article,passage,{hit:hitIds.has(passage.id),terms:evidence.terms,signal});
       return article;
     }
-    pageReader(scroll, passages, renderPassage, options.passageId, restoreScrollTop, state.controller.signal);
+    pager = pageReader(scroll, passages, renderPassage, target, restoreScrollTop, state.controller.signal);
+    const opening = options.passageId ? hits.findIndex(h => h.id === options.passageId) : hits.length ? 0 : -1;
+    if (opening >= 0) arrive(opening);
   }
 
   async function openReaderSource(source, options = {}) {
     if (!source) return;
     const {
       settings,
-      restoreScrollTop = 0, onScroll
+      restoreScrollTop = 0, onScroll, evidence = null
     } = options;
     const id = source.path ?? source.id ?? source.name;
     if (options.toggle && state.open && state.kind === "source" && state.id === id && !state.settings) {
       closeReaderPane();
       return;
     }
-    const session = beginSession("source", id, restoreScrollTop, onScroll);
+    const session = beginSession("source", id, restoreScrollTop, onScroll, options.signal);
     state.settings = Boolean(settings);
     title.textContent = source.name || "";
     const sourceKey = JSON.stringify(["source", String(source.path ?? source.id ?? source.name)]);
-    void mountAnnotationPair({ id: sourceKey, kind: "source", name: source.name || "", text: "" }, annotationSlot);
+    const sourceItem = { id: sourceKey, kind: "source", name: source.name || "", text: "" };
+    const documentLevel = Boolean(evidence) && !settings;
+    host.classList.toggle("local-ui-reader-pane--evidence", documentLevel);
+    if (documentLevel) clearHeadingAnnotations();
+    else void mountAnnotationPair(sourceItem, annotationSlot);
     status.textContent = "Reading document…";
     if (settings) {
-      status.textContent = "Properties";
-      const properties = document.createElement("div");
-      properties.className = "mira-stack mira-stack--editor mira-stack--sections";
-      scroll.append(properties);
-      const section = (label, values) => {
-        const group = document.createElement("section");
-        group.className = "mira-stack mira-stack--editor";
-        properties.append(group);
-        const heading = buildHeading("section");
-        heading.textContent = label;
-        group.append(heading);
-        for (const value of values) {
-          const row = document.createElement("span");
-          row.textContent = value;
-          group.append(row);
-        }
-      };
-      if (settings.projects) section("Attached to", settings.projects.length ? settings.projects : ["No projects"]);
-      if (settings.date) section(settings.project ? "Date added to project" : "Date added", [settings.date]);
-      if (settings.indexing) section(settings.indexing.label, [settings.indexing.detail]);
-      const location = styleActionButton(buildButton("Show in folder"),"text");
-      location.onclick = settings.location;
-      const actions = document.createElement("div");
-      actions.className = "mira-stack mira-stack--flow";
-      actions.append(location);
-      properties.append(actions);
-      const read = styleActionButton(buildButton("Read"),"text");
-      read.onclick = settings.read;
-      const email = styleActionButton(buildButton(settings.emailLabel),"text");
-      email.onclick = settings.email;
-      settings.bind?.(busy => {
-        email.disabled = location.disabled = Boolean(busy);
-        email.textContent = busy === "email" ? "Opening email…" : settings.emailLabel;
-        email.setAttribute("aria-busy", String(busy === "email"));
-      });
-      footer.append(read,email);
-      footer.hidden = false;
-      if (settings.mentions) {
-        try {
-          const names = await settings.mentions();
-          if (session.current()) section("Mentioned in", names.length ? names : ["No threads"]);
-        } catch {
-          if (session.current()) section("Mentioned in", ["Unavailable"]);
-        }
-      }
+      await showProperties({settings,scroll,footer,status,session});
       return;
     }
     const body = document.createElement("div");
@@ -265,8 +270,28 @@ export function mountReaderPane(deps = {}) {
       if (!session.current()) return;
       status.textContent = "Could not display this document. Open the original to view it.";
     }
+    if (documentLevel) scroll.append(documentAnnotations(sourceItem,evidence.matches,mountAnnotationPair));
     scroll.append(body);
     scroll.scrollTop = restoreScrollTop;
+  }
+
+  function clearHeadingAnnotations() {
+    annotationSlot.replaceChildren(openLink);
+    header.querySelector(":scope > [data-reader-editor]")?.remove();
+  }
+
+  // Generic reader session for caller-built content (e.g. report preview).
+  function openReaderContent({ id = "content", title: heading = "", status: text = "", signal, build } = {}) {
+    const session = beginSession("report", id, 0, null, signal);
+    clearHeadingAnnotations();
+    title.textContent = heading;
+    status.textContent = text;
+    const actions = document.createElement("div");
+    actions.className = "mira-stack mira-stack--flow local-ui-reader-actions";
+    header.append(actions);
+    build?.({ scroll, actions, status, signal: state.controller.signal });
+    if (signal?.aborted) session.dispose();
+    return { current: session.current, close:session.dispose };
   }
 
   function closeReaderPane() { setOpen(false); }
@@ -280,7 +305,7 @@ export function mountReaderPane(deps = {}) {
   paintToggle();
 
   const api = Object.freeze({
-    openReaderThread, openReaderSource, closeReaderPane,
+    openReaderThread, openReaderSource, openReaderContent, closeReaderPane,
     isOpen: () => state.open,
     currentReading: () => (state.kind ? { kind: state.kind, id: state.id } : null)
   });
@@ -305,48 +330,12 @@ export function openReaderThread(record, options) {
 export function openReaderSource(source, options) {
   return ensureInstance().openReaderSource(source, options);
 }
+export function openReaderContent(options) {
+  return ensureInstance().openReaderContent(options);
+}
 export function closeReaderPane() {
   return ensureInstance().closeReaderPane();
 }
 export function isReaderPaneOpen() {
   return ensureInstance().isOpen();
-}
-
-// Same 16-row increment as chat (#620), but a reader starts at the beginning
-// or at an explicitly linked passage. Never mount the entire prefix for a link.
-function pageReader(scroll, passages, render, target, restore, signal) {
-  const size = globalThis.__miraReader.size;
-  const index = target ? passages.findIndex(p => p.id === target) : -1;
-  let first = Math.max(0, index - size / 2);
-  let end = Math.min(passages.length, first + size);
-  scroll.append(...passages.slice(first,end).map(render));
-  if (index >= 0) scroll.children[index-first].scrollIntoView({block:"center"});
-  else scroll.scrollTop = restore;
-  if (!first && end === passages.length) return;
-
-  const observer = new IntersectionObserver(entries => {
-    if (signal.aborted || !scroll.clientHeight) return;
-    for (const {target:edge, isIntersecting} of entries) {
-      if (!isIntersecting) continue;
-      if (first && edge === scroll.firstElementChild) {
-        const top = edge.getBoundingClientRect().top;
-        const start = Math.max(0, first-size);
-        scroll.prepend(...passages.slice(start,first).map(render));
-        first = start;
-        scroll.scrollTop += edge.getBoundingClientRect().top - top;
-      } else if (end < passages.length && edge === scroll.lastElementChild) {
-        const stop = Math.min(passages.length,end+size);
-        scroll.append(...passages.slice(end,stop).map(render));
-        end = stop;
-      } else continue;
-      observer.unobserve(edge);
-      watch();
-    }
-  }, {root:scroll, rootMargin:"300px 0px"});
-  function watch() {
-    if (first) observer.observe(scroll.firstElementChild);
-    if (end < passages.length) observer.observe(scroll.lastElementChild);
-  }
-  signal.addEventListener("abort", () => observer.disconnect(), {once:true});
-  watch();
 }

@@ -75,16 +75,30 @@ export function createReportCapture(activeConversationRow) {
     return items;
   }
   const presets = new Set();
-  const setPreset = (role,on=true) => { if (role===null) presets.clear(); else if (on) presets.add(role); else presets.delete(role); };
+  // Passages a role preset covers but the reader explicitly unticked: id -> role.
+  const exceptions = new Map();
+  const setPreset = (role,on=true) => {
+    if (role===null) { presets.clear(); exceptions.clear(); return; }
+    if (on) presets.add(role); else presets.delete(role);
+    for (const [id,owner] of exceptions) if (owner===role) exceptions.delete(id);
+  };
   const selectedRole = role => presets.has(role);
+  const setExceptions = entries => {
+    exceptions.clear();
+    for (const [id,role] of entries) if (presets.has(role)) exceptions.set(id,role);
+  };
+  const exceptionEntries = () => [...exceptions];
+  const covered = p => selectedRole(p.role) && !exceptions.has(p.id);
   function olderMessages(selectedOnly) {
-    return earlier().filter(p=>!selectedOnly || selectedRole(p.role)).map(p=>{
+    return earlier().filter(p=>!selectedOnly || covered(p)).map(p=>{
       const message={role:p.role,content:p.personaId ? "**"+p.speaker+"**\n"+p.text : p.text};
       passageIds.set(message,p.id);
       if (p.personaId) speakerMessages.add(message);
       return message;
     });
   }
+  const annotatedId = target => actionRow(target)?.querySelector("[data-passage-annotations]")?.dataset.passageAnnotations;
+  const unresolved = new WeakSet();
   const visibleMessages = selectedOnly => selectionTargets()
     .filter(target => !selectedOnly || choice(target)?.checked)
     .map(target => {
@@ -92,8 +106,9 @@ export function createReportCapture(activeConversationRow) {
       if (contributionBlocks.has(target) && target.querySelector('strong a[href^="#mira-persona-"]')) speakerMessages.add(message);
       if (selectedOnly) {
         const row = target.closest(".chat-message-user,.chat-message-assistant");
-        const id = actionRow(target)?.querySelector("[data-passage-annotations]")?.dataset.passageAnnotations;
+        const id = annotatedId(target);
         const part = [...row.querySelectorAll("p")].filter(p=>contributionBlocks.has(p)).indexOf(target);
+        if (!id) unresolved.add(message);
         passageIds.set(message,id || JSON.stringify([activeConversationRow()?.dataset.conversationRow,
           messageIdentity(row), Math.max(0,part)]));
       }
@@ -103,16 +118,16 @@ export function createReportCapture(activeConversationRow) {
   const exportableMessages = (selectedOnly=false) => olderMessages(selectedOnly).concat(visibleMessages(selectedOnly));
   function selectionSummary() {
     const boxes = selectionTargets().map(choice).filter(Boolean);
-    const hidden = earlier();
-    const count = boxes.filter(box => box.checked).length + hidden.filter(p=>selectedRole(p.role)).length;
+    const hidden = earlier(), hiddenOn = hidden.filter(covered);
+    const count = boxes.filter(box => box.checked).length + hiddenOn.length;
     const prompts = boxes.filter(box => box.closest(".chat-message-user"));
     const totalPrompts = prompts.length + hidden.filter(p=>p.role==="user").length;
-    const selectedPrompts = prompts.filter(box => box.checked).length + (selectedRole("user") ? totalPrompts-prompts.length : 0);
+    const selectedPrompts = prompts.filter(box => box.checked).length + hiddenOn.filter(p=>p.role==="user").length;
     const totalResponses = boxes.length + hidden.length - totalPrompts;
     // A role counts as chosen only when every one of its passages is selected.
     return {count, user:totalPrompts>0 && selectedPrompts===totalPrompts,
       assistant:totalResponses>0 && count-selectedPrompts===totalResponses};
   }
-  return { selectionSummary, setPreset, selectedRole, chatMessageElements, hasExportableContent, selectionTargets, actionRow, choice, exportableMessages,
-    speakerMessages, passageIds, messageIdentity };
+  return { selectionSummary, setPreset, selectedRole, setExceptions, exceptionEntries, chatMessageElements, hasExportableContent, selectionTargets, actionRow, choice, exportableMessages, annotatedId,
+    speakerMessages, passageIds, unresolved, messageIdentity };
 }

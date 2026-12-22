@@ -201,7 +201,7 @@ export function createExportSurfaces(uiHtml, createHouseSelect, ui) {
       <div class="mira-choice-list--inline" role="group" aria-label="${uiHtml("export.reportSelection")}" aria-description="${uiHtml("export.selectHelp")}">${checkboxes.join("")}</div>
       <span class="mira-toolbar__count">(<span class="local-ui-export-selected-count">0</span> ${uiHtml("export.selected")})</span>
     </div>
-    <div>${buttonMarkup(uiHtml("common.cancel"), {variant:"exportCancel"})}${buttonMarkup(uiHtml("export.exportSelected"), {variant:"exportSelection"})}</div>`;
+    <div>${buttonMarkup(uiHtml("common.cancel"), {variant:"exportCancel"})}${buttonMarkup("Save/Share", {variant:"action",attributes:{"data-share-originals":"true"}})}${buttonMarkup(uiHtml("export.exportSelected"), {variant:"exportSelection"})}</div>`;
   return {exportFormatDialog, archiveDialog, selectionBar};
 }
 

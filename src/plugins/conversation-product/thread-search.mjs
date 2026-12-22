@@ -1,6 +1,7 @@
 // Pi owns the messages and matching. The browser supplies only its live thread
 // headers, so deleted chats and abandoned branches cannot become search hits.
 import { projectBrowserBranch, readTurnProjections } from "./turn-projection.mjs";
+import { unpublishedAttempt } from "./provider-failure.mjs";
 import { readCorrelation } from "./correlation.mjs";
 import { browserMessageCorrelationDigests } from "./browser-message.mjs";
 
@@ -18,7 +19,7 @@ function publicBranch(manager, leaf) {
 function publicText(manager, row) {
   if (!["user", "assistant"].includes(row.kind) || !row.semanticAnchorId) return "";
   const msg = manager.getEntry(row.semanticAnchorId)?.message;
-  if (msg?.role !== row.kind || ["error", "aborted"].includes(msg.stopReason)) return "";
+  if (msg?.role !== row.kind || row.kind === "assistant" && unpublishedAttempt(msg)) return "";
   const text = typeof msg.content === "string" ? msg.content :
     msg.content.filter(part => part.type === "text").map(part => part.text).join("");
   // A prepared user message can include material extracted from attachments.

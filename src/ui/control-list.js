@@ -40,11 +40,11 @@ export function styleChoiceSection(list, section) {
 
 // Native checkboxes clear indeterminate before "change". Derive the next
 // action from the rows, not from the browser's newly toggled header value.
-export function reflectBulkChoice(master, count, total, {preserveLabel = false} = {}) {
-  master.hidden = total < 2;
+export function reflectBulkChoice(master, count, total, {preserveLabel = false, completePartial = false} = {}) {
+  master.hidden = total < (completePartial ? 1 : 2);
   master.checked = total > 0 && count === total;
   master.indeterminate = count > 0 && count < total;
-  const label = count ? "Deselect all" : "Select all";
+  const label = (completePartial ? master.checked : count) ? "Deselect all" : "Select all";
   master.classList.add("mira-tooltip--below-end");
   master.dataset.localUiTooltip = label;
   if (preserveLabel) master.setAttribute("aria-description", label);
@@ -52,16 +52,16 @@ export function reflectBulkChoice(master, count, total, {preserveLabel = false} 
   return label;
 }
 
-export function toggleBulkRows(rows, isSelected, setSelected) {
-  const select = !rows.some(isSelected);
+export function toggleBulkRows(rows, isSelected, setSelected, completePartial = false) {
+  const select = completePartial ? !rows.every(isSelected) : !rows.some(isSelected);
   for (const row of rows) setSelected(row, select);
 }
 
-export function wireBulkChoice(master, inputs) {
+export function wireBulkChoice(master, inputs, {completePartial = false} = {}) {
   const rows = [...inputs].filter(box => !box.disabled);
-  const reflect = () => reflectBulkChoice(master, rows.filter(box => box.checked).length, rows.length);
+  const reflect = () => reflectBulkChoice(master, rows.filter(box => box.checked).length, rows.length, {completePartial});
   master.addEventListener("change", () => {
-    toggleBulkRows(rows, box => box.checked, (box, value) => { box.checked = value; });
+    toggleBulkRows(rows, box=>box.checked, (box,value)=>{box.checked=value;}, completePartial);
     reflect();
   });
   for (const box of rows) box.addEventListener("change", reflect);

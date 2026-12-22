@@ -1,5 +1,5 @@
 import { publicSpeech } from "./speaking-round.mjs";
-import { emptyAnswer, providerFailure, needsModelChoice, personaFailureReason } from "./provider-failure.mjs";
+import { emptyAnswer, unpublishedAttempt, terminalPartialText, providerFailure, needsModelChoice, personaFailureReason } from "./provider-failure.mjs";
 import { rememberConferenceDelta, rememberConferenceTool } from "./conference-rows.mjs";
 // S0-A (J4A-E-P1-023): exact projection/publication helpers extracted from
 // submissions.mjs (C-R6 segment serialization, C-R8/C-R9 span rows, R02-F/G/H
@@ -111,7 +111,11 @@ export   function onMessagePersisted(aggregate, record, inventory, entry, deps) 
     if (entry.role === "assistant") {
       // Pi owns retries and retains failed attempts. They are not separate
       // browser answers; final failure is projected once after settlement.
-      if (["error", "aborted"].includes(entry.message?.stopReason) || emptyAnswer(entry.message, record.hasTools)) return;
+      if (unpublishedAttempt(entry.message, record.hasTools)) {
+        // Pi emits an error result for every truncated call, even valid-looking ones.
+        if (entry.message?.stopReason === "length") projectToolAssistant(record, entry, inventory.definitions);
+        return;
+      }
       const projected = projectToolAssistant(record, entry, inventory.definitions,
         (definitions, calls) => deps.toolProjection.validateGroupArguments(definitions, calls));
       // Do not offer a browser execution for a call Pi rejects natively.
@@ -276,7 +280,7 @@ export   function buildSpanRows(aggregate, record, own, outcome, compositeMessag
       if (item.role === "user" && (record.spanSteering || intake.requestedMode === "user" && record.spanIndex === 0)) continue;
       if (item.role === "assistant") {
         const source = visibleNativeMessage(record, item.id, entryMessage(item.id));
-        if (["error", "aborted"].includes(source?.stopReason) || emptyAnswer(source, record.hasTools)) continue;
+        if (unpublishedAttempt(source, record.hasTools)) continue;
         // The row carries exactly the heading actually streamed for this
         // assistant (the persona's heading on the first streamed assistant;
         // continuation assistants stream none).
@@ -366,7 +370,7 @@ export   function errorRowFor(aggregate, record, parentId, deps) {
     const text = reason ? "This persona could not respond. " + reason : needsChoice ? "Your request could not be completed." :
       failure && emptyAnswer(record.terminalProviderReply, record.hasTools) ? failure.message :
       record.persona ? "This persona could not respond: " + failureMessage(aggregate, record) : failureMessage(aggregate, record);
-    const message = Object.freeze({role:"assistant", content:heading + `_${text}_`});
+    const message = Object.freeze({role:"assistant", content:heading + terminalPartialText(record) + `_${text}_`});
     const row = browserRow({ message, id: minter(), parentId: parentId ?? record.baseBrowserAnchorId, kind: "assistant",
       snapshotId: record.segmentSnapshotId ?? aggregate.intake.snapshot.snapshotId, semanticAnchorId: null });
     deps.rowMessages.set(row, { message });

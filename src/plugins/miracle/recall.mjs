@@ -1,13 +1,55 @@
+import { recallText } from "./session-evidence.mjs";
 import { isDeepStrictEqual } from "node:util";
 
 const fail = (code) => { throw new Error(code); };
 const normalize = (text) => text.normalize("NFKC").toLowerCase();
-function textOf(entry) {
-  if (entry?.type !== "message" || !["user", "assistant"].includes(entry.message?.role)) return null;
-  const value = entry.message.content;
-  if (typeof value === "string" && entry.message.role === "user") return value;
-  if (Array.isArray(value) && value.length && value.every((part) => part?.type === "text" && typeof part.text === "string")) return value.map((part) => part.text).join("\n");
-  return null;
+const excerptLimit = 2048;
+// Rank entries by total distinct hits as before. Within a long entry, prefer
+// the tightest group of distinct terms over an isolated common word.
+function locate(text, phrase, terms) {
+  let offset = text.indexOf(phrase), length = phrase.length;
+  const phraseMatch = offset >= 0;
+  const hits = new Set(), recent = new Map();
+  let best = 0;
+  for (const token of text.matchAll(/[\p{L}\p{N}_]+/gu)) {
+    const word = token[0];
+    if (!terms.has(word)) continue;
+    hits.add(word);
+    if (phraseMatch) continue;
+    recent.delete(word);
+    recent.set(word, token.index);
+    const end = token.index + word.length;
+    for (const [key, index] of recent) {
+      if (end - index > excerptLimit / 2 && recent.size > 1) { recent.delete(key); continue; }
+      if (recent.size > best || (best > 1 && recent.size === best && end - index < length)) {
+        best = recent.size;
+        offset = index;
+        length = end - index;
+      }
+      break;
+    }
+  }
+  return { offset, length, phraseMatch, termCount: hits.size };
+}
+
+function excerptOf({ entryId, role, text, offset, length }) {
+  const points = [...text];
+  const truncated = points.length > excerptLimit;
+  let start = 0;
+  if (truncated && offset > 0 && offset + length > normalize(points.slice(0, excerptLimit).join("")).length) {
+    // The match is in normalized UTF-16; quote the original code points.
+    // Only map offsets for the final, bounded set of results.
+    const middle = offset + Math.floor(length / 2);
+    let lo = 0, hi = text.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (normalize(text.slice(0, mid)).length <= middle) lo = mid;
+      else hi = mid - 1;
+    }
+    const center = [...text.slice(0, lo)].length;
+    start = Math.max(0, Math.min(center - excerptLimit / 2, points.length - excerptLimit));
+  }
+  return { entryId, role, excerpt: points.slice(start, start + excerptLimit).join(""), truncated };
 }
 function admitted(current) {
   if (!current?.enabled || !current.privacyAllowed) fail("MIRACLE_RECALL_UNAVAILABLE");
@@ -25,7 +67,7 @@ export function recallHistory({ input, readCurrent, signal }) {
   if (!exact && (typeof input.query !== "string" || !input.query.trim() || [...input.query].length > 1024)) fail("MIRACLE_RECALL_INPUT_INVALID");
   const current = readCurrent(); admitted(current);
   const phrase = exact ? "" : normalize(input.query.trim());
-  const terms = exact ? [] : [...new Set(phrase.match(/[\p{L}\p{N}_]+/gu) ?? [])];
+  const terms = new Set(phrase.match(/[\p{L}\p{N}_]+/gu) ?? []);
   const ids = new Set();
   for (const [index, entry] of current.entries.entries()) {
     signal?.throwIfAborted();
@@ -37,27 +79,24 @@ export function recallHistory({ input, readCurrent, signal }) {
   const matches = [];
   for (let index = current.entries.length - 1; index >= 0; index--) {
     signal?.throwIfAborted();
-    const entry = current.entries[index], text = textOf(entry);
+    const entry = current.entries[index], text = recallText(entry);
     if (text === null || !text.length) continue;
     if (examined === 10000) { searchComplete = false; break; }
     examined++;
     if (role !== "any" && entry.message.role !== role) continue;
-    let phraseMatch = false, termCount = 0;
+    let phraseMatch = false, termCount = 0, offset = 0, length = 0;
     if (exact) { if (entry.id !== input.exactEntryId) continue; }
     else {
       const normalized = normalize(text);
-      phraseMatch = normalized.includes(phrase);
-      const tokens = new Set(normalized.match(/[\p{L}\p{N}_]+/gu) ?? []);
-      termCount = terms.filter((term) => tokens.has(term)).length;
+      ({ offset, length, phraseMatch, termCount } = locate(normalized, phrase, terms));
       if (!phraseMatch && !termCount) continue;
     }
-    const points = [...text];
-    matches.push({ entryId: entry.id, role: entry.message.role, excerpt: points.slice(0, 2048).join(""), truncated: points.length > 2048, phraseMatch, termCount, order: index });
+    matches.push({ entryId: entry.id, role: entry.message.role, text, offset, length, phraseMatch, termCount, order: index });
     // Only the best10 survive; no unbounded result collection.
     matches.sort((a, b) => Number(b.phraseMatch) - Number(a.phraseMatch) || b.termCount - a.termCount || b.order - a.order);
     if (matches.length > maxResults) matches.pop();
   }
-  const results = matches.map(({ entryId, role: sourceRole, excerpt, truncated }) => ({ entryId, role: sourceRole, excerpt, truncated }));
+  const results = matches.map(excerptOf);
   const response = { results, examined, searchComplete };
   while (Buffer.byteLength(JSON.stringify(response), "utf8") > 16384 && results.length) results.pop();
   signal?.throwIfAborted();

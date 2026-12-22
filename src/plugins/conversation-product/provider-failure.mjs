@@ -20,6 +20,28 @@ export function emptyAnswer(message, afterTools = false) {
     block.trimEnd().endsWith("</function>"));
 }
 
+// Failed attempts are not independent browser messages or search hits.
+export const unpublishedAttempt = (message, hasTools) =>
+  ["error", "aborted", "length"].includes(message?.stopReason) || emptyAnswer(message, hasTools);
+
+// Never stream a provisional length stop. Once the operation settles, retain
+// plain answer text if it reached the actual configured ceiling. A one-token
+// clamp, diagnostics, private reasoning and truncated tool arguments are not
+// a partial answer. Discarded retries never contribute to the final row.
+export function terminalPartialText(record) {
+  const reply = record.terminalProviderReply, receipt = record.receipts?.semantic;
+  if (reply?.stopReason !== "length" || record.publicReplies || !receipt?.admitted ||
+      !record.operation?.operationId || receipt.operationId !== record.operation.operationId ||
+      record.settled?.at(-1)?.role !== "assistant" || record.settled.at(-1).message !== reply || !Array.isArray(reply.content) ||
+      reply.content.some(part => part.type === "toolCall")) return "";
+  const limit = receipt.budget?.B, model = record.route?.target?.model;
+  if (!(limit > 1 && reply.usage?.output >= limit) || reply.model !== model?.id ||
+      reply.provider !== model?.provider || !(limit === model.maxTokens ||
+        (record.preferences?.automatic === false && limit === record.preferences.M))) return "";
+  return reply.content.filter(part => part.type === "text" && typeof part.text === "string")
+    .map(part => part.text).join("");
+}
+
 // Provider diagnostics can contain credentials even in plain prose. Only quote
 // complete, recognized messages. All other public explanations are MIRA's.
 function guided(prompt, contributions) {

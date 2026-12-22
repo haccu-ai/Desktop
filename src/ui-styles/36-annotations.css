@@ -119,3 +119,4 @@
   order:-1;
   margin-inline-start:0;
 }
+.local-ui-reader-pane .mira-annotation__tag-zone { width:min(320px,100%); }

@@ -1,10 +1,24 @@
 import { isDeepStrictEqual } from "node:util";
 
+const textBlock = part => part?.type === "text" && typeof part.text === "string";
+function conversationMessage(entry) {
+  return entry?.type === "message" && ["user", "assistant"].includes(entry.message?.role);
+}
+
+// A read-only quote can include the visible words of a mixed Pi turn.
+// An evidence ID for snapshots/anchors must still represent a whole text turn.
+export function recallText(entry) {
+  if (!conversationMessage(entry)) return null;
+  const { role, content } = entry.message;
+  if (role === "user" && typeof content === "string") return content;
+  return Array.isArray(content) ? content.filter(textBlock).map(part => part.text).join("\n") : null;
+}
+
 export function evidenceRole(entry) {
-  if (entry?.type !== "message" || !["user", "assistant"].includes(entry.message?.role)) return null;
+  if (!conversationMessage(entry)) return null;
   const { role, content } = entry.message;
   return (role === "user" && typeof content === "string") ||
-    (Array.isArray(content) && content.length > 0 && content.every((part) => part?.type === "text" && typeof part.text === "string")) ? role : null;
+    (Array.isArray(content) && content.length > 0 && content.every(textBlock)) ? role : null;
 }
 // Ambiguous equal messages never acquire a guessed canonical ID.
 export function matchingEntryIds(messages, entries) {

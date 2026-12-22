@@ -139,9 +139,11 @@ In **Tags**, use **Filter by tag(s)** for saved labels or **Try new tag(s)** to 
 
 ## Reports and sharing
 
-Tick a message to open Report Builder above the prompt. Tick individual prompts and replies to mix them. Tick **Prompts**, **Responses** or both. **None** clears the selection. For a whole thread, use its export action instead. Choose **Build report…** to save or share your selection. To make a report from tag matches, tick the results in **Tags** and choose **Build report…**. Open **Reports** to return to a saved report.
+Tick a message to open Report Builder above the prompt. Tick individual prompts and replies to mix them. Tick **Prompts**, **Responses** or both. **None** clears the selection. For a whole thread, use its export action instead. Choose **Save/Share** to save or share your selection. To make a report from tag matches, tick the results in **Tags** and choose **Build report**. Open **Reports** to return to a saved report.
 
-Check the selected evidence and the model shown before generating a report. A hosted model receives the passages you select. A persona report uses that speaker’s contributions, not every reply in the thread. It prefers the persona’s available model and falls back to the chat model rather than replacing a loaded local model. **Edit selection…** lets you work on the text without asking a model to write it.
+Choose Build report to review the selected material. You can specify the intended audience, report aim and perspectives to include. Include notes adds notes attached to selected passages. Preview lets you edit the report. Choose Save changes to keep your edits. Create report uses that version, or writes the report if you haven't previewed it, then opens Save/Share. Save draft keeps your work for later.
+
+Check the selected evidence before generating a report. A hosted model receives the passages you select. A persona report uses that speaker’s contributions, not every reply in the thread. It prefers the persona’s available model and falls back to the chat model rather than replacing a loaded local model.
 
 Choose **Save/Share**, pick a format, then choose **Save to disk** or **Share**. Click one app icon. If prompted, choose a recipient and press Ctrl+V to paste the file. Some apps don’t accept every file type. Nothing is sent automatically. For a thread in several projects, choose the named project that should receive a copy. Adding a copy is separate: cancelling the share does not remove a copy already saved. For a collection, **Export** starts with saving and **Share** starts with sharing. A ZIP or TAR.GZ of selected contents is not a replacement for a backup.
 

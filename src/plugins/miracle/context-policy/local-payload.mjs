@@ -40,11 +40,16 @@ export async function admitLocalPayload({ payload, preferences, operationClass, 
   try { requireInteger(P); } catch { throw new ContextPolicyError('MIRA_LOCAL_COUNT_UNAVAILABLE'); }
   const Q = numericPolicy.minimumOutput(payload.thinking_budget_tokens !== undefined ? 'local_numeric_non_off' : 'ordinary');
   // Keep working Pi ceilings. Only recover an otherwise impossible local
-  // reasoning envelope when Pi confirms the ceiling came from its estimate.
+  // reply envelope when Pi confirms the ceiling came from its estimate.
   // Exact native prompt room, explicit limits and model maximum still bind.
   const ceiling = R ?? model.maxTokens;
-  const estimatedShortfall = operationClass === "semantic" && qualifiedNumeric && context &&
-    payload.max_tokens < Q && ceiling >= Q && model.maxTokens >= Q && preferences.M >= Q &&
+  // Fast has a legal minimum of one. Distinguish Pi's exhausted estimate
+  // from a deliberate one-token ceiling; only exact local counts qualify.
+  const exhausted = preferences.automatic && payload.max_tokens === 1 &&
+    Math.min(ceiling, model.maxTokens, preferences.M) > 1;
+  const estimatedShortfall = operationClass === "semantic" && context &&
+    (exhausted || (qualifiedNumeric && payload.max_tokens < Q)) &&
+    ceiling >= Q && model.maxTokens >= Q && preferences.M >= Q &&
     clampMaxTokensToContext(model, context, ceiling) === payload.max_tokens;
   const budget = evaluateRequestFit({ preferences, operationClass, P, Q, modelMaxTokens: model.maxTokens, R,
     stockOutputCeiling: estimatedShortfall ? undefined : payload.max_tokens });

@@ -151,15 +151,15 @@ export async function start(dependencies) {
     threadReportsPage.className = "mira-page local-ui-management-page";
     threadReportsPage.hidden = true;
     const threadReports = document.createElement("div");
-    threadReports.className = "local-ui-report-pane";
+    threadReports.className = "mira-page__shell local-ui-report-pane";
     threadReportsPage.append(threadReports);
     const projectReports = projectDialog.querySelector('[data-project-target="reports"]');
     const review = projectReviewData({api,readThreadSnapshot,allThreadRecords,threadProjectIds,projectDialog,
       currentProject:projectsUi.current, openConversation:(...args)=>openConversationId(...args),
-      openExportFormat:(...args)=>exportsUi.openExportFormat(...args),selectSection:name=>selectProjectSection(name),
+      openExportFormat:(...args)=>exportsUi.openExportFormat(...args),selectSection:(...args)=>selectProjectSection(...args),
       showAppMessage:message=>showAppMessage(message)});
     const {reportSession, openReport, exportFormatDialog, archiveDialog, selectionBar} = mountReportExports({
-      ...review, ui, uiHtml, createHouseSelect, userProjects, api, projectReports, readThreadSnapshot, allThreadRecords, threadProjectIds,
+      ...review, personas:()=>personasUi.list().map(({id,title,revision})=>({id,name:title,revision})), ui, uiHtml, createHouseSelect, userProjects, api, projectReports, readThreadSnapshot, allThreadRecords, threadProjectIds,
       exports: () => exportsUi, activeConversationRow,
       chatModel(id) {
         if (!id || threadsUi.activeId() !== id) return modelSelectorUi.primaryIdentity();
@@ -174,7 +174,7 @@ export async function start(dependencies) {
         return threadReports;
       },
       closeThreadPane: closeManagementPages,
-      selectProjectSection: name => selectProjectSection(name), showAppMessage: message => showAppMessage(message)
+      selectProjectSection: (...args) => selectProjectSection(...args), showAppMessage: message => showAppMessage(message)
     });
 
     const style = installStyleCentral();
@@ -387,6 +387,7 @@ export async function start(dependencies) {
     accessUi.refresh();
     void accessUi.publishToHost();
     exportsUi = mountConversationExports({
+      threadReportRoute:{openReport,closeThreadPane:closeManagementPages},
       createHouseSelect,
       api, ui, exportButton, threadsUi, threadNavigation, exportFormatDialog, archiveDialog, selectionBar,
       projectsUi, knowledgeUi, allThreadRecords, readThreadSnapshot, enrolRightPaneElement, showAppMessage

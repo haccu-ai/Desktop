@@ -151,7 +151,7 @@ export function buildTagsEditor(panel, item, token, currentGeneration, onSaved, 
     suggestions = matches.slice();
     // Explicit "Create …" alternative: always offered while typing unless the text already
     // matches an existing tag exactly (case-insensitive) or contains a comma.
-    if (typing && !filter && raw.trim() && !raw.includes(",")) suggestions.push(raw.trim());
+    if (typing && (!filter || filter.allowNew) && raw.trim() && !raw.includes(",")) suggestions.push(raw.trim());
     suggestions.forEach((name, index) => {
       const isCreate = typing && index >= matches.length;
       const option = dropdownItem(isCreate ? "Create “" + name + "”" : name);
@@ -185,7 +185,7 @@ export function buildTagsEditor(panel, item, token, currentGeneration, onSaved, 
         // On Enter: a highlighted suggestion from the open menu wins; otherwise fall back to
         // committing the typed text itself as a create. A tag filter only takes a whole existing tag.
         let name = source === field ? suggestions[highlighted] : (field === input ? input.value : null);
-        if (filter && !filter.words && source !== field && name &&
+        if (filter && !filter.allowNew && !filter.words && source !== field && name &&
           !filter.knownTags().some(t => t.toLocaleLowerCase() === name.trim().toLocaleLowerCase())) name = null;
         if (name) commit(name);
         return;

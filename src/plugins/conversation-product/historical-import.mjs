@@ -1,3 +1,4 @@
+import { matchesTruncatedDelivery } from "./truncated-delivery.mjs";
 import { interruptedGroups } from "./interrupted-tool-history.mjs";
 import { importPublicRound } from "./conference-context.mjs";
 import { browserMessageIdentitySha256, browserMessageCorrelationDigests } from "./browser-message.mjs";
@@ -161,8 +162,9 @@ export function prepareHistoricalImport({ manager, snapshot, messages, conversat
       catch { return []; }
       if (!(projected.length === length && projected.every((row, index) => row.id === nodes[index].id &&
         row.parentId === nodes[index].parentId && row.kind === nodes[index].role && (row.requestMessageSha256 === nodes[index].requestMessageSha256 ||
-          row.kind === "assistant" && row.requestMessageIdentitySha256 ===
-            browserMessageIdentitySha256(messages[nodes[index].requestIndex]))))) return [];
+          row.kind === "assistant" && (row.requestMessageIdentitySha256 ===
+            browserMessageIdentitySha256(messages[nodes[index].requestIndex]) ||
+            matchesTruncatedDelivery(manager, allProjections, row, messages[nodes[index].requestIndex])))))) return [];
       const last = projected.at(-1)?.semanticAnchorId;
       const semanticRows = projected.map(({ projectionEntryId, personaId, ...row }) => row);
       return typeof last === "string" || last === null ? [{ ...candidate, ancestor: last, equivalence: canonicalizeRfc8785(semanticRows) }] : [];

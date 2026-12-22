@@ -24,7 +24,7 @@ async function point(link, path) {
 export async function prepareLibraryDirectory(root) {
   const empty = join(root, "models");
   await mkdir(empty, { recursive: true });
-  await mkdir(join(root, "local-runtime"), { recursive: true });
+  await mkdir(join(root, "local-runtime"), { recursive: true, mode: 0o700 });
   const link = linkPath(root);
   const preferred = await target(preferencePath(root), empty);
   let available = false;

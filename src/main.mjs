@@ -153,6 +153,9 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     const { PiRuntimeOwner } = await import("./runtime/pi-runtime.mjs");
     const { createLocalRuntimeIncarnation } = await import("./plugins/local-runtime/index.mjs");
     const { createPhase4Composition } = await import("./runtime/phase4-composition.mjs");
+    // Reject ambiguous recovery before creating or reconciling any model aliases.
+    await preflightSelectionState({ dataRoot: app.dataRoot, signal: abortSignal, guardOnly: true });
+    checkAbort();
     // H-R13 — the alias control root must exist when the composition
     // validates control roots, so the alias owner initializes now.
     let library;
@@ -175,6 +178,7 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     hostCommandCapabilities = commandCapabilities;
     await composition.prepare();
     checkAbort();
+    // prepare() may apply a pending backup. Only the post-restore snapshot is authoritative.
     const selectionStartup = await preflightSelectionState({ dataRoot: app.dataRoot, signal: abortSignal });
     await publishStartupPreset({ dataRoot: app.dataRoot, expectedSnapshot: selectionStartup, signal: abortSignal });
     checkAbort();

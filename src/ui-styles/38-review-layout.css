@@ -1,0 +1,31 @@
+.mira-review-heading {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:var(--mira-gap-toolbar);
+  border-block-end:1px solid var(--mira-color-fine-rule);
+  padding-block-end:var(--mira-gap-toolbar);
+}
+.mira-review-heading > :last-child { margin-inline-start:auto; }
+.mira-review-heading > h1 { margin:0; font:var(--mira-type-title-strong); }
+.mira-form-columns {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--mira-gap-section-actions);
+  align-items:start;
+}
+.mira-form-columns > * { min-width:0; }
+.mira-form-band {
+  border-block:1px solid var(--mira-color-fine-rule);
+  padding-block:var(--mira-gap-editor-stack);
+}
+.mira-review-heading + .mira-form-band { border-block-start:none; padding-block-start:0; }
+.mira-heading--disclosure > .mira-picker__chevron { margin-inline-start:var(--mira-inset-disclosure); }
+.mira-heading--disclosure + .mira-list { margin-block-start:var(--mira-gap-toolbar); }
+.mira-annotation__tag-chip > span:first-child { position:relative; inset-block-start:var(--mira-offset-chip-label); }
+.mira-choice--checkbox:indeterminate::before {
+  height:var(--mira-height-choice-dash);
+  border:0;
+  background:currentColor;
+  transform:none;
+}

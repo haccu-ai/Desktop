@@ -1,4 +1,3 @@
-import { editSelectionReport } from "./project-review-reports.js";
 import { reportPassages } from "./report-builder.js";
 import { entityItem } from "./annotation-hosts.js";
 import { noteItem } from "./annotation-controls.js";
@@ -18,11 +17,11 @@ export async function addNoteItems(items,signal,readStatus = readAnnotationStatu
 
 export function projectReviewData({api, readThreadSnapshot, allThreadRecords,threadProjectIds,
   openConversation, currentProject, openExportFormat, selectSection, projectDialog}) {
-  function onBuildReport(passages,record,{projectId,title,branch}) {
-    if (!passages.length) return;
-    return editSelectionReport({title:title || record.name,projectId:projectId || "general",openExportFormat,scope:[record.id,branch],
-      rows:passages.map(p=>({id:p.id,role:p.role,content:p.speaker+" — "+p.text})),
-      onSaved:()=>selectSection("reports")});
+  function onBuildReport(passages,record,{projectId,title}) {
+    const project=currentProject();
+    if (!passages.length || !project || (projectId && project.id!==projectId) ||
+        !threadProjectIds(record.id).includes(project.id)) return;
+    selectSection("reports",{passages,title:title || record.name,close:()=>selectSection("threads")});
   }
   function visitItem(value) {
     const item = value.parentItem || value;

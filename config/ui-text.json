@@ -497,7 +497,7 @@
     "prompts": "Prompts",
     "responses": "Responses",
     "none": "None",
-    "exportSelected": "Build report…",
+    "exportSelected": "Build report",
     "selectPrompt": "Select this prompt",
     "selectResponse": "Select this response",
     "nothingSelected": "Select at least one prompt or response first.",

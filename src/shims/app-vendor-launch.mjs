@@ -172,7 +172,7 @@ export async function acquireVendor({
 } = {}) {
   const before = state();
   if (before.acquired || before.lease) throw new Error("MIRA_INCARNATION_ALREADY_ACQUIRED");
-  await mkdir(before.dataRoot, { recursive: true });
+  await mkdir(before.dataRoot, { recursive: true, mode: 0o700 });
   const dataRoot = await realpath(before.dataRoot);
   await before.auxiliaryAdapter?.markerOps.assertStartupClear();
   const identity = await directoryIdentity();
@@ -228,7 +228,7 @@ export async function spawnAcquired({
   spawnAttemptStarted();
   const presetPath = join(before.dataRoot, "local-runtime/models.ini");
   if (before.initializeModelPreset) {
-    await mkdir(dirname(presetPath), { recursive: true });
+    await mkdir(dirname(presetPath), { recursive: true, mode: 0o700 });
     let present = false;
     try {
       const entry = await lstat(presetPath);

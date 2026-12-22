@@ -79,7 +79,7 @@ export function createSavedWorkspace({api, ui, readThreadSnapshot, allThreadReco
         const items = name === "reports" ? [] : await reviewItems(signal,name);
         if (signal.aborted) return;
         await reportSession.startWorkspace({api,host:review,fields,signal,kind,record,section:name,items,reviewItems,...selection,lookup,
-          storageScope:storageScope(kind,record.id),visitItem:visit.visitItem,selectSection:select});
+          storageScope:storageScope(kind,record.id),visitItem:visit.visitItem,selectSection:select,home:()=>select(WORKSPACE_SECTIONS[kind][0])});
       } catch (error) { if (!signal.aborted && error.name !== "AbortError") await showAppMessage(error.message); }
       finally { progress?.remove(); }
     }

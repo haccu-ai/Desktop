@@ -16,7 +16,7 @@ export function projectToolAssistant(record, entry, definitions, validate) {
     // At the answer boundary Pi has no active tools, even if a model
     // returns a call matching the initial inventory. Never project it to
     // stock SSE; require Pi's real rejection just as for bad arguments.
-    if (isAnswerOnly(record.operation)) {
+    if (entry.message.stopReason === "length" || isAnswerOnly(record.operation)) {
       if (own.rejected.has(call.id)) throw fail();
       own.rejected.set(call.id,call.name);rejected.add(call.id);
       continue;

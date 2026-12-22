@@ -30,10 +30,10 @@ HACCU Desktop first-party code is licensed under Apache 2.0; third-party compone
 
 For published builds, use the **Releases** section of the HACCU Desktop GitHub repository. Choose the installer for your system from the same release as its `SHA256SUMS`. The beta installers are unsigned. Compare the entire hash with the entry for your filename. If it differs, stop. Do not disable system protection to install the app.
 
-| System | 75b installer | Check from the download folder |
+| System | 76b installer | Check from the download folder |
 | --- | --- | --- |
-| Windows 11 x64 | `HACCUDesktop_0.1.1.75b_amd64.msi` | PowerShell: `Get-FileHash .\HACCUDesktop_0.1.1.75b_amd64.msi` |
-| Ubuntu 24.04 or Linux Mint 22 x86-64 | `HACCUDesktop_0.1.1.75b_amd64.deb` | Terminal: `sha256sum HACCUDesktop_0.1.1.75b_amd64.deb` |
+| Windows 11 x64 | `HACCUDesktop_0.1.1.76b_amd64.msi` | PowerShell: `Get-FileHash .\HACCUDesktop_0.1.1.76b_amd64.msi` |
+| Ubuntu 24.04 or Linux Mint 22 x86-64 | `HACCUDesktop_0.1.1.76b_amd64.deb` | Terminal: `sha256sum HACCUDesktop_0.1.1.76b_amd64.deb` |
 
 No model is bundled. You can use an existing GGUF file or connect a provider. Before updating, [back up your work](USER-MANUAL.md#backups-and-imports). There is no macOS installer in this beta.
 
@@ -48,7 +48,7 @@ Target: x86-64 Ubuntu 24.04 or Linux Mint 22, and a compatible NVIDIA driver. Th
 Open the DEB in your package manager, or run this command from the download folder:
 
 ```sh
-sudo apt install ./HACCUDesktop_0.1.1.75b_amd64.deb
+sudo apt install ./HACCUDesktop_0.1.1.76b_amd64.deb
 ```
 
 On a fresh install, HACCU tries to open automatically when it can identify your unlocked Linux desktop. If it does not open, use the applications menu or run `local-llm-desktop`. HACCU Desktop uses bundled Chromium for both the app and search. It does not change your default browser. For a browser you manage yourself, run `local-llm-desktop --no-browser` and open the displayed local URL; finish with File → Exit.
@@ -68,6 +68,12 @@ HACCU Desktop remembers the local browser address to preserve browser-stored his
 Open the MSI and follow setup. You need internet access, WSL graphics support (WSLg) and a computer capable of running WSL2 with virtualisation enabled. Setup may request administrator permission and a restart. After signing back in, setup resumes automatically. If it does not reappear, open HACCU Desktop from the Start menu to continue. HACCU Desktop runs in its own WSL2 distribution, using bundled Chromium for both the app and search.
 
 For an existing installation, review the update, repair or fresh-start choices carefully. Use the data-retaining option to keep your work. See [closing, updating and removing](USER-MANUAL.md#closing-updating-and-removing).
+
+## What changed in 76b
+
+You can now build a report from selected passages, specify its audience and aim, and include notes and different perspectives. Preview and edit the report before saving or sharing it, or save a draft and come back later. You can still save selected messages as written without asking a model to rewrite them.
+
+This update also improves recovery when a long conversation reaches its context limit, helps the model find passages in earlier messages and fixes startup problems when restoring a local model.
 
 ## What changed in 75b
 

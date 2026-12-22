@@ -83,6 +83,9 @@ function paintMarkers(buttons,status) {
       strip.hidden = !status.tags.length;
       strip.replaceChildren(...status.tags.map(tag => {
         const chip = buildButton(tag, {className:"mira-annotation__tag-chip"});
+        const label = document.createElement("span");
+        label.textContent = tag;
+        chip.replaceChildren(label);
         chip.onclick = () => {
           closeActive();
           chip.dispatchEvent(new CustomEvent("mira-heading-tag", {bubbles:true,detail:tag}));

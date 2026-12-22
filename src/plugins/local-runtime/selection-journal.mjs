@@ -205,22 +205,25 @@ export async function cleanupSelectionTemps({ dataRoot, signal, fsOps = { lstat,
   return entries.length;
 }
 
-export async function preflightSelectionState({ dataRoot, signal } = {}) {
+export async function preflightSelectionState({ dataRoot, signal, guardOnly = false } = {}) {
   const directory = join(dataRoot, "local-runtime");
   let stat;
   try { stat = await lstat(directory); }
   catch (error) {
     if (error?.code !== "ENOENT") throw error;
+    if (guardOnly) return;
     await mkdir(directory, { mode: 0o700 });
     await syncDirectory(dirname(directory));
     stat = await lstat(directory);
   }
   if (!stat.isDirectory() || stat.isSymbolicLink() || stat.uid !== uid() || ![0o700, 0o755].includes(stat.mode & 0o777)) fail("PHASE3_CYCLE_C_STATE_DIRECTORY_UNSAFE");
-  const selectionSnapshot = await readSelectionSnapshot({ dataRoot, signal });
   const journalSnapshot = await readJournalSnapshot({ dataRoot, signal });
+  if (guardOnly && journalSnapshot.kind === "absent") return;
+  const selectionSnapshot = await readSelectionSnapshot({ dataRoot, signal });
   if (journalSnapshot.kind === "invalid") fail("PHASE3_CYCLE_C_JOURNAL_INVALID");
   const decision = classifyTransaction(selectionSnapshot, journalSnapshot);
   if (decision.decision === "AMBIGUOUS") fail("LOCAL_MODEL_TRANSACTION_BLOCKED");
+  if (guardOnly) return;
   await cleanupSelectionTemps({ dataRoot, signal });
   return Object.freeze({ selectionSnapshot, journalSnapshot, decision });
 }

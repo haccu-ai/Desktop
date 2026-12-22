@@ -1,6 +1,7 @@
+import {collapseActiveReader} from "./reader-pane.js";
 import { showWorkspaceSearch } from "./workspace-search.js";
 import { reportStorage } from "./report-storage.js";
-import { editSelectionReport, projectEvidence, resolveEvidence, showProjectReports } from "./project-review-reports.js";
+import { editSelectionReport, projectEvidence, showProjectReports } from "./project-review-reports.js";
 import { showProjectNotes } from "./project-review-notes.js";
 import { showHeadingTagResults } from "./heading-tag-results.js";
 import { showProjectTags } from "./project-review-tags.js";
@@ -9,7 +10,7 @@ const singular = {portfolios:"portfolio", libraries:"library", personas:"persona
 
 // Saved workspaces (portfolios, libraries, personas) reuse the project review and report renderers.
 // Reports are saved locally under kind+"."+id and are only exported or added to real projects on request.
-export function createWorkspaceReports({modelFor, showReportBuilder, openExportFormat, showAppMessage, userProjects, createHouseSelect}) {
+export function createWorkspaceReports({contextFor,modelFor, showReportBuilder, openExportFormat, showAppMessage, userProjects, createHouseSelect}) {
   let request;
   const cancel = () => request?.abort();
   const storageScope = work => work.kind + "." + work.record.id;
@@ -17,10 +18,14 @@ export function createWorkspaceReports({modelFor, showReportBuilder, openExportF
   const inScope = (work, item) => work.kind !== "personas" || item.kind || !item.threadId || item.personaId === work.record.id;
   const scoped = work => (work.items || []).filter(item => inScope(work, item));
 
-  async function open(work, {host = work.host, close = () => work.selectSection?.("reports"), draft = null, passages, title} = {}) {
+  const tools=(work,signal)=>contextFor?.({signal,scope:storageScope(work),title:work.record.name,
+    personaId:work.kind==="personas"?work.record.id:null,visitItem:work.visitItem,
+    load:async request=>(work.reviewItems?await work.reviewItems(request,"tags"):work.items||[]).filter(item=>inScope(work,item))});
+  async function open(work, {host = work.host, close = () => work.selectSection?.("reports"), draft = null, passages, title, brief} = {}) {
     request?.abort();
     request = new AbortController();
     const signal = work.signal ? AbortSignal.any([work.signal, request.signal]) : request.signal;
+    collapseActiveReader();
     const scope = storageScope(work);
     const onSaved = () => work.selectSection?.("reports");
     try {
@@ -34,21 +39,14 @@ export function createWorkspaceReports({modelFor, showReportBuilder, openExportF
         const all = work.reviewItems ? await work.reviewItems(signal, "tags") : work.items || [];
         signal.throwIfAborted();
         const items = all.filter(item => inScope(work, item) && !item.unavailable);
-        const named = draft?.refs?.some?.(ref => ref?.kind) ? new Set(draft.refs.map(ref => ref.id)) : null;
-        // A new build offers source content; a draft without external evidence reloads only thread passages.
-        const chosen = named ? items.filter(item => named.has(item.id)) :
-          items.filter(item => (!item.kind && item.threadId) || (!draft && item.loadText));
-        passages = (await resolveEvidence(chosen, signal)).map(projectEvidence);
+        const named = new Set(draft?.refs?.map(ref=>ref.id));
+        passages=items.filter(item=>named.has(item.id) || (!item.kind && item.threadId) || item.loadText).map(projectEvidence);
       }
       if (signal.aborted) return;
       const lookup = work.kind === "personas" && work.lookup ? () => work.lookup(work.record.id) : undefined;
-      const {target, generate} = modelFor(null, lookup);
+      const {target, generate, checkTarget} = modelFor(null, lookup);
       const name = title || work.record.name;
-      const editSelection = rows => {
-        if (signal.aborted) return;
-        editSelectionReport({rows, title: name, storageScope: scope, openExportFormat, onSaved, userProjects, createHouseSelect});
-      };
-      const pane = {host, signal, target, close, draft, subset: true, preselect: explicit, onSaved, saveLabel: "Save", editSelection};
+      const pane = {...tools(work,signal),host,signal,target,checkTarget,close,draft,brief, subset: true, preselect: explicit, onSaved};
       await showReportBuilder(name, passages,
         (messages, settings) => openExportFormat(false, messages, name, "general", settings), generate, pane, scope, []);
     } catch (error) { if (error.name !== "AbortError") await showAppMessage(error.message); }
@@ -61,10 +59,10 @@ export function createWorkspaceReports({modelFor, showReportBuilder, openExportF
       if (work.section === "search") {
         await showWorkspaceSearch({...work,items:scoped(work),scope:storageScope(work),openDraft:draft=>open(work,{draft})});
       } else if (work.passages) {
-        await open(work, {passages: work.passages, title: work.title});
+        await open(work, {passages: work.passages, title: work.title, brief:work.brief, close:work.close});
       } else if (work.section === "reports") {
-        showProjectReports(work.host, reportStorage(storageScope(work), []), work.record.name,
-          draft => open(work, {draft}), {heading: "Saved reports", empty: {
+        return showProjectReports(work.host, reportStorage(storageScope(work), []), work.record.name,
+          draft => open(work, {draft,close:draft ? undefined : work.home}), {heading: "Saved reports", empty: {
             personas:"No reports have been created yet for this persona.",
             portfolios:"No reports have been created yet in this portfolio.",
             libraries:"No reports have been created yet for this shared source."
@@ -73,8 +71,8 @@ export function createWorkspaceReports({modelFor, showReportBuilder, openExportF
         await showProjectNotes({host: work.host, signal: work.signal, items: scoped(work), visitItem: work.visitItem, context});
       } else if (work.section === "tags") {
         if (work.kind === "personas" && work.headingTag) return await showHeadingTagResults({...work,items:scoped(work),showAppMessage,clear:()=>work.selectSection("tags")});
-        await showProjectTags({initialTag: work.headingTag, host: work.host, signal: work.signal, items: scoped(work), visitItem: work.visitItem, showAppMessage, context,
-          openEvidenceFor: (title, passages) => open(work, {title, passages, close: () => work.selectSection?.("tags")})});
+        await showProjectTags({...tools(work,work.signal),initialTag: work.headingTag, host: work.host, signal: work.signal, items: scoped(work), visitItem: work.visitItem, showAppMessage, context,
+          openEvidenceFor: (title, passages, brief) => work.selectSection("reports", {title, passages, brief, close: () => work.selectSection?.("tags")})});
       }
     } catch (error) { if (error.name !== "AbortError") await showAppMessage(error.message); }
   }

@@ -4,11 +4,13 @@ import { archiveSelection } from "./archive-selection.js";
 import { buildExportChoice } from "./style-central.js";
 import { editSelectionReport } from "./project-review-reports.js";
 import { createReportSession } from "./report-builder.js";
+import { createReportDashboard, renderDashboardSelection } from "./report-dashboard.js";
 import { renderProjectCopies, shareableFile, setupDestinations, setupReportDestinations, createExportSurfaces } from "./export-controls.js";
+
 // Conversation export and collection archive presentation. Domain state remains
 // with Threads, Projects and Knowledge and is read through explicit callbacks.
 export function createExports({
-  api, ui, createHouseSelect, exportButton, activeChatTitle, exportFormatDialog,
+  threadReportRoute, api, ui, createHouseSelect, exportButton, activeChatTitle, exportFormatDialog,
   archiveDialog, selectionBar, currentProject, userProjects, projects, portfolios,
   allThreadRecords, threadProjectIds, readThreadMessages, activeConversationRow,
   readThreadSnapshot, enrolRightPaneElement, showAppMessage
@@ -20,8 +22,16 @@ export function createExports({
   let selectionSyncScheduled = false;
   let archiveContext = null, archiveOpening = 0, archivePending = false;
 
-  const { selectionSummary, setPreset, selectedRole, chatMessageElements, hasExportableContent, selectionTargets, actionRow, choice, exportableMessages,
-    speakerMessages, passageIds, messageIdentity } = createReportCapture(activeConversationRow);
+  const { selectionSummary, setPreset, selectedRole, setExceptions, exceptionEntries, chatMessageElements, hasExportableContent, selectionTargets, actionRow, choice, exportableMessages,
+    speakerMessages, passageIds, unresolved, messageIdentity, annotatedId } = createReportCapture(activeConversationRow);
+  const activeThreadId = () => activeConversationRow?.()?.dataset.conversationRow;
+  const dashboard = createReportDashboard({
+    capture:{selectedRole, setPreset, setExceptions, exceptionEntries, selectionTargets, choice, exportableMessages, passageIds, unresolved, annotatedId},
+    activeThreadId, readThreadSnapshot, allThreadRecords, showAppMessage, ui,
+    openReport: (...args) => threadReportRoute.openReport(...args),
+    closeThreadPane: () => threadReportRoute.closeThreadPane(),
+    enterSelectionMode: () => enterSelectionMode(), leaveSelectionMode: () => leaveSelectionMode()
+  });
   const messagesFor = format => format === "pdf" || format === "docx"
     ? pendingExportMessages.map(message => speakerMessages.has(message)
       ? {...message, content:message.content.replace(/^\*\*([^\n]+)\*\*(?=\n|$)/, "$1")} : message)
@@ -38,21 +48,10 @@ export function createExports({
 
   const archiveDestinations = setupDestinations(archiveDialog, resetArchiveShare);
 
-  let selectionRoute;
+  let selectionRoute, selectionThread;
   function updateSelectionCount() {
-    const summary = selectionSummary();
-    const {count} = summary;
-    const names = {user:"Prompts", assistant:"Responses"};
-    for (const box of selectionBar.querySelectorAll("[data-select]")) {
-      const role = box.dataset.select;
-      box.checked = role === "none" ? !count : summary[role];
-      box.parentElement.title = role === "none" ? ui(box.checked ? "export.deselectNone" : "export.selectNone")
-        : ui((box.checked ? "export.deselectAll" : "export.selectAll") + names[role]);
-    }
-    const counter = selectionBar.querySelector(".local-ui-export-selected-count");
-    if (counter.textContent !== String(count)) counter.textContent = String(count);
-    const build = selectionBar.querySelector(".local-ui-export-selected");
-    if (build.disabled !== !count) build.disabled = !count;
+    dashboard.remember(selectionThread);
+    renderDashboardSelection(selectionBar, selectionSummary(), ui);
   }
   function leaveSelectionMode() {
     setPreset(null);
@@ -65,6 +64,7 @@ export function createExports({
     if (!composer) return;
     if (selectionBar.parentElement !== composer) composer.prepend(selectionBar);
     selectionRoute = location.hash;
+    selectionThread = activeThreadId();
     exportSelectionMode = true;
     selectionBar.hidden = false;
     updateSelectionCount();
@@ -78,17 +78,18 @@ export function createExports({
       if (!strip || !strip.isConnected) continue;
       strips.add(strip);
       entries.push({target,strip});
-      if (choice(target)) continue;
-      strip.append(buildExportChoice(ui(target.classList.contains("chat-message-user")
-        ? "export.selectPrompt" : "export.selectResponse"), enterSelectionMode, ui("export.addToReport")));
-      if (exportSelectionMode && selectedRole(target.closest(".chat-message-user") ? "user" : "assistant"))
-        choice(target).checked = true;
+      if (!choice(target)) {
+        strip.append(buildExportChoice(ui(target.classList.contains("chat-message-user")
+          ? "export.selectPrompt" : "export.selectResponse"), enterSelectionMode, ui("export.addToReport")));
+        dashboard.adopt(target);
+      }
+      dashboard.bind(target, exportSelectionMode);
     }
     syncAnnotations(entries);
     for (const label of document.querySelectorAll("[data-local-ui-export-choice]")) {
       if (!strips.has(label.parentElement)) label.remove();
     }
-    if (exportSelectionMode) updateSelectionCount();
+    if (exportSelectionMode) updateSelectionCount(); else dashboard.restorePending();
   }
   const scheduleSelectionSync = () => { if (selectionSyncScheduled) return; selectionSyncScheduled = true; requestAnimationFrame(() => { selectionSyncScheduled = false; syncSelectionCheckboxes(); }); };
   const openExportFormat = async (selectedOnly, messages, title, projectId, options = {}) => {
@@ -170,7 +171,8 @@ export function createExports({
     return openArchiveDialog(kind,{id,name:ui("archiveExport.sources")},sharing,rows);
   };
 
-  exportButton.addEventListener("click", () => exportSelectionMode ? leaveSelectionMode() : enterSelectionMode());
+  const dismissSelection = () => { dashboard.forget(selectionThread); leaveSelectionMode(); };
+  exportButton.addEventListener("click", () => exportSelectionMode ? dismissSelection() : enterSelectionMode());
   const cancelReport = exportFormatDialog.querySelector(".local-ui-export-format-close");
   cancelReport.addEventListener("click", () => {
     cancelComposition?.();
@@ -186,7 +188,9 @@ export function createExports({
     if (target.checked) for (const box of exportFormatDialog.querySelectorAll(".local-ui-export-memory")) if (box !== target) box.checked = false;
     exportFormatDialog.querySelector(".local-ui-memory-type").hidden = !target.checked;
   });
-  selectionBar.querySelector(".local-ui-export-cancel").addEventListener("click", leaveSelectionMode); selectionBar.querySelector(".local-ui-export-selected").addEventListener("click", () => {
+  selectionBar.querySelector(".local-ui-export-cancel").addEventListener("click", dismissSelection);
+  selectionBar.querySelector(".local-ui-export-selected").addEventListener("click", () => dashboard.build());
+  selectionBar.querySelector("[data-share-originals]").addEventListener("click", () => {
     const selected = exportableMessages(true);
     if (!selected.length) return showAppMessage(ui("export.nothingSelected"));
     const active = currentProject();
@@ -202,6 +206,8 @@ export function createExports({
     const group = event.target.dataset.select;
     if (!group) return;
     const on = group !== "none" && event.target.checked;
+    // Role presets rebuild the entire selection, including unmounted history.
+    dashboard.forget(selectionThread);
     if (group === "none") setPreset(null); else setPreset(group, on);
     for (const target of selectionTargets()) {
       const box = choice(target), role = target.closest(".chat-message-user") ? "user" : "assistant";
@@ -270,7 +276,7 @@ export function createExports({
           destinationUi.clear();
           if ((pasteApp || apps[0] === "discord" || apps[0] === "whatsapp") && !receipt.cancelled) {
             exportFormatDialog.close();
-            if (exportSelectionMode) leaveSelectionMode();
+            if (exportSelectionMode) dismissSelection();
             if (pasteApp) await showAppMessage(ui("export.fileReady",{app:pasteApp}));
             return;
           }
@@ -293,7 +299,7 @@ export function createExports({
         status.textContent = savedStatus(file.name);
         return;
       }
-      if (current()) { cancelComposition = undefined; exportFormatDialog.close(); if (exportSelectionMode) leaveSelectionMode(); }
+      if (current()) { cancelComposition = undefined; exportFormatDialog.close(); if (exportSelectionMode) dismissSelection(); }
     } catch (error) {
       if (current() && awaitingHandoff) {
         // A missing receipt does not prove dispatch failed. Do not resend the batch.
@@ -380,24 +386,25 @@ export function createExports({
 }
 
 export function mountReportExports({
-  ui, uiHtml, createHouseSelect, userProjects, api, projectReports, readThreadSnapshot, allThreadRecords,
+  ui, uiHtml, createHouseSelect, userProjects, personas, api, projectReports, readThreadSnapshot, allThreadRecords,
   reviewSources, visitItem, threadProjectIds, exports, activeConversationRow, openThreadPane, closeThreadPane, chatModel, selectProjectSection, showAppMessage
 }) {
   const reportSession = createReportSession({
-    reviewSources, visitItem, createHouseSelect, userProjects, projectReports, readThreadSnapshot, allThreadRecords, threadProjectIds,
+    reviewSources, visitItem, createHouseSelect, userProjects, personas, projectReports, readThreadSnapshot, allThreadRecords, threadProjectIds,
     openExportFormat: (...args) => exports().openExportFormat(...args),
     api, openThreadPane, closeThreadPane, chatModel, selectProjectSection, showAppMessage
   });
+
   const surfaces = createExportSurfaces(uiHtml, createHouseSelect, ui);
   return { reportSession, openReport:reportSession.openReport, ...surfaces };
 }
 
 export function mountConversationExports({
-  api, ui, createHouseSelect, exportButton, threadsUi, threadNavigation, exportFormatDialog, archiveDialog, selectionBar,
+  threadReportRoute, api, ui, createHouseSelect, exportButton, threadsUi, threadNavigation, exportFormatDialog, archiveDialog, selectionBar,
   projectsUi, knowledgeUi, allThreadRecords, readThreadSnapshot, enrolRightPaneElement, showAppMessage
 }) {
   return createExports({
-    api, ui, createHouseSelect, exportButton, activeChatTitle: () => {
+    threadReportRoute, api, ui, createHouseSelect, exportButton, activeChatTitle: () => {
       const row = threadNavigation.activeConversationRow();
       return threadsUi.displayName(row?.dataset.conversationRow, threadNavigation.titleFor(row));
     }, exportFormatDialog,

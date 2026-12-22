@@ -14,7 +14,7 @@ export function reportStorage(scope, threadIds, storage = localStorage) {
     return typeof value?.text === "string" ? [{id:"legacy",...value}] : [];
   }
   function saveDraft(draft) {
-    const value = listed ?
+    const value = listed || draft.versionKey ?
       {drafts:[{id:"legacy",...draft},...drafts().filter(row=>row.id !== (draft.id || "legacy"))]} : draft;
     storage.setItem(draftKey,JSON.stringify(value));
   }
@@ -36,7 +36,7 @@ export function reportStorage(scope, threadIds, storage = localStorage) {
     annotation: p => read(prefix + p.id),
     saveAnnotation: (p,value) => storage.setItem(prefix + p.id,JSON.stringify(value)),
     drafts, saveDraft,
-    readDraft: () => listed ? drafts()[0] ?? null : read(draftKey),
+    readDraft: () => drafts()[0] ?? null,
     missingAnnotations
   };
 }

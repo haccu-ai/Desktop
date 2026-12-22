@@ -1,3 +1,4 @@
+import { buildDisclosureSummary } from "./control-dropdown.js";
 import { buildDropdown } from "./control-dropdown.js";
 import { reportStorage } from "./report-storage.js";
 import { buildDialog, buildDialogActions, buildButton, buildHeading, buildListRow, buildStatus, buildTextField } from "./style-central.js";
@@ -7,23 +8,15 @@ import { styleActionButton } from "./control-button.js";
 export function projectEvidence(item) {
   const kind = item.kind;
   return {
+    ...(item.loadText ? {loadText:item.loadText} : {}),
     ...(kind==="note" ? {parentItem:item.parentItem} : {}),
     id:item.id, kind, threadId:item.threadId, role:item.role, ...(item.personaId ? {personaId:item.personaId} : {}),
-    thread:item.thread || item.name || "Thread",
+    thread:item.parentItem?.thread || item.parentItem?.name || item.thread || item.name || "Thread",
     speaker:item.speaker || (kind ? kind[0].toUpperCase() + kind.slice(1) : "Thread"),
     text:item.text || item.name || ""
   };
 }
 
-// Persona scope: a tagged thread heading stands for that speaker's contributions; an untagged heading is dropped.
-export function expandTaggedThreads(selected, messages, predicate) {
-  const kept = new Map();
-  for (const item of selected) {
-    if (item.kind !== "thread") kept.set(item.id, item);
-    else if (predicate(item)) for (const message of messages.get(item.record?.id) || []) kept.set(message.id, message);
-  }
-  return [...kept.values()];
-}
 
 // Never substitute a file name for the content of an inaccessible source.
 export async function resolveEvidence(items,signal) {
@@ -47,15 +40,23 @@ export function showProjectReports(host,store,title,open,labels = {}) {
   const header = document.createElement("div");
   header.className = "mira-stack mira-stack--flow local-ui-review-commands";
   const drafts = store.drafts();
+  if (!drafts.length) return open(null);
   const heading = buildHeading("section");
   heading.textContent = drafts.length ? (labels.heading || "Saved in this project") :
     (labels.empty || "No reports have been created yet in this project.");
-  const start = buildButton("Build report…", {type:null, variant:"primary"});
+  const start = buildButton("Build report", {type:null, variant:"primary"});
   start.onclick = () => open(null);
   header.append(heading,start);
   const list = document.createElement("div");
   list.className = "mira-stack";
   shelf.append(header,list);
+  const pending = drafts.filter(d=>!d.saved);
+  const section = document.createElement("details");
+  section.open = Boolean(pending.length && !drafts[0].saved);
+  const draftList = document.createElement("div");
+  draftList.className="mira-stack";
+  section.append(buildDisclosureSummary("Drafts ("+pending.length+")"),draftList);
+  if (pending.length) shelf.append(section);
   for (const draft of drafts) {
     const row = buildListRow("review");
     const label = document.createElement("span");
@@ -65,7 +66,7 @@ export function showProjectReports(host,store,title,open,labels = {}) {
     const resume = styleActionButton(buildButton(draft.saved ? "Open" : "Resume", {type:null}), "text");
     resume.onclick = () => open(draft);
     row.append(label,status,resume);
-    list.append(row);
+    (draft.saved ? list : draftList).append(row);
   }
   host.replaceChildren(shelf);
 }

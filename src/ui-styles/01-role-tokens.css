@@ -1,5 +1,8 @@
 /* Status indications, selection marks and the modal backdrop. */
 :root {
+  --mira-inset-disclosure:var(--mira-size-2);
+  --mira-offset-chip-label:var(--mira-size-1);
+  --mira-height-choice-dash:var(--mira-size-2);
   --mira-color-dialog-backdrop:var(--mira-colour-0008);
   --mira-color-error:var(--mira-colour-d54b4b);
   --mira-color-provider-warning-icon:var(--mira-colour-efae31);
