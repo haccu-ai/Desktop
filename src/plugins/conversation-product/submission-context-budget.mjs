@@ -3,7 +3,7 @@ import { estimateTokens } from "@earendil-works/pi-coding-agent";
 import { continuationInstruction } from "./continuation.mjs";
 import { userContentText } from "./submission-publication.mjs";
 import { standingText } from "./prompt.mjs";
-import { savedSummaryVerified, sessionMark, wholeTurnKeep } from "./compaction-retention.mjs";
+import { recoveryKeep, savedSummaryVerified, sessionMark, wholeTurnKeep } from "./compaction-retention.mjs";
 
 const fail = code => Object.assign(new Error(code), { code, status: 409 });
 
@@ -111,22 +111,16 @@ export async function runPreflight(aggregate, record, target, deps) {
 }
 
 // Change only Pi's supported settings; Pi owns compaction and its single retry.
-export function applyCompactionPressure(record, target, contextPolicy, pressure, truncated = false) {
+export function applyCompactionPressure(record, target, contextPolicy, pressure) {
   if (!record?.session || record.session.isRetiring || !record.preferences || !target?.model) return;
-  const { overrides } = compactionSettings(record, target, { contextPolicy }, pressure);
-  // For a truncated direct answer, keep the entire outstanding user input
-  // and cross its boundary by one token. At exactly the message size Pi can
-  // summarise the request itself (omitted-attempt suffix). Pi chooses the
-  // legal cut; don't adjust mixed tool exchanges or ordinary compactions.
-  if (pressure && truncated && record.preferences.automatic && !record.hasTools) {
-    const messages = record.manager?.buildSessionContext().messages;
-    const last = messages?.at(-1);
-    const input = last?.stopReason === "length" ? messages.at(-2) : last;
-    if (input?.role === "user") {
-      const keepRecentTokens = estimateTokens(input) + 1;
-      record.session.applyContextOverrides({ ...overrides, compaction: { ...overrides.compaction, keepRecentTokens } });
-      return;
-    }
+  const messages = pressure && record.preferences.automatic && record.manager?.buildSessionContext?.().messages;
+  const { overrides } = compactionSettings(record, target, { contextPolicy }, pressure && !messages);
+  if (messages) {
+    if (!overrides.compaction.enabled) return;
+    const keepRecentTokens = recoveryKeep(messages, overrides.compaction.keepRecentTokens, record.hasTools ? record.preferences.H : undefined);
+    if (keepRecentTokens === undefined) return;
+    record.session.applyContextOverrides({ ...overrides, compaction: { ...overrides.compaction, keepRecentTokens } });
+    return;
   }
   record.session.applyContextOverrides(overrides);
 }

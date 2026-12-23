@@ -15,7 +15,7 @@ export function handleSessionEvent(context, event, { contextPolicy, continuity, 
       isRecoverableLength(event.message, record.route?.target?.model?.maxTokens)))) {
     // Pi omits a truncated attempt before preparing recovery. Set recovery
     // retention only: Pi alone decides whether to compact and retry.
-    applyCompactionPressure(record, record.route.target, contextPolicy, true, event.message.stopReason === "length");
+    applyCompactionPressure(record, record.route.target, contextPolicy, true);
   } else if (event.type === "compaction_end") {
     applyCompactionPressure(record, record.route.target, contextPolicy, false);
   }
