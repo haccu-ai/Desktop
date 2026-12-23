@@ -3,24 +3,22 @@ import { mkdir, mkdtemp, lstat, readFile, writeFile, readdir, rm } from 'node:fs
 import { join, basename } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { resolveDesktopBrowser } from '../../shims/desktop-window.mjs';
-import { createSearchBrowserProcess, searchBrowserStorageRoot } from '../../shims/search-browser-process.mjs';
-import { createWindowsSearchBrowserProcess } from '../../shims/windows-search-browser.mjs';
+import { createSearchBrowserProcess } from '../../shims/search-browser-process.mjs';
 import { createGoogleResults, verifiedResultsExpression } from './google-results.mjs';
 
 // One browser profile and one live browser operation per Web service. Ordinary
 // search is always hidden; visible verification is a separate UI-only action.
-export function createBrowserSearch({ dataRoot, repoRoot, cheerio, renderer, windowsHost, windowsDataRoot } = {}) {
-  const storageRoot = searchBrowserStorageRoot(dataRoot, windowsHost, windowsDataRoot);
+export function createBrowserSearch({ dataRoot, repoRoot, cheerio, renderer } = {}) {
   const project = createGoogleResults(cheerio), retirement = new AbortController();
   let active = null, enginePromise, cleanupDebt, verification;
-  const createEngine = () => renderer ? Promise.resolve(renderer) : windowsHost ? createWindowsSearchBrowserProcess({ dataRoot, repoRoot, hostRoot: windowsHost, windowsDataRoot, signal: retirement.signal }) : createSearchBrowserProcess({ dataRoot,
+  const createEngine = () => renderer ? Promise.resolve(renderer) : createSearchBrowserProcess({ dataRoot,
     supervisor: join(repoRoot, 'build/phase2-supervisor/bin/mira-process-supervisor'),
     worker: join(repoRoot, 'src/services/web/browser-capture.mjs') });
   const scope = createHash('sha256').update(dataRoot).digest('hex');
-  const hasRequests = async () => { try { return (await readdir(storageRoot)).filter(name => /^request-/.test(name)); } catch (error) { if (error.code === 'ENOENT') return []; throw error; } };
+  const hasRequests = async () => { try { return (await readdir(dataRoot)).filter(name => /^request-/.test(name)); } catch (error) { if (error.code === 'ENOENT') return []; throw error; } };
   const cleanupOldRequests = async () => {
     for (const name of await hasRequests()) {
-      const path = join(storageRoot, name), info = await lstat(path);
+      const path = join(dataRoot, name), info = await lstat(path);
       if (!/^request-[A-Za-z0-9]{6}$/.test(name) || !info.isDirectory() || info.isSymbolicLink()) throw Error('MIRA_SEARCH_BROWSER_CLEANUP_DEBT');
       const owned = JSON.parse(await readFile(join(path, 'owner.json'), 'utf8'));
       if (owned.v !== 1 || owned.owner !== 'mira-web-browser' || owned.scope !== scope || owned.directory !== name) throw Error('MIRA_SEARCH_BROWSER_CLEANUP_DEBT');
@@ -28,7 +26,7 @@ export function createBrowserSearch({ dataRoot, repoRoot, cheerio, renderer, win
     }
   };
   const engine = () => enginePromise ??= (async () => { const value = await createEngine(); await cleanupOldRequests(); return value; })();
-  const profile = join(storageRoot, 'profile');
+  const profile = join(dataRoot, 'profile');
   const begin = (visible, query, signal) => {
     retirement.signal.throwIfAborted(); signal?.throwIfAborted();
     if (cleanupDebt) throw cleanupDebt;
@@ -44,14 +42,14 @@ export function createBrowserSearch({ dataRoot, repoRoot, cheerio, renderer, win
         const owner = await engine(); effect.throwIfAborted();
         await mkdir(profile, { recursive: true, mode: 0o700 });
         const stat = await lstat(profile);
-        if (!stat.isDirectory() || stat.isSymbolicLink() || (!windowsHost && (stat.uid !== process.getuid() || (stat.mode & 0o077)))) throw Error('MIRA_SEARCH_BROWSER_PROFILE_UNSAFE');
-        directory = await mkdtemp(join(storageRoot, 'request-'));
+        if (!stat.isDirectory() || stat.isSymbolicLink() || (stat.uid !== process.getuid() || (stat.mode & 0o077))) throw Error('MIRA_SEARCH_BROWSER_PROFILE_UNSAFE');
+        directory = await mkdtemp(join(dataRoot, 'request-'));
         await writeFile(join(directory, 'owner.json'), JSON.stringify({ v: 1, owner: 'mira-web-browser', scope, directory: basename(directory) }), { flag: 'wx', mode: 0o600 });
         const ready = join(directory, 'ready'), output = join(directory, 'result.html');
         operation.ready = ready;
         const url = new URL('https://www.google.com/search');
         if (query) { url.searchParams.set('q', query); url.searchParams.set('num', '10'); url.searchParams.set('udm', '14'); }
-        await owner.run({ executable: windowsHost ? undefined : await resolveDesktopBrowser(), profile, output, ready, url: url.href, visible, captureExpression: verifiedResultsExpression(query) }, effect, settlement => { operation.settlement = settlement; });
+        await owner.run({ executable: await resolveDesktopBrowser(), profile, output, ready, url: url.href, visible, captureExpression: verifiedResultsExpression(query) }, effect, settlement => { operation.settlement = settlement; });
         const info = await lstat(output);
         if (!info.isFile() || info.isSymbolicLink() || info.size > 5 * 1048576) throw Error('MIRA_WEB_SEARCH_RESPONSE_TOO_LARGE');
         const bytes = await readCheckedFile(output, info); effect.throwIfAborted();
@@ -92,8 +90,7 @@ export function createBrowserSearch({ dataRoot, repoRoot, cheerio, renderer, win
         const result = project({ html, query: challenge.query, maxResults: challenge.maxResults });
         challenge.completed = result;
       }).catch(() => { challenge.completed = { isError: true, content: [{ type: 'text', text: 'MIRA_SEARCH_VERIFICATION_CANCELLED: Google verification was closed or cancelled. No search results were received.' }] }; });
-      // On Windows readiness includes creating and raising the native window.
-      const deadline = Date.now() + (windowsHost ? 15000 : 5000);
+      const deadline = Date.now() + 5000;
       for (;;) {
         if (active !== operation) { await operation.promise; return { opening: true }; }
         if (operation.ready) {

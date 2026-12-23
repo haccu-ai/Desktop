@@ -138,6 +138,13 @@ export async function handleProviderHttp(req, res, { providers, oauth = provider
       }
       if (action === "credential" && verb === "DELETE") { await body(req, 0); reply(res, 200, await providers.disconnect(id, options)); return true; }
       if (action === "refresh" && verb === "POST") { await body(req, 0); reply(res, 200, await providers.refresh(id, options)); return true; }
+      if (["sampling-defaults","choices"].includes(action) && verb === "POST" && id.startsWith("mira-compatible-")) {
+        if (req.headers.origin !== origin) throw { code: "PROVIDER_ORIGIN_INVALID" };
+        const value = await body(req, 8192, ["model"]);
+        reply(res, 200, action === "choices"
+          ? await providers.listChoices(id,{...options,model:value.model})
+          : await providers.samplingDefaults(id,value.model,options)); return true;
+      }
       if (action === "choices" && verb === "GET" && id.startsWith("mira-compatible-")) {
         await body(req, 0); reply(res, 200, await providers.listChoices(id, options)); return true;
       }

@@ -1,3 +1,4 @@
+import { projectorPlanner } from "./projector-fit.mjs";
 import { assertNativeConfigAbsent, readCapacityResources } from "./context-environment.mjs";
 import { createCapacityFit } from "./context-capacity-fit.mjs";
 import { assertCycleAModelFactsCurrent, inspectCycleAModel } from "./model-facts.mjs";
@@ -22,8 +23,9 @@ function fitOperation(signal, controller) {
   return Object.freeze({ signal: local.signal, dispose() { for (const [source, listener] of listeners) source.removeEventListener("abort", listener); } });
 }
 
-export function createContextCapacity({ runFacts, runFit, payloadPid, helperCwd, readResources = readCapacityResources, checkConfig = assertNativeConfigAbsent } = {}) {
+export function createContextCapacity({ resolveProjector, runFacts, runFit, payloadPid, helperCwd, readResources = readCapacityResources, checkConfig = assertNativeConfigAbsent } = {}) {
   if (typeof runFacts !== "function" || typeof runFit !== "function" || typeof helperCwd !== "string" || !helperCwd) fail("PHASE3_CYCLE_B_CAPACITY_INVALID");
+  const companion = resolveProjector && projectorPlanner(resolveProjector, runFacts);
   let held, heldSettlement;
   let retired = false;
   let cleanupDebt;
@@ -127,7 +129,8 @@ export function createContextCapacity({ runFacts, runFit, payloadPid, helperCwd,
     if (primaryBasis) primaryResourceBasis = Object.freeze({
       topologyAllowanceBytes: result.budgets?.ram?.topologyAllowance,
     });
-    valid(token, signal); return Object.freeze({ ...result, resource });
+    const projector = companion && result.admission.admitted ? await track(token, companion(result, signal)) : null;
+    valid(token, signal); return Object.freeze({ ...result, resource, projector });
   };
   const fit = createCapacityFit({ runFit, valid, track, assertConfig, snapshot });
   const withFitOperation = async (method, input = {}) => {

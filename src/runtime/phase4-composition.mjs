@@ -60,9 +60,8 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
   }
   // E07 native file actions: root-owned closed action views for the shims.
   const vendorLoginAction = Object.freeze({ kind: "vendor-login", signal: retirementSignal, assertCurrent: assertIncarnation, markCleanupDebt: () => {} });
-  const searchAction = Object.freeze({ ...vendorLoginAction, kind: "system-search" });
   let projectsRag, chatImport, importGuide;
-  const { assertFileAction, writer, bindSelectedDestination, resolveDesktopArtifact, extendArtifactHandoff } = createFileActionAdapter({ dataRoot, controlRoots, searchAction,
+  const { assertFileAction, writer, bindSelectedDestination, resolveDesktopArtifact, extendArtifactHandoff } = createFileActionAdapter({ dataRoot, controlRoots,
     getProjectsRag: () => projectsRag, getChatImport: () => chatImport, getImportGuide: () => importGuide });
   const nativeFiles = createNativeFiles({ appProcess: app, platform: loadWindowsUrlHost ? "wsl" : "linux", writer, bindSelectedDestination, resolveDesktopArtifact, assertFileAction, loadWindowsImportDesktop, loadWindowsShare, loadWindowsDialog, loadWindowsUrlHost, extendArtifactHandoff });
   const piHelpers = Object.freeze({ MIN_ANSWER_TOKENS, clampThinkingLevel, thinkingBudgetForLevel, clampThinkingBudgetToAnswerRoom, validateToolArguments, convertToLlm, estimateTokens });
@@ -229,8 +228,7 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
         continuity, providerProfiles: providerService, localRuntime: local, hostShield, projectsRag, miracle, mirabile, mirage,
         readPrivateTools: (options) => requireRouter().json("/tools", options),
         // One-arg tool-effect form expects the decoded response; raw Response is the documents-owner shape.
-        privateTools: createWebToolRequest((body, options) => requireRouter().toolRequest(body, options),
-          (url, signal) => nativeFiles.openUrl({action:searchAction, url, signal})) });
+        privateTools: createWebToolRequest((body, options) => requireRouter().toolRequest(body, options), { bundled: true }) });
       local.bindExecutionIntent((targetKey) => mirage.captureDesiredForExecution(targetKey));
       await miracle.initialize();
       await hostShield.initialize();

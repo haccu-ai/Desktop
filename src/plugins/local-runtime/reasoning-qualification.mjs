@@ -20,7 +20,7 @@ function projectionPatch(mapped, levelMap, namedOff) {
     reasoning: true,
     thinkingLevelMap: levelMap,
     samplingParamsByThinkingLevel: mapped
-      ? Object.fromEntries(Object.values(levelMap).filter(level => level && (level !== "off" || namedOff)).map(level => [level, { reasoning_effort: level }]))
+      ? Object.fromEntries(Object.values(levelMap).filter(level => level && (level !== "off" || namedOff)).map(level => [level, { reasoning_effort: level === "off" ? "none" : level }]))
       : Object.fromEntries(
       Object.entries(REASONING_EFFORT_TOKENS).filter(([, tokens]) => tokens >= 0)
         .map(([level, tokens]) => [level, { thinking_budget_tokens: tokens }])
@@ -134,11 +134,15 @@ export function createLocalReasoningQualificationOwner() {
       if (hit) return await finish(options, hit); // same unchanged live identity: reuse, no requests
       const declared = props.chat_template_caps.reasoning_effort_levels ?? [];
       if (!Array.isArray(declared)) fail("MIRA_REASONING_PROPS_MALFORMED");
-      const efforts = declared.filter(level => Object.hasOwn(REASONING_EFFORT_LABELS, level) && level !== "default");
+      // llama.cpp calls Pi's Off level "none" on both props and the wire.
+      const efforts = declared.filter(level => level === "none" ||
+        (typeof level === "string" && level !== "off" && level !== "default" && Object.hasOwn(REASONING_EFFORT_LABELS, level)))
+        .map(level => level === "none" ? "off" : level);
+      if (declared.length && !efforts.length) fail("MIRA_REASONING_PROPS_MALFORMED");
       if (!efforts.length && !detectThinkingSupport(props.chat_template)) {
         return await finish(options, terminal(key, record, "not_detected", "MIRA_REASONING_DETECTOR_NEGATIVE", diagnostics));
       }
-      const choices = new Set(["off", ...(efforts.length ? efforts : Object.keys(REASONING_EFFORT_TOKENS))]);
+      const choices = new Set(efforts.length ? efforts : ["off", ...Object.keys(REASONING_EFFORT_TOKENS)]);
       const levelMap = Object.fromEntries(Object.keys(REASONING_EFFORT_LABELS)
         .filter(level => level !== "default").map(level => [level, choices.has(level) ? level : null]));
       return await finish(options, terminal(key, record, "controllable", null, diagnostics, efforts.length > 0, levelMap, efforts.includes("off")));

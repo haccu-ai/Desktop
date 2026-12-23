@@ -8,7 +8,7 @@ const bad = () => new Error("PROVIDER_ACCOUNT_RESPONSE_INVALID");
 const silentLogger = Object.freeze({ error() {}, warn() {}, info() {}, debug() {} });
 // Public SDK fetch injection bounds the response; the SDK still owns URLs,
 // auth headers, parsing into pages, pagination and HTTP error semantics.
-export function boundedFetch(fetchFn, providerId) {
+export function boundedFetch(fetchFn, providerId, catalogue = true) {
   return async (...args) => {
     const response = await fetchFn(...args);
     const reader = response.body?.getReader();
@@ -30,7 +30,7 @@ export function boundedFetch(fetchFn, providerId) {
       reader.releaseLock();
     }
     const bytes = Buffer.concat(chunks);
-    if (response.ok) {
+    if (catalogue && response.ok) {
       let body; try { body = JSON.parse(bytes.toString("utf8")); } catch { throw bad(); }
       if (!body || !Array.isArray(providerId === "openai-chatgpt" ? body.models : body.data)) throw bad();
       if (providerId === "anthropic" && (typeof body.has_more !== "boolean" || (body.has_more && (typeof body.last_id !== "string" || !body.last_id)))) throw bad();
@@ -39,7 +39,7 @@ export function boundedFetch(fetchFn, providerId) {
   };
 }
 
-export async function observeAccountModels(runtime, providerId, { apiKey, signal, fetchFn = globalThis.fetch, compatible } = {}) {
+export async function observeAccountModels(runtime, providerId, { apiKey, signal, fetchFn = globalThis.fetch, compatible, defaultsFor } = {}) {
   if (compatible) {
     if (compatible.profileId !== providerId || typeof compatible.baseURL !== "string" || !["none", "api-key"].includes(compatible.authMode) || apiKey !== undefined) throw bad();
   } else if (!["openai", "anthropic"].includes(providerId)) throw bad();
@@ -60,10 +60,20 @@ export async function observeAccountModels(runtime, providerId, { apiKey, signal
     for (const model of page.data) {
       if (compatible && ++observations > 512) throw bad();
       if (typeof model?.id !== "string" || !model.id.trim() || [...model.id].length > 512 || /[\u0000-\u001f\u007f-\u009f]/u.test(model.id)) throw bad();
+      if (compatible && defaultsFor === model.id) {
+        if (model.owned_by !== "llamacpp") return model.default_parameters;
+        // Never forward a provider credential outside its configured API base.
+        // Unauthenticated direct llama servers expose props beside /v1.
+        const path = compatible.authMode === "none" && compatible.baseURL.endsWith("/v1")
+          ? new URL("props", compatible.baseURL).href : "/props";
+        const propsClient = openAIClient({...common,fetch:boundedFetch(fetchFn,providerId,false)},compatible,auth);
+        const props = await propsClient.get(path,{query:{model:model.id,autoload:false},signal});
+        return props?.model_alias === model.id ? props.default_generation_settings?.params : undefined;
+      }
       ids.set(model.id, compatible ? catalogueDetails(model) : model.id);
       if (ids.size > 512) throw bad();
     }
-    if (!page.hasNextPage()) return [...ids.values()];
+    if (!page.hasNextPage()) return defaultsFor === undefined ? [...ids.values()] : undefined;
     const cursor = page.last_id;
     if (typeof cursor !== "string" || !cursor || cursors.has(cursor)) throw bad();
     cursors.add(cursor);
@@ -72,8 +82,8 @@ export async function observeAccountModels(runtime, providerId, { apiKey, signal
   }
 }
 
-export function observeCompatibleModels({ runtime, profile, signal, fetchFn }) {
-  return observeAccountModels(runtime, profile.id, { signal, fetchFn,
+export function observeCompatibleModels({ runtime, profile, signal, fetchFn, defaultsFor }) {
+  return observeAccountModels(runtime, profile.id, { signal, fetchFn, defaultsFor,
     compatible: { profileId: profile.id, baseURL: profile.baseUrl, authMode: profile.authMode } });
 }
 

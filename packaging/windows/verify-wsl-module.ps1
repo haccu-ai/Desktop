@@ -44,17 +44,9 @@ $distro = Get-DesktopRuntimeDistroFromList @(
 )
 Assert-Contract ($distro.present -and $distro.version -eq "2") "owned distro list parsing"
 
-$edgeMissing = Invoke-DesktopRuntimePreflight `
-    -InstallationRoot $env:TEMP `
-    -RequiredFreeBytes 0 `
-    -EdgeResolver { return $null } `
-    -WslExeAvailable $false
-Assert-Contract ($edgeMissing.classification.failure_code -eq "wsl_missing" -and $edgeMissing.classification.edge_status -eq "not_required") "No Edge prerequisite"
-
 $wslMissing = Invoke-DesktopRuntimePreflight `
     -InstallationRoot $env:TEMP `
     -RequiredFreeBytes 0 `
-    -EdgeResolver { return "C:\fixture\msedge.exe" } `
     -WslExeAvailable $false
 Assert-Contract ($wslMissing.classification.failure_code -eq "wsl_missing") "WSL prerequisite classification"
 
@@ -70,8 +62,8 @@ $runner = {
 $ready = Invoke-DesktopRuntimePreflight `
     -InstallationRoot $env:TEMP `
     -RequiredFreeBytes 0 `
-    -CommandRunner $runner `
-    -EdgeResolver { throw "Edge must not be probed" }
+    -CommandRunner $runner
+Assert-Contract ($ready.classification.edge_status -eq "not_required" -and !(Get-Command Get-DesktopRuntimeEdgePath -ErrorAction SilentlyContinue)) "No Edge prerequisite"
 Assert-Contract ($ready.classification.status -eq "pass") "injectable ready preflight"
 Assert-Contract ($ready.classification.distro_status -eq "absent") "absent runtime classification"
 
@@ -79,9 +71,9 @@ $disabledRunner = {
     param([string[]]$Arguments)
     [pscustomobject]@{ exit_code=1; stdout=@("Please enable the Virtual Machine Platform Windows feature"); stderr=@() }
 }
-$disabled = Invoke-DesktopRuntimePreflight -CommandRunner $disabledRunner -EdgeResolver { "C:\fixture\msedge.exe" } -DisabledFeatureResolver { $true }
+$disabled = Invoke-DesktopRuntimePreflight -CommandRunner $disabledRunner -DisabledFeatureResolver { $true }
 Assert-Contract ($disabled.classification.failure_code -eq "wsl_features_disabled") "installed WSL launcher with disabled Virtual Machine Platform enters setup"
-$virtualizationBlocked = Invoke-DesktopRuntimePreflight -CommandRunner $disabledRunner -EdgeResolver { "C:\fixture\msedge.exe" } -DisabledFeatureResolver { $false }
+$virtualizationBlocked = Invoke-DesktopRuntimePreflight -CommandRunner $disabledRunner -DisabledFeatureResolver { $false }
 Assert-Contract ($virtualizationBlocked.classification.failure_code -eq "wsl2_virtualization_unavailable") "unavailable virtualization remains blocked without disabled-feature evidence"
 
 $unsafe = Test-DesktopRuntimeInstallLocation -InstallationRoot ([IO.Path]::GetPathRoot($env:TEMP)) -RequiredFreeBytes 0

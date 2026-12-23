@@ -107,9 +107,13 @@ export function modelSettingsGear({ api, ui, host, createRightPaneElement, provi
     };
     const dialog = showProviderEditor(host, ui("sampling.title"), [form, status, actions], createRightPaneElement);
     dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
-    if (local && alias) {
-      api("/props?model=" + encodeURIComponent(alias) + "&autoload=false").then(props => {
-        const params = props?.model_alias === alias ? props.default_generation_settings?.params : null;
+    if (!local || alias) {
+      const defaults = local
+        ? api("/props?model=" + encodeURIComponent(alias) + "&autoload=false")
+          .then(props => props?.model_alias === alias ? props.default_generation_settings?.params : null)
+        : api("/_runtime/models/providers/" + encodeURIComponent(provider) + "/sampling-defaults",
+          {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({model})});
+      defaults.then(params => {
         if (!dialog.open || !params || typeof params !== "object") return;
         for (const { field, input } of inputs) {
           const value = params[field.key];

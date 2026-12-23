@@ -34,15 +34,19 @@ static const char * pooling_name(const enum llama_pooling_type pooling) {
     }
 }
 
-static int inspect_model(const char * path) {
-    llama_log_set(discard_llama_log, nullptr);
-    llama_backend_init();
+static llama_model * metadata_model(const char * path) {
     llama_model_params params = llama_model_default_params();
     params.vocab_only = false;
     params.no_alloc = true;
     params.load_mode = LLAMA_LOAD_MODE_NONE;
     params.n_gpu_layers = 0;
-    llama_model * model = llama_model_load_from_file(path, params);
+    return llama_model_load_from_file(path, params);
+}
+
+static int inspect_model(const char * path) {
+    llama_log_set(discard_llama_log, nullptr);
+    llama_backend_init();
+    llama_model * model = metadata_model(path);
     if (!model) { llama_backend_free(); return 2; }
     char description[4096]{};
     llama_model_desc(model, description, sizeof description);
@@ -85,7 +89,10 @@ static int inspect_devices() {
     return 0;
 }
 
+#include "projector.hpp"
+
 int main(int argc, char ** argv) {
+    if (argc == 5 && std::strcmp(argv[1], "projector") == 0) return inspect_projector(argv[2], argv[3], argv[4]);
     if (argc == 3 && std::strcmp(argv[1], "model") == 0) return inspect_model(argv[2]);
     if (argc == 2 && std::strcmp(argv[1], "devices") == 0) return inspect_devices();
     return 64;

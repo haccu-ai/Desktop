@@ -30,7 +30,7 @@ export async function handleSearchBrowserHttp(req, res, { port, page, open } = {
     }
     if (!response.ok || result?.error || JSON.parse(result.plain_text_response)?.[cancelled ? 'cancelled' : 'opening'] !== true) throw Error('MIRA_SEARCH_BROWSER_OPEN_FAILED');
     send(200, cancelled ? { cancelled: true } : { opening: true });
-  } catch { send(503, { error: { message: setupAction ? 'Could not check Google search setup. Open File → Sign in to Google for search and try again.' : signin ? 'Finish or stop any active web search, then open Google sign-in again.' : 'Google verification could not be opened. Close any existing Google check and retry your search to request a current verification dialog.' } }); }
+  } catch { send(503, { error: { message: setupAction ? 'Could not check Google search setup. Open File → Google sign-in for search… and try again.' : signin ? 'Finish or stop any active web search, then open Google sign-in again.' : 'Google verification could not be opened. Close any existing Google check and retry your search to request a current verification dialog.' } }); }
   finally { res.off('close', abort); }
   return true;
 }

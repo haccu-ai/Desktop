@@ -1,3 +1,4 @@
+import { projectorTarget } from "./projector-fit.mjs";
 import { createHash } from "node:crypto";
 
 const MiB = 1024 ** 2;
@@ -43,15 +44,14 @@ export function parseNativeFitOutput(rawStdout, { requestedContext, effectiveMin
   return Object.freeze({ context, gpuLayers, ...(tensorSplit === undefined ? {} : { tensorSplit }), ...(overrideTensor === undefined ? {} : { overrideTensor }), fitArgs: Object.freeze(fitArgs), fitOutputDigest });
 }
 
-export function buildNativeArguments({ facts, devices, selectedDeviceIds, budgets, mode, context, fitted = {} }) {
+export function buildNativeArguments({ facts, devices, selectedDeviceIds, budgets, projector, mode, context, fitted = {} }) {
   if (!["AUTO", "EXACT", "MEASURE"].includes(mode) || !integer(context, 1) || context > UINT32_MAX || typeof facts?.canonicalFile !== "string" || !facts.canonicalFile || facts.canonicalFile.includes("\0")) invalid("PHASE3_CYCLE_B_FIT_ARGUMENTS_INVALID");
   const selected = selectedDeviceIds.map((id) => devices.find((device) => device.id === id));
   if (selected.some((device) => !device || typeof device.name !== "string" || !device.name) || new Set(selected.map((device) => device.name)).size !== selected.length) invalid("gpu_environment_changed");
   const fixed = mode === "AUTO" ? fitted.floor : context;
   if (!integer(fixed, 1) || fixed > UINT32_MAX) invalid("PHASE3_CYCLE_B_FIT_ARGUMENTS_INVALID");
-  const margin = (bytes) => { if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes < 0 || bytes > Number.MAX_SAFE_INTEGER || Math.ceil(bytes / MiB) * MiB > Number.MAX_SAFE_INTEGER) invalid("PHASE3_CYCLE_B_FIT_ARGUMENTS_INVALID"); return String(Math.ceil(bytes / MiB)); };
-  // Leave GPU placement to llama.cpp. Only CPU-only fitting uses the host budget.
-  const target = selected.length ? [] : ["--fit-target", margin((budgets?.ram?.totalBytes || 0) - (budgets?.host || 0))];
+  const margin = projectorTarget(projector, selected, (budgets?.ram?.totalBytes || 0) - (budgets?.host || 0));
+  const target = margin === null ? [] : ["--fit-target", margin];
   const args = ["--model", facts.canonicalFile, "--offline", "--fit", "on", "--ctx-size", String(mode === "AUTO" ? 0 : context), "--fit-ctx", String(fixed), "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--device", selected.length ? selected.map((device) => device.name).join(",") : "none", ...target, ...CP_BASIS_ARGS];
   if (mode === "MEASURE") {
     if (!Number.isSafeInteger(fitted.gpuLayers)) invalid("PHASE3_CYCLE_B_FIT_ARGUMENTS_INVALID");

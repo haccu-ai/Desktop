@@ -1,4 +1,4 @@
-import { resolveWindowsUiSupervisor } from "./shims/windows-search-browser.mjs";
+import { resolveWindowsUiSupervisor } from "./shims/windows-ui-supervisor.mjs";
 import { assertSearchBrowserSettled } from "./shims/search-browser-process.mjs";
 import { resolve, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -159,7 +159,7 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     // H-R13 — the alias control root must exist when the composition
     // validates control roots, so the alias owner initializes now.
     let library;
-    aliases = createModelPathAliases({ vendorProjector: file => library?.projector(file), uid: process.getuid(), directoryIdentityDigest: app.legacyDigest });
+    aliases = createModelPathAliases({ vendorProjector: (file, signal) => library?.projector(file, signal), uid: process.getuid(), directoryIdentityDigest: app.legacyDigest });
     await aliases.initialize();
     checkAbort();
     const windowsHost = process.env.MIRA_WINDOWS_BROWSER_HOST;
@@ -185,7 +185,7 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     const internal = await app.spawnAcquired(); const router = new RouterClient(internal, () => prepareLibraryDirectory(app.dataRoot));
     await awaitRouterHealth({ app, router, abortSignal });
     const runFacts = (args, options) => app.runCycleAModelFacts(args, options), runFit = (args, options) => app.runCycleBFit(args, options), payloadPid = () => app.payloadPid, revision = () => host?.revision;
-    const capacity = createContextCapacity({ runFacts, runFit, payloadPid, helperCwd: dirname(app.binary) });
+    const capacity = createContextCapacity({ runFacts, runFit, resolveProjector: aliases.resolveProjector, payloadPid, helperCwd: dirname(app.binary) });
     const runModelPicker = createModelFileChooser({
       appProcess: app,
       loadWindowsDialog,

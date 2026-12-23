@@ -39,7 +39,11 @@ export function openEndpointEditor({ profile, draft, selectedModel, api, host, u
   cancel.addEventListener("click", () => dialog.close());
   submit.addEventListener("click", run);
   cancel.dataset.localUiTooltip = "Return to Models.";
-  let choices = [], busy = false;
+  let choices = [], busy = false, submittedAddress, stored = false;
+  const keyHint = key.placeholder, reveal = secret.querySelector("button");
+  function savedKey() {
+    return profile?.auth.configured && profile.authMode === auth.value && profile.baseUrl === address();
+  }
   if (profile && removeEndpoint) {
     const remove = providerAction(ui("common.remove"), async () => {
       if (busy) return;
@@ -54,31 +58,62 @@ export function openEndpointEditor({ profile, draft, selectedModel, api, host, u
   dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
   function sync() {
     keyRow.hidden = auth.value !== "api-key";
+    key.placeholder = savedKey() ? "••••••••" : keyHint;
+    reveal.disabled = busy || !key.value;
     modelRow.hidden = contextRow.hidden = !choices.length;
     submit.textContent = choices.length ? ui("common.ok") : ui("common.save");
     submit.dataset.localUiTooltip = choices.length ? "Use this model in chat." : "Save the connection and retrieve its list of models.";
     for (const control of [name, url, auth, key, model, context, cancel, submit]) control.disabled = busy;
     submit.disabled = busy || !name.value.trim() || !url.value.trim() || !url.validity.valid ||
-      (auth.value === "api-key" && !key.value.trim() && !(profile?.auth.configured && profile.authMode === auth.value && profile.baseUrl === address()));
+      (auth.value === "api-key" && !key.value.trim() && !savedKey());
     for (const control of [auth, model, context]) control.localUiHouseSelectAdapter.sync();
   }
   function address() { return url.value.trim().replace(/\/+$/, ""); }
   function reset() { choices = []; status.textContent = ""; sync(); }
+  function autoLabel(choice) {
+    return ui("model.autoContext") + (choice?.autoContext ? " (" + choice.autoContext + ")" : "");
+  }
   function contexts() {
-    const ceiling = choices.find(row => row.id === model.value)?.contextWindow || 0;
+    const choice = choices.find(row => row.id === model.value);
+    if (choice && !choice.autoContext) {
+      request(profile.id + "/choices", "POST", {model:choice.id}).then(([found]) => {
+        if (!dialog.open || !found?.autoContext || found.id !== choice.id || !choices.includes(choice)) return;
+        Object.assign(choice,found);
+        if (model.value !== choice.id) return;
+        context.options[0].text = autoLabel(choice);
+        context.localUiHouseSelectAdapter.sync();
+      }).catch(() => {}); // Optional hint only; admission still rechecks the selected model.
+    }
+    const ceiling = choice?.contextWindow || 0;
     const prior = profile?.models.find(row => row.id === model.value)?.contextWindow;
     const sizes = [...new Set([16384, 65536, 131072, prior, ceiling].filter(v => v > 0 && (!ceiling || v <= ceiling)))].sort((a,b) => a-b);
-    context.replaceChildren(new Option(ui("model.autoContext"), "auto"), ...sizes.map(n => new Option(n % 1024 ? n.toLocaleString() : n / 1024 + "K", String(n))));
+    context.replaceChildren(new Option(autoLabel(choice), "auto"), ...sizes.map(n => new Option(n % 1024 ? n.toLocaleString() : n / 1024 + "K", String(n))));
     context.value = "auto";
     context.localUiHouseSelectAdapter.sync();
   }
-  for (const input of [name, url, key]) input.addEventListener("input", reset);
-  auth.addEventListener("change", reset);
+  for (const input of [name, url]) input.addEventListener("input", reset);
+  // A retry may reuse the submitted key, but a different destination must not.
+  function forgetKey() {
+    if (key.type === "text") { reveal.disabled = false; reveal.click(); }
+    key.value = ""; submittedAddress = undefined; stored = false;
+  }
+  key.addEventListener("input", () => {
+    stored = false;
+    submittedAddress = key.value.trim() ? address() : undefined;
+    reset();
+  });
+  url.addEventListener("change", () => {
+    if (submittedAddress && submittedAddress !== address()) { forgetKey(); reset(); }
+  });
+  auth.addEventListener("change", () => { forgetKey(); reset(); });
+  dialog.addEventListener("close", forgetKey, {once:true});
   model.addEventListener("change", contexts);
   const request = (path, method, body) => api("/_runtime/models/providers/" + path,
     { method, ...(body && { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
   async function run() {
     if (busy || submit.disabled) return;
+    if (submittedAddress && submittedAddress !== address()) { forgetKey(); reset(); return; }
+    if (key.value.trim()) submittedAddress = address();
     busy = true; sync();
     try {
       if (choices.length) {
@@ -91,9 +126,9 @@ export function openEndpointEditor({ profile, draft, selectedModel, api, host, u
       const fields = { name: name.value.trim(), baseUrl: address(), authMode: auth.value };
       if (!profile) profile = await request("compatible", "POST", fields);
       else if (Object.keys(fields).some(k => fields[k] !== profile[k])) profile = await request("compatible/" + profile.id, "PUT", fields);
-      if (auth.value === "api-key" && key.value.trim()) {
+      if (auth.value === "api-key" && key.value.trim() && !stored) {
         profile = await request(profile.id + "/credential", "PUT", { apiKey: key.value.trim() });
-        key.value = "";
+        stored = true;
       }
       choices = await endpointModels(api, profile.id);
       status.textContent = choices.length ? "" : "This endpoint returned no models. Check the address and account access, then try again.";
@@ -102,7 +137,9 @@ export function openEndpointEditor({ profile, draft, selectedModel, api, host, u
       if (choices.length) contexts();
     } catch (error) {
       choices = [];
-      status.textContent = error.message + " Check the endpoint address and your account’s model access, then try again.";
+      status.textContent = error.code === "PROVIDER_OPERATION_FAILED"
+        ? "Could not connect to the provider. Check the credential, the endpoint address, and your account's model access, then try again."
+        : error.message;
     } finally { busy = false; sync(); }
   }
   sync();

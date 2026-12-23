@@ -21,7 +21,7 @@
 }
 .mira-review-heading + .mira-form-band { border-block-start:none; padding-block-start:0; }
 .mira-heading--disclosure > .mira-picker__chevron { margin-inline-start:var(--mira-inset-disclosure); }
-.mira-heading--disclosure + .mira-list { margin-block-start:var(--mira-gap-toolbar); }
+.mira-heading--disclosure + .mira-list:where(:not(.mira-list--tree-children)) { margin-block-start:var(--mira-gap-toolbar); }
 .mira-annotation__tag-chip > span:first-child { position:relative; inset-block-start:var(--mira-offset-chip-label); }
 .mira-choice--checkbox:indeterminate::before {
   height:var(--mira-height-choice-dash);

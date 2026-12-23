@@ -60,7 +60,7 @@ export function createModelLibrary({ dataRoot, router, pickDirectory, capacity }
     }
     return items;
   }
-  const inventory = async () => entries(await router.models());
+  const inventory = async signal => entries(await router.models({ signal }));
   let choosing = false, registration;
   return {
     // The same native chooser as the folder picker, in file mode.
@@ -94,6 +94,6 @@ export function createModelLibrary({ dataRoot, router, pickDirectory, capacity }
       return [...result.values()];
     },
     async find(id) { return (await inventory()).find(item => item.id === id); },
-    async projector(file) { return (await inventory()).find(item => item.file === file)?.projector; }
+    async projector(file, signal) { return (await inventory(signal)).find(item => item.file === file)?.projector; }
   };
 }

@@ -9,7 +9,7 @@ const SCOPE_KEYS = {portfolio: ["category", "plan", "other"], project: ["topic",
 export function guideFlow(kind, ui) {
   const g = path => ui(`descriptionGuide.${path}`);
   const set = (name, {from = 0, lists = [2], labelled = true} = {}) => [0, 1, 2].slice(from).map(i =>
-    ({ask: g(`${name}.${i}`), label: labelled ? g(`labels.${name}.${i}`) : "", list: lists.includes(i)}));
+    ({ask: g(`${name}.${i}`), label: labelled ? g(`labels.${name}.${i}`) : "", list: lists.includes(i), links: name === "project" && i === 2}));
   if (kind === "persona") return {branches: {main: set("persona", {lists: [0, 1, 2]})}};
   if (kind === "library") return {branches: {main: set("library", {labelled: false, lists: []})}};
   const [plain, alt] = kind === "portfolio" ? ["portfolio", "portfolioPlan"] : ["project", "projectTask"];
@@ -23,6 +23,18 @@ export function guideFlow(kind, ui) {
 const meaningful = (text, list) => list
   ? text.split("\n").map(line => line.trim()).filter(line => line && line !== BULLET).join("\n")
   : text.trim();
+
+function invalidLinkRange(text) {
+  let start = 0;
+  for (const line of text.split("\n")) {
+    const link = line.trim().replace(/^•\s*/, "");
+    if (link && (!/^https?:\/\/[^/?#\\\s][^\\\s]*$/i.test(link) || !URL.canParse(link))) {
+      return [start, start + line.length];
+    }
+    start += line.length + 1;
+  }
+  return null;
+}
 
 export function composeBrief(questions, answers, {subject = "", subjectLabel = ""} = {}) {
   const lines = [];
@@ -132,6 +144,7 @@ export function addDescriptionGuide(description, ui, kind) {
         const input = buildTextField({variant: "framed", multiline: true});
         input.rows = 3;
         input.value = saved[index] ?? "";
+        if (question.links) input.dataset.projectLinks = "";
         if (question.list) {
           input.addEventListener("focus", () => seedBullet(input));
           input.addEventListener("keydown", event => continueBullet(input, event));
@@ -148,6 +161,14 @@ export function addDescriptionGuide(description, ui, kind) {
       event.preventDefault();
       if (confirm.disabled) return;
       if (state.step === "scope") { state.step = "questions"; show(); return; }
+      const links = body.querySelector("[data-project-links]");
+      const invalid = links && invalidLinkRange(links.value);
+      if (invalid) {
+        limit.textContent = ui("descriptionGuide.invalidLink");
+        links.focus();
+        links.setSelectionRange(...invalid);
+        return;
+      }
       description.value = fitBrief(description.value, brief(), description.maxLength);
       description.dispatchEvent(new Event("input", {bubbles: true}));
       dialog.close();

@@ -18,7 +18,7 @@ export function createWorkspaceReports({contextFor,modelFor, showReportBuilder, 
   const inScope = (work, item) => work.kind !== "personas" || item.kind || !item.threadId || item.personaId === work.record.id;
   const scoped = work => (work.items || []).filter(item => inScope(work, item));
 
-  const tools=(work,signal)=>contextFor?.({signal,scope:storageScope(work),title:work.record.name,
+  const tools=(work,signal,openEvidenceFor)=>contextFor?.({signal,openEvidenceFor,scope:storageScope(work),title:work.record.name,
     personaId:work.kind==="personas"?work.record.id:null,visitItem:work.visitItem,
     load:async request=>(work.reviewItems?await work.reviewItems(request,"tags"):work.items||[]).filter(item=>inScope(work,item))});
   async function open(work, {host = work.host, close = () => work.selectSection?.("reports"), draft = null, passages, title, brief} = {}) {
@@ -71,8 +71,8 @@ export function createWorkspaceReports({contextFor,modelFor, showReportBuilder, 
         await showProjectNotes({host: work.host, signal: work.signal, items: scoped(work), visitItem: work.visitItem, context});
       } else if (work.section === "tags") {
         if (work.kind === "personas" && work.headingTag) return await showHeadingTagResults({...work,items:scoped(work),showAppMessage,clear:()=>work.selectSection("tags")});
-        await showProjectTags({...tools(work,work.signal),initialTag: work.headingTag, host: work.host, signal: work.signal, items: scoped(work), visitItem: work.visitItem, showAppMessage, context,
-          openEvidenceFor: (title, passages, brief) => work.selectSection("reports", {title, passages, brief, close: () => work.selectSection?.("tags")})});
+        const openEvidenceFor = (title, passages, brief) => work.selectSection("reports", {title, passages, brief, close: () => work.selectSection?.("tags")});
+        await showProjectTags({...tools(work,work.signal,openEvidenceFor),initialTag: work.headingTag, host: work.host, signal: work.signal, items: scoped(work), visitItem: work.visitItem, showAppMessage, context,openEvidenceFor});
       }
     } catch (error) { if (error.name !== "AbortError") await showAppMessage(error.message); }
   }

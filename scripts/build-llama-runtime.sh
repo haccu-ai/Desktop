@@ -5,9 +5,10 @@ set -euo pipefail
 : "${SRC:?patched llama checkout}" "${BUILD:?out-of-tree build directory}"
 root=$(cd "$(dirname "$0")/.." && pwd)
 DRIVER=${DRIVER:-$root/native/phase3-cycle-a}
-[[ "$(git -C "$SRC" rev-parse HEAD)" == 1579b02545274244eb159d204218d8dfab37baf0 ]]
+[[ "$(git -C "$SRC" rev-parse HEAD)" == 3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41 ]]
 cmp "$DRIVER/CMakeLists.txt" "$root/native/phase3-cycle-a/CMakeLists.txt"
 cmp "$DRIVER/mira-cycle-a-facts.cpp" "$root/native/phase3-cycle-a/mira-cycle-a-facts.cpp"
+cmp "$DRIVER/projector.hpp" "$root/native/phase3-cycle-a/projector.hpp"
 # Compare the complete tracked tree to precisely the public-facts patch.
 indexdir=$(mktemp -d)
 trap 'rm -rf -- "$indexdir"' EXIT
@@ -17,8 +18,10 @@ git -C "$SRC" apply --cached "$root/scripts/phase3-cycle-a-llama-public-model-fa
 git -C "$SRC" diff --quiet --
 [[ -z "$(git -C "$SRC" ls-files --others --exclude-standard)" ]]
 unset GIT_INDEX_FILE
+# Match the pinned release metadata even in a shallow checkout.
 cmake -S "$DRIVER" -B "$BUILD" -G Ninja \
   -DLLAMA_SOURCE_DIR="$SRC" \
+  -DLLAMA_BUILD_NUMBER=13583 -DLLAMA_BUILD_COMMIT=3432cc9af \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_CUDA_COMPILER=/usr/local/cuda-12.9/bin/nvcc \
   '-DCMAKE_CUDA_ARCHITECTURES=50-virtual;61-virtual;70-virtual;75-virtual;80-virtual;86-real;89-real;90-virtual;120a-real;121a-real' \

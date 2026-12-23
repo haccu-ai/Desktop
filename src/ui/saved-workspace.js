@@ -51,10 +51,15 @@ export function createSavedWorkspace({api, ui, readThreadSnapshot, allThreadReco
       openProjectFor:data.openProjectFor,onBuildReport,
       showHeading:() => dialog.querySelector("[data-heading-annotations] button:last-child")?.click()});
 
-    function onBuildReport(passages,thread,{title,branch} = {}) {
+    function onBuildReport(passages,thread,{title,branch,share,signal} = {}) {
       if (!active()) return;
       const own = kind === "personas" ? passages.filter(p => p.personaId === record.id) : passages;
       if (!own.length) return;
+      if (share) return reportSession.shareReader({
+        title, signal:AbortSignal.any([signal,session.signal]),
+        personaId:kind==="personas"?record.id:null,
+        thread, authorised:active
+      },own);
       select("reports",{passages:own,title:title || thread.name,threadId:thread.id,branch});
     }
 

@@ -10,10 +10,10 @@ export function openNote(container) {
   if (marker && marker.getAttribute("aria-expanded") !== "true") marker.click();
 }
 
-function copyButton(passage) {
+export function copyButton(passage) {
   const button = buildButton("", {className:"mira-button--icon local-ui-reader-copy"});
   button.innerHTML = iconMarkup("copy",{size:"md"});
-  const label = "Copy " + passage.speaker + "'s turn";
+  const label = passage.role === "user" || passage.speaker === "Assistant" ? "Copy" : "Copy " + passage.speaker + "'s turn";
   button.setAttribute("aria-label",label);
   button.dataset.localUiTooltip = label;
   button.onclick = () => { void navigator.clipboard?.writeText(passage.text); };
@@ -47,11 +47,10 @@ function tagStrip(passage, terms, signal) {
   return strip;
 }
 
-// Adds evidence-only controls to a rendered passage: match flag, Copy, tags.
+// Adds evidence-only controls to a rendered passage: match flag and tags.
 export function decoratePassage(article, passage, {hit, terms, signal}) {
   if (hit) article.dataset.readerMatch = "true";
   const tools = article.querySelector(".local-ui-reader-tools");
-  tools?.prepend(copyButton(passage));
   const strip = tagStrip(passage,terms,signal);
   if (tools) tools.after(strip); else article.append(strip);
 }

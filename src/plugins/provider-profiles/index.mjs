@@ -1,4 +1,4 @@
-import { createModelSampling } from "./model-sampling.mjs";
+import { advertisedDefaults, createModelSampling } from "./model-sampling.mjs";
 import { registerOpenAIConnections, piProviderId } from "./openai-bindings.mjs";
 import { createDirectChatGptSession } from "./direct-chatgpt.mjs";
 import { createOAuthLogin } from "./oauth-login.mjs";
@@ -20,7 +20,7 @@ export const descriptor = Object.freeze({
   requires_capabilities: ["pi-model-runtime", "pi-active-turn-and-retirement", "import-recovery-status"],
   required_pi_api: ["ModelRuntime getProvider/login/logout/getAuth/listCredentials/checkAuth/getProviderAuthStatus/getAvailable/getModels/getModel/refresh/registerNativeProvider/unregisterProvider/completeSimple",
     "native provider getModels/getAllModels", "pi-coding-agent readStoredCredential", "pi-ai getSupportedThinkingLevels/createProvider/envApiKeyAuth/openAICompletionsApi", "controlled extensionFactories"],
-  required_vendor_refs: ["Pi1.10.0 artifactcc20f03f7989013210a4b518be8d29a97c55348b4f9dae23c5de4597a4a05c29", "OpenAI7.59.0", "Anthropic0.129.0"],
+  required_vendor_refs: ["Pi1.11.0 artifactdff60c58639ecca9b8edf02e1066b412ccdee4eb3f7690fac0bc5a63a6503af1", "OpenAI7.59.0", "Anthropic0.129.0"],
   allowed_mira_shims: ["S-UI-HOST/1", "S-DIST/1"],
   owned_side_effect_families: ["fixed-account-observation", "provider-operation-admission", "compatible-profile-intent-write", "provider-oauth-operation", "direct-grant-revocation"],
   durable_state_owner: "provider-profiles owns per-model sampling settings, profile intent, disconnect markers, direct installation ID, catalogue and pending direct grant revocation; Pi AuthStorage owns active credentials including pi/auth.json", durable_namespaces: ["model-sampling.json", "provider-profiles/profiles.json", "pi/auth.json", "pi/chatgpt-installation-id", "pi/chatgpt-catalogue.json", "pi/chatgpt-pending-revocation.json", "pi/openai-disconnected", "pi/anthropic-disconnected"],
@@ -44,7 +44,7 @@ export function createProviderProfiles({ dataRoot, generation, assertIncarnation
     readStore: ({ signal }) => readProfileStore({ dataRoot, signal }),
     writeStore: ({ value, signal }) => writeProfileStore({ dataRoot, value, signal, atomicReplaceFile, syncDirectory }),
     createProvider: (args) => createCompatibleProvider({ ...args, readCommitted: () => { operations.assertCurrent(); return args.readCommitted(); } }),
-    observeModels: (args) => observeCompatibleModels({ ...args, fetchFn }),
+    observeModels: (args) => observeCompatibleModels({ fetchFn, ...args }),
     invalidateRoleBindings, projectProfile: projectCompatibleProfile, confirmCleanupSettled,
   });
   const sampling = createModelSampling({dataRoot, operations, readProfile:compatible.readProfile, hasLocal, localKey});
@@ -137,6 +137,7 @@ export function createProviderProfiles({ dataRoot, generation, assertIncarnation
     completeText: (profile,model,context,options,revision) => completeConnected(profile,model,context,options,false,revision),
     create: (body, options) => mutation(compatible, "create", [body, options]),
     edit: (id, body, options) => mutation(compatible, "edit", [id, body, options]),
+    samplingDefaults: (id, model, options) => compatible.samplingDefaults(id, model, options).then(advertisedDefaults),
     listChoices: (id, options) => compatible.listChoices(id, options),
     chooseModel: (id, body, options) => compatible.chooseModel(id, body, options),
     setConnected: (id, connected, options) => mutation(compatible, "setConnected", [id, connected, options]),

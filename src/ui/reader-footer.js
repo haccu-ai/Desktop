@@ -1,6 +1,7 @@
 import {iconMarkup} from "./icons.js";
 import { buildButton } from "./style-central.js";
-import { styleActionButton } from "./control-button.js";
+import { createSelectionBar } from "./export-controls.js";
+import { renderDashboardSelection } from "./report-dashboard.js";
 
 function navButton(glyph, label, onClick) {
   const button=buildButton("",{className:"mira-button--icon"});
@@ -35,23 +36,46 @@ export function buildMatchNav(total, terms, go) {
   return {element:nav,set};
 }
 
-// Selection count and actions at the start, match navigation centred.
-export function buildEvidenceFooter(footer, {count, build, shareItems, rows, hits, terms, go}) {
-  footer.classList.add("local-ui-reader-footer--evidence");
-  const selection = document.createElement("div");
-  selection.className = "mira-stack mira-stack--flow local-ui-reader-footer__selection";
-  selection.append(count);
-  let share = null;
-  if (typeof shareItems === "function") {
-    share = buildButton("Save/Share",{type:null,variant:"action"});
-    share.onclick = () => { const chosen = rows(); if (chosen.length) shareItems(chosen); };
-    selection.append(share);
-  }
-  if (build) selection.append(build);
+// Use the live toolbar template and state renderer, but never its active-chat store.
+let copy;
+export function configureReaderDashboard(ui, uiHtml) { copy = {ui, uiHtml}; }
+
+export function buildReaderFooter(footer, {passages, selected, scroll, syncPicks, build, share, hits, terms, go}) {
   const nav = hits.length > 1 ? buildMatchNav(hits.length,terms,go) : null;
-  const centre = document.createElement("div");
-  centre.className = "local-ui-reader-footer__centre";
-  if (nav) centre.append(nav.element);
-  footer.append(selection,centre);
-  return {share,nav};
+  if (nav) footer.append(nav.element);
+  if (!copy) return {nav, sync:()=>{}};
+  const bar = createSelectionBar(copy.uiHtml);
+  const roles = new Map(["user","assistant"].map(role=>[role,passages.filter(p=>p.role===role)]));
+  const create = bar.querySelector(".local-ui-export-selected");
+  const save = bar.querySelector("[data-share-originals]");
+  create.hidden = !build;
+  save.hidden = !share;
+  const chosen = () => passages.filter(p=>selected.has(p.id));
+  create.onclick = () => build?.(chosen());
+  save.onclick = () => share?.(chosen());
+  function sync() {
+    syncPicks();
+    const summary = {count:selected.size};
+    for (const [role, rows] of roles) {
+      const box = bar.querySelector('[data-select="'+role+'"]');
+      box.disabled = !rows.length;
+      summary[role] = rows.length > 0 && rows.every(p=>selected.has(p.id));
+    }
+    renderDashboardSelection(bar, summary, copy.ui);
+  }
+  function preset(role, checked) {
+    if (role === "none") selected.clear();
+    else for (const p of roles.get(role)) {
+      if (checked) selected.set(p.id,p.text); else selected.delete(p.id);
+    }
+    for (const article of scroll.querySelectorAll("[data-reader-passage]")) {
+      article.querySelector(".mira-choice--export input").checked = selected.has(article.dataset.readerPassage);
+    }
+    sync();
+  }
+  bar.onchange = ({target}) => preset(target.dataset.select,target.checked);
+  bar.querySelector(".local-ui-export-cancel").onclick = () => preset("none");
+  footer.append(bar);
+  sync();
+  return {nav, sync};
 }

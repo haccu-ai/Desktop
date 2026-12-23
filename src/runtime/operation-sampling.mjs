@@ -1,4 +1,4 @@
-// Vendor: Pi 1.10.0 StreamOptions.samplingParams (merged over Model.samplingParams and
+// Vendor: Pi 1.11.0 StreamOptions.samplingParams (merged over Model.samplingParams and
 // samplingParamsByThinkingLevel, then over the named request fields, by the openai-completions adapter).
 const compatibleProvider = /^mira-compatible-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const snakeCase = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;

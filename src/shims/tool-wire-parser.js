@@ -176,5 +176,26 @@
     if (!Number.isSafeInteger(value) || value <= 0 || !Number.isSafeInteger(now() + value + 60000)) throw new Error('Invalid tool timeout');
     return value;
   }
-  globalThis.__miraToolWireParser = Object.freeze({ timing, limits, canonical, parseJson, normalizeCall, complete, createReader });
+  async function boundedText(stream) {
+    if (!stream) return '';
+    const reader = stream.getReader(), chunks = []; let size = 0;
+    try {
+      while (true) {
+        const part = await reader.read(); if (part.done) break;
+        size += part.value.byteLength;
+        if (size > limits.envelope) throw new Error('Tool wire body too large');
+        chunks.push(part.value);
+      }
+      const bytes = new Uint8Array(size); let offset = 0;
+      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } finally { try { await reader.cancel(); } catch {} reader.releaseLock(); }
+  }
+  async function bodyOf(input, init) {
+    if (typeof init?.body === 'string') return parseJson(init.body);
+    if (init?.body !== undefined && init.body !== null) throw new Error('Tool wire requires JSON');
+    if (input instanceof Request) return parseJson(await boundedText(input.clone().body));
+    return null;
+  }
+  globalThis.__miraToolWireParser = Object.freeze({ boundedText, bodyOf, timing, limits, canonical, parseJson, normalizeCall, complete, createReader });
 })();

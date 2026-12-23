@@ -70,7 +70,7 @@ async function restoreCommitted(context, snapshot, existing, refitJournal) {
     qualified ??= await qualifyForRecovery(context, snapshot);
     context.check();
     let handle = context.candidateHandle?.(qualified.candidate);
-    if (!handle) { handle = await context.aliases.prepare({ transactionId: journal.transactionId, facts: qualified.facts }); context.retainRecoveryHandle?.(qualified.candidate, handle); }
+    if (!handle) { handle = await context.aliases.prepare({ signal: context.signal, transactionId: journal.transactionId, facts: qualified.facts, expectedProjector: qualified.qualification?.snapshot?.projector?.file ?? null }); context.retainRecoveryHandle?.(qualified.candidate, handle); }
     context.check();
     await context.unloadDifferentBasis(qualified.candidate);
     const preset = await context.stageCandidate(qualified.candidate, handle);
@@ -161,7 +161,7 @@ async function restorePrevious(context, journal, reason) {
     }
     await context.ensureUnloaded(snapshot.selection);
     const qualified = await qualifyForRecovery(context, snapshot);
-    const handle = await context.aliases.prepare({ transactionId: randomUUID(), facts: qualified.facts }); context.retainRecoveryHandle?.(qualified.candidate, handle);
+    const handle = await context.aliases.prepare({ signal: context.signal, transactionId: randomUUID(), facts: qualified.facts, expectedProjector: qualified.qualification?.snapshot?.projector?.file ?? null }); context.retainRecoveryHandle?.(qualified.candidate, handle);
     await context.unloadDifferentBasis(qualified.candidate);
     const preset = await context.stageCandidate(qualified.candidate, handle);
     stagedRecovery = { candidate: qualified.candidate, handle };

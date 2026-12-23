@@ -118,10 +118,13 @@ export async function validateCurrentExecution({ execution, candidate, payloadPi
   return Object.freeze({ execution: normalized, basis, qualification: Object.freeze({ ...resolved, extraGpuUpperBytes: Object.freeze([...resolved.extraGpuUpperBytes]) }) });
 }
 
+export const loadedProjector = handle => handle?.projectorPath ? handle.members.at(-1).target : null;
+
 // This is a read-only no-op predicate. The transaction owner supplies its
 // captured state/effects; this helper owns only exact execution comparison.
 export async function exactCurrentSelection(input) {
   const { operation, snapshot, evidence, ready, artifacts, payloadPid, executionQualification, check, executionForIntent, targetOnlyExecution, readJournal, observePhysical, assertOwnership, assertCatalogue, aliases, exactPi, matchesIntent, stableDevices } = input;
+  if (JSON.stringify(loadedProjector(ready?.handle)) !== JSON.stringify(evidence.projector?.file ?? null)) return false;
   if (!ready || snapshot.kind !== "valid" || !matchesIntent(snapshot.selection, { facts: evidence.facts, profile: operation.profile, selectedDeviceIds: operation.lease.selectedDeviceIds, artifactIdentity: artifacts.llama.artifactId, piArtifactIdentity: artifacts.pi.artifactId, context: operation.context, basis: "CP" }) || JSON.stringify(snapshot.selection.fitArgs) !== JSON.stringify(ready.candidate.fitArgs)) return false;
   if (snapshot.selection.v === 1 ? evidence.devices.length !== 0 || snapshot.selection.devices.length !== 0 : JSON.stringify(snapshot.selection.recovery.devices) !== JSON.stringify(stableDevices(evidence.devices))) return false;
   let expected;

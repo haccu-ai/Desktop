@@ -4,6 +4,12 @@ import { atomicReplaceFile } from "../../lib/atomic-file.mjs";
 import { exactObject, modelId, profileError } from "./profile-schema.mjs";
 
 const common = { temperature:[0,2], top_p:[0,1], frequency_penalty:[-2,2], presence_penalty:[-2,2] };
+export function advertisedDefaults(params) {
+  return Object.fromEntries(Object.entries(common).flatMap(([key,[min,max]]) => {
+    const value = params?.[key];
+    return Number.isFinite(value) && value >= min && value <= max ? [[key,value]] : [];
+  }));
+}
 const local = { ...common, top_k:[0,200,true], min_p:[0,1], repeat_penalty:[0,2], repeat_last_n:[-1,65536,true] };
 const invalid = () => { throw profileError("PROVIDER_MODEL_INPUT_INVALID"); };
 const compatible = id => typeof id === "string" && /^mira-compatible-[a-f0-9-]{36}$/.test(id);

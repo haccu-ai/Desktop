@@ -1,29 +1,8 @@
-// A capability in the OS-opened URL fragment pairs the regular browser with
-// this Web service. Subsequent personas use that same connection.
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
 import { randomBytes, randomUUID } from 'node:crypto';
 
 const text = value => ({content:[{type:'text', text:JSON.stringify(value)}]});
 const error = message => ({isError:true, content:[{type:'text', text:message}]});
-const landing = setupLink => '<!doctype html><meta charset=utf-8><title>HACCU Desktop web search</title><h1>HACCU Desktop web search</h1><p>Connecting to this browser.</p>' + setupLink;
-async function browserSetupLink(userAgent) {
-  let url;
-  if (/Firefox\//.test(userAgent)) url = '/mira-web-search.xpi';
-  else {
-    const edge = /Edg\//.test(userAgent);
-    if (!edge && !/Chrom(?:e|ium)\//.test(userAgent)) return '<p>Check that HACCU Desktop Web Search is enabled in this browser.</p>';
-    try {
-      const pins = JSON.parse(await readFile(new URL('../../../config/distribution/search-addon.json', import.meta.url), 'utf8'));
-      const id = edge ? pins.edgeStoreId : pins.chromeStoreId;
-      if (/^[a-p]{32}$/.test(id)) url = edge ? 'https://microsoftedge.microsoft.com/addons/detail/' + id : 'https://chromewebstore.google.com/detail/' + id;
-    } catch (cause) { if (cause.code !== 'ENOENT') throw cause; }
-  }
-  return url ? '<p>If this is your first search, <a target="_blank" rel="noopener noreferrer" href="' + url + '">add HACCU Desktop Web Search</a>, approve your browser’s prompt, then reload this page.</p>'
-    : '<p>This build does not yet include a store installation link for this browser.</p>';
-}
-const setupError = 'HACCU Desktop could not connect to your default browser. Check that HACCU Desktop Web Search is enabled there.';
-
 async function readResult(req, limit) {
   const chunks = [];
   let size = 0;
@@ -45,9 +24,10 @@ async function readResult(req, limit) {
 }
 
 export function createSystemBrowserSearch(session) {
+  if (typeof session?.start !== 'function') throw Error('Missing search session');
   const token = randomBytes(32).toString('hex');
   let login, loginError;
-  let active, host, starting, lastContact = 0, wake;
+  let active, host, starting, wake;
   function finish(job, result) {
     if (job.result) return;
     job.result = result;
@@ -69,23 +49,7 @@ export function createSystemBrowserSearch(session) {
       res.end(body);
     };
     if (req.headers.host !== host) return send(403);
-    if (req.method === 'GET' && req.url === '/mira-system-search') {
-      if (active && !active.claimed && !active.result) {
-        const job = active;
-        clearTimeout(job.timer);
-        job.timer = setTimeout(() => finish(job,error(setupError)),300000);
-      }
-      try { return send(200, landing(await browserSetupLink(req.headers['user-agent'] ?? '')), 'text/html; charset=utf-8'); }
-      catch { return send(503, 'HACCU Desktop could not read its browser setup information.', 'text/plain'); }
-    }
-    if (req.method === 'GET' && req.url === '/mira-web-search.xpi') {
-      try {
-        const xpi = await readFile(new URL('../../../browser/mira-web-search.xpi', import.meta.url));
-        return send(200, xpi, 'application/x-xpinstall');
-      } catch { return send(404, 'This build is missing the signed Firefox integration.', 'text/plain; charset=utf-8'); }
-    }
     if (req.method !== 'POST' || req.headers.authorization !== 'Bearer ' + token) return send(403);
-    lastContact = Date.now();
     if (req.url === '/next') {
       if (login) return send(200,'{"retire":true}');
       if (wake) return send(409);
@@ -126,7 +90,7 @@ export function createSystemBrowserSearch(session) {
     } catch { send(400); }
   });
   async function begin(fields) {
-      if (login) return error('Finish Google sign-in and close its window to continue searching.');
+      if (login) return error('Finish Google sign-in to continue searching.');
       if (active) return error('A browser search is already in progress.');
       if (!starting) starting = new Promise((resolve,reject) => {
         server.once('error',reject);
@@ -134,8 +98,8 @@ export function createSystemBrowserSearch(session) {
       });
       const job = active = {id:randomUUID(), ...fields};
       await starting;
-      job.timer = setTimeout(() => finish(job,error(session ? 'HACCU Desktop could not start its search browser.' : setupError)),20000);
-      session?.start('http://' + host + '/mira-system-search#' + token, () => {
+      job.timer = setTimeout(() => finish(job,error('HACCU Desktop could not start its search browser.')),20000);
+      session.start('http://' + host + '/#' + token, () => {
         if (active && !active.result) finish(active,error('The HACCU Desktop search browser closed before returning results.'));
       });
       wake?.();
@@ -148,6 +112,8 @@ export function createSystemBrowserSearch(session) {
     },
     async setupState() {
       if (loginError) { loginError=undefined; throw Error('Google sign-in could not finish. Please try again.'); }
+      // Never combine a pre-login marker read with a post-login idle state.
+      if (login) return {configured:false,waiting:true};
       return {configured:await session.configured(),waiting:!!login};
     },
     async skipSetup() { return session.skipSetup(); },
@@ -164,8 +130,7 @@ export function createSystemBrowserSearch(session) {
     result(id) {
       const job = requireJob(id);
       if (job.result) {clearTimeout(job.timer); active = null; return job.result;}
-      const disconnected = !session && !job.claimed && Date.now() - lastContact > 12000 && !wake;
-      return text({pending:id, ...(disconnected ? {open:'http://' + host + '/mira-system-search#' + token} : {}), challenge:!!job.challenge});
+      return text({pending:id, challenge:!!job.challenge});
     },
     async show(id) { requireJob(id).show = true; return {opening:true}; },
     async cancel(id) { finish(requireJob(id),error('Browser search cancelled.')); return {cancelled:true}; },

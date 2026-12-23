@@ -1,3 +1,4 @@
+import { listeningAnnouncement } from "./llama-listening-port.mjs";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -43,9 +44,9 @@ function observeStderrFromSpawn(stream) {
     const retained = Math.max(0, 8192 - bytes);
     bytes += chunk.length;
     if (retained) text += Buffer.from(chunk).subarray(0, retained).toString("utf8");
-    const match = /(?:^|\n)(?:\d+\.\d{2}\.\d{3}\.\d{3} I )?srv  server_on_li: listening on http:\/\/127\.0\.0\.1:([1-9][0-9]*)\r?\n/.exec(text);
+    const match = listeningAnnouncement.exec(text);
     if (match) {
-      if (Number(match[1]) > 65535) return invalidate();
+      if (match[1].startsWith("0") || Number(match[1]) > 65535) return invalidate();
       endpoint = Object.freeze({ origin: `http://127.0.0.1:${match[1]}` });
       return settle();
     }

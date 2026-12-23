@@ -9,17 +9,6 @@ using System.Windows.Forms;
 public sealed class MiraWindowOwner : IWin32Window {
     public IntPtr Handle { get; private set; }
     public MiraWindowOwner(IntPtr handle) { Handle = handle; }
-    [DllImport("user32.dll", EntryPoint="SetWindowLongPtrW", SetLastError=true)]
-    private static extern IntPtr SetWindowOwner(IntPtr child, int index, IntPtr owner);
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetWindow(IntPtr window, uint command);
-    private void OwnWindow(IntPtr child) {
-        if (child == IntPtr.Zero || Handle == IntPtr.Zero || child == Handle)
-            throw new InvalidOperationException("MIRA verification window unavailable");
-        SetWindowOwner(child, -8, Handle); // GWLP_HWNDPARENT on a top-level window sets its owner.
-        if (GetWindow(child, 4) != Handle) // GW_OWNER
-            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
-    }
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]
@@ -52,17 +41,6 @@ public sealed class MiraWindowOwner : IWin32Window {
             return true;
         }, IntPtr.Zero)) throw new InvalidOperationException("Window enumeration failed");
         return found.ToArray();
-    }
-    public void PresentWindow(IntPtr child) {
-        OwnWindow(child);
-        TransferFocus(Handle, child);
-        if (GetForegroundWindow() == Handle)
-            throw new InvalidOperationException("MIRA browser window did not receive foreground focus");
-    }
-    public void ReturnFocusFrom(IntPtr child) {
-        if (Handle == IntPtr.Zero || child == IntPtr.Zero ||
-            GetWindow(child, 4) != Handle) return;
-        TransferFocus(child, Handle);
     }
     [DllImport("user32.dll")]
     private static extern bool IsIconic(IntPtr window);
@@ -144,23 +122,8 @@ function Get-MiraWslWindow {
     if ($windows.Count -eq 1) { return $windows[0] }
 }
 function Get-MiraWindowOwner {
-    param([string]$ProfileDirectory, [switch]$Unique)
+    param([switch]$Unique)
     $window = Get-MiraWslWindow
     if ($window) { return [MiraWindowOwner]::new($window.MainWindowHandle) }
     return [MiraWindowOwner]::new([IntPtr]::Zero)
-}
-
-# All visible private browser windows are presented here once Edge has an HWND.
-function Show-MiraBrowserWindow {
-    param([Diagnostics.Process]$Process, [string]$ProfileDirectory)
-    $deadline = [DateTime]::UtcNow.AddSeconds(6)
-    do {
-        $Process.Refresh()
-        $window = $Process.MainWindowHandle
-        if ($window -ne [IntPtr]::Zero) { break }
-        Start-Sleep -Milliseconds 75
-    } while (-not $Process.HasExited -and [DateTime]::UtcNow -lt $deadline)
-    $owner = Get-MiraWindowOwner -ProfileDirectory $ProfileDirectory
-    $owner.PresentWindow($window)
-    return [pscustomobject]@{ Owner=$owner; Window=$window }
 }

@@ -15,7 +15,7 @@ export const descriptor = Object.freeze({
   provides_capabilities: ["specialist-role-intent", "required-media-preparation", "specialist-effect-admission", "specialist-artifact-validation", "auxiliary-qualification-parsing", "backup-part"],
   requires_capabilities: ["local-connected-media", "hosted-connected-media", "local-auxiliary-capacity", "model-artifact-acquisition", "provider-profile-use", "projects-artifact-lease", "pi-specialist-image-stream", "specialist-parent-context", "local-canonical-target-resolution", "hosted-canonical-target-resolution", "acceleration-status", "target-qualified-acceleration-intent", "import-recovery-status"],
   required_pi_api: ["Pi visible specialist tool and public stream API", "Pi supplied image/ASR target bindings"],
-  required_vendor_refs: ["Pi 1.10.0@23b38e60d3506a7fefc2b31db65e680f4d7a8350", "llama.cpp 1.1.1@1579b02545274244eb159d204218d8dfab37baf0", "ffmpeg 7:6.1.1-3ubuntu5 (accepted config/distribution/os-mint22.json and os-noble.json)"],
+  required_vendor_refs: ["Pi 1.11.0@968e93846beaa5c881d32ed95dd8b7be072e323f", "llama.cpp b13583@3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41", "ffmpeg 7:6.1.1-3ubuntu5 (accepted config/distribution/os-mint22.json and os-noble.json)"],
   allowed_mira_shims: ["S-APP/1"],
   owned_side_effect_families: ["specialist-job-admission", "auxiliary-media-launch", "role-intent-write", "image-preferences-write", "image-artifact-publication"],
   durable_state_owner: "mirabile owns role intent and consumes shipped qualification records", durable_namespaces: ["mirabile/roles.json", "mirabile/image-options.json"],

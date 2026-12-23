@@ -4,6 +4,10 @@ import { normalizeProfileFields, nextProfileRevision, validateProfileStore, prof
 import { replaceModelRecords, mergeDiscoveredIds } from "./model-records.mjs";
 import { confirmProfileStoreCleanup } from "./profile-store.mjs";
 
+function autoContext(details, previous) {
+  return details.contextWindow || previous?.contextWindow || 16384;
+}
+
 async function settledValues(promises) {
   const results = await Promise.allSettled(promises);
   const failure = results.find((result) => result.status === "rejected");
@@ -134,6 +138,25 @@ export function createCompatibleProfiles({ operations, readStore, writeStore, cr
       return publishReady(id, combined);
     });
   }
+  // Hints must not reserve a provider or block Save. Reject stale reads on mutation.
+  function readMetadata(id, signal, load) {
+    ready();
+    const read = operations.captureRead(), profile = requireProfile(id);
+    if (profile.disconnected || blocked.has(id)) throw profileError("PROVIDER_PROFILE_UNAVAILABLE", 409);
+    const combined = AbortSignal.any([operations.signal, ...(signal ? [signal] : [])]);
+    return operations.track((async () => {
+      combined.throwIfAborted();
+      // A list response may arrive after logout. Guard every subsequent SDK
+      // request, including pagination and native metadata, before dispatch.
+      const currentFetch = (...args) => {
+        combined.throwIfAborted(); read.assertCurrent();
+        return fetchFn(...args);
+      };
+      const result = await load(profile, combined, currentFetch);
+      combined.throwIfAborted(); read.assertCurrent();
+      return result;
+    })());
+  }
   return Object.freeze({
     activate(nextRuntime, signal) {
       operations.assertCurrent(); signal?.throwIfAborted();
@@ -200,15 +223,30 @@ export function createCompatibleProfiles({ operations, readStore, writeStore, cr
         register(id); await refreshRuntime(id, combined, revision); return publishReady(id, combined);
       });
     },
-    listChoices(id, { signal } = {}) {
-      ready();
-      const read = operations.captureRead(), profile = requireProfile(id);
-      if (profile.disconnected || blocked.has(id)) throw profileError("PROVIDER_PROFILE_UNAVAILABLE", 409);
-      const combined = AbortSignal.any([operations.signal, ...(signal ? [signal] : [])]);
-      return operations.track(observeModels({ runtime, profile, signal: combined }).then(rows => {
-        combined.throwIfAborted(); read.assertCurrent();
-        return rows.map(({ id, contextWindow }) => ({ id, contextWindow }));
-      }));
+    samplingDefaults(id, model, {signal} = {}) {
+      return readMetadata(id, signal, (profile, combined, currentFetch) => {
+        if (!profile.models.some(row => row.id === model)) throw profileError("PROVIDER_MODEL_INPUT_INVALID");
+        return observeModels({runtime, profile, fetchFn:currentFetch, defaultsFor:model,
+          signal:AbortSignal.any([combined, AbortSignal.timeout(5000)])});
+      });
+    },
+    listChoices(id, { signal, model } = {}) {
+      return readMetadata(id, signal, async (profile, combined, currentFetch) => {
+        const rows = await observeModels({runtime, profile, fetchFn:currentFetch, signal:combined});
+        combined.throwIfAborted();
+        const previous = new Map(profile.models.map(row => [row.id, row]));
+        if (model !== undefined) {
+          const match = rows.find(row => row.id === model);
+          if (!match) throw profileError("PROVIDER_MODEL_NO_LONGER_LISTED",409);
+          const details = await selectedDetails(profile, match, combined, currentFetch);
+          return [{id:model, contextWindow:details.contextWindow, autoContext:autoContext(details, previous.get(model))}];
+        }
+        return rows.map(row => ({
+          id:row.id, contextWindow:row.contextWindow,
+          autoContext:row.nativeDetails && !row.contextWindow && profile.baseUrl.endsWith("/v1")
+            ? undefined : autoContext(row, previous.get(row.id))
+        }));
+      });
     },
     chooseModel(id, body, { signal } = {}) {
       if (typeof body.model !== "string" || (body.context !== "auto" && (!Number.isSafeInteger(body.context) || body.context <= 0)))
@@ -222,7 +260,7 @@ export function createCompatibleProfiles({ operations, readStore, writeStore, cr
         const details = await selectedDetails(old, match, combined, fetchFn);
         const previous = old.models.find(model => model.id === body.model);
         const contextWindow = body.context === "auto"
-          ? details.contextWindow || previous?.contextWindow || 16384
+          ? autoContext(details, previous)
           : Math.min(body.context, details.contextWindow || body.context);
         const maxTokens = Math.min(details.maxTokens || previous?.maxTokens || 4096, contextWindow);
         const selected = { id: body.model, contextWindow, maxTokens, transcription: details.transcription === true, reasoning: details.reasoning ?? previous?.reasoning ?? false, input: details.input || previous?.input || ["text"] };

@@ -16,27 +16,7 @@
   const pathOf = input => { const url = new URL(input instanceof Request ? input.url : input, location.href); return url.origin === location.origin ? url.pathname : ''; };
   const signalOf = (input, init) => init?.signal || (input instanceof Request ? input.signal : undefined);
   const headersOf = (input, init) => { const h = new Headers(input instanceof Request ? input.headers : undefined); new Headers(init?.headers).forEach((v,k) => h.set(k,v)); return h; };
-  async function boundedText(stream) {
-    if (!stream) return '';
-    const reader = stream.getReader(), chunks = []; let size = 0;
-    try {
-      while (true) {
-        const part = await reader.read(); if (part.done) break;
-        size += part.value.byteLength;
-        if (size > parser.limits.envelope) throw new Error('Tool wire body too large');
-        chunks.push(part.value);
-      }
-      const bytes = new Uint8Array(size); let offset = 0;
-      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    } finally { try { await reader.cancel(); } catch {} reader.releaseLock(); }
-  }
-  async function bodyOf(input, init) {
-    if (typeof init?.body === 'string') return parser.parseJson(init.body);
-    if (init?.body !== undefined && init.body !== null) throw new Error('Tool wire requires JSON');
-    if (input instanceof Request) return parser.parseJson(await boundedText(input.clone().body));
-    return null;
-  }
+  const { boundedText, bodyOf } = parser;
   function schedule() {
     clearTimeout(timer); timer = undefined;
     let nearest = Infinity;
@@ -256,6 +236,7 @@
   // Stock knows the chat and call ID at permission time, but its later
   // fetch normally contains only name and arguments. Never guess by recency.
   const readIntent = new WeakMap();
+  const preparedSearches = new WeakSet();
   const safeReads = new Set(['web_search_web','documents_read_document','documents_list_documents','search_project_sources']);
   // Stock requests one permission at a time, even for same-name calls.
   // Keep only the current card identity. This grants no execution authority.
@@ -281,16 +262,26 @@
     const matches = [...runs.values()].filter(run => !run.streaming && run.browserConversationId === conversationId
       && run.calls.some(call => call.id === callId && call.name === name && !call.effect));
     if (matches.length !== 1) return null; // No permission: stock records a failed result, never a dispatch.
-    if (signal && safeReads.has(name))
-      readIntent.set(signal, {run:matches[0],call:matches[0].calls.find(c => c.id === callId && c.name === name)});
-    if (!web) return ask();
     const [run] = matches;
+    const call = run.calls.find(c => c.id === callId && c.name === name);
+    if (signal && safeReads.has(name)) readIntent.set(signal, {run,call});
+    if (!web) return ask();
     current(run,signal);
-    // The same stock "Always allow" boxes govern search and page reads.
-    // No permission traffic for the default. An explicit opt-out pauses
-    // both handoff clocks while the user considers the stock prompt.
-    const key = `server:${name}`;
-    if (JSON.parse(localStorage.getItem("LlamaUi.alwaysAllowedTools") || "[]").includes(key)) return 'once';
+    // Keep interactive sign-in in the existing human-wait phase, before
+    // stock starts its MCP request clock or a short-lived claim is minted.
+    const allowed = JSON.parse(localStorage.getItem("LlamaUi.alwaysAllowedTools") || "[]").includes(`server:${name}`);
+    const prepare = name === 'web_search_web' && globalThis.__miraPrepareGoogleSearch;
+    if (allowed && !prepare) return 'once';
+    return withWebWait(run,callId,signal,async () => {
+      const decision = allowed ? 'once' : await ask();
+      if (prepare && decision && decision !== 'deny') {
+        await prepare(run.controller.signal);
+        preparedSearches.add(call);
+      }
+      return decision;
+    });
+  };
+  async function withWebWait(run,callId,signal,action) {
     const waiting = async value => {
       const response = await raw('/_runtime/web-tool-permission', {method:'POST', signal,
         headers:{'content-type':'application/json','x-conversation-id':run.conversationId,'x-turn-token':run.token},
@@ -298,17 +289,22 @@
       if (!response.ok) throw new Error('Web permission is no longer current');
       await response.body?.cancel();
     };
-    await waiting(true);
-    const remaining = run.deadline - now();
-    run.deadline = null; schedule();
-    try { return await ask(); }
-    finally {
-      if (!run.retired) {
-        run.deadline = now() + Math.max(0, remaining); schedule();
-        await waiting(false);
-      }
-    }
-  };
+    const cleanup = attachAbort(run,signal);
+    try {
+      await waiting(true);
+      current(run,signal);
+      const remaining = run.deadline - now();
+      run.deadline = null; schedule();
+      const result = await action();
+      current(run,signal);
+      await waiting(false);
+      run.deadline = now() + Math.max(0, remaining); schedule();
+      return result;
+    } catch (error) {
+      retire(run,'browser_abort');
+      throw error;
+    } finally { cleanup(); }
+  }
   window.fetch = observedFetch;
   globalThis.__miraToolWireInstall = Object.freeze({ finish(observer) {
     if (finished) throw new Error('Tool wire installed twice'); finished = true;
@@ -400,7 +396,9 @@
       headers.delete('x-mira-tool-recovery');
       headers.set('content-type','application/json');headers.set('x-conversation-id',run.conversationId);headers.set('x-turn-token',run.token);
       try {
-        if (name === 'web_search_web') await globalThis.__miraPrepareGoogleSearch?.(signal);
+        if (name === 'web_search_web' && !preparedSearches.has(selected) && globalThis.__miraPrepareGoogleSearch) {
+          await withWebWait(run,selected.id,signal,()=>globalThis.__miraPrepareGoogleSearch(signal));
+        }
         current(run,signal);
         const claimed = await raw('/_runtime/tool-claims',{method:'POST',headers,body:JSON.stringify({name,arguments:args}),signal});
         if (!claimed.ok) { try { await claimed.body?.cancel(); } catch {} throw new Error('Tool claim rejected'); }

@@ -11,8 +11,8 @@ every variant. The original package licences remain in effect.
   4. Runtime library and data notices
   5. Apache License, Version 2.0
 
-The @earendil-works/pi-tui 1.10.0 native adapters are covered by the
-Pi MIT notice (pi-1.10.0-LICENSE).
+The @earendil-works/pi-tui 1.11.0 native adapters are covered by the
+Pi MIT notice (pi-1.11.0-LICENSE).
 
 1. Tesseract.js-core 7.0.0
 --------------------------

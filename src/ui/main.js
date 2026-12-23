@@ -154,9 +154,9 @@ export async function start(dependencies) {
     threadReports.className = "mira-page__shell local-ui-report-pane";
     threadReportsPage.append(threadReports);
     const projectReports = projectDialog.querySelector('[data-project-target="reports"]');
-    const review = projectReviewData({api,readThreadSnapshot,allThreadRecords,threadProjectIds,projectDialog,
+    const review = projectReviewData({shareReader:(...args)=>reportSession.shareReader(...args),api,readThreadSnapshot,allThreadRecords,threadProjectIds,projectDialog,
       currentProject:projectsUi.current, openConversation:(...args)=>openConversationId(...args),
-      openExportFormat:(...args)=>exportsUi.openExportFormat(...args),selectSection:(...args)=>selectProjectSection(...args),
+      selectSection:(...args)=>selectProjectSection(...args),
       showAppMessage:message=>showAppMessage(message)});
     const {reportSession, openReport, exportFormatDialog, archiveDialog, selectionBar} = mountReportExports({
       ...review, personas:()=>personasUi.list().map(({id,title,revision})=>({id,name:title,revision})), ui, uiHtml, createHouseSelect, userProjects, api, projectReports, readThreadSnapshot, allThreadRecords, threadProjectIds,

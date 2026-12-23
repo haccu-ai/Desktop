@@ -29,7 +29,7 @@ export const descriptor = Object.freeze({
   provides_capabilities: ["project-access-and-visibility", "source-index-and-retrieval", "document-permit-and-replay", "artifact-and-export-ownership", "projects-artifact-lease", "embedding-use", "project-import-write", "archive-resolution", "attachment-extraction", "backup-part"],
   requires_capabilities: ["model-artifact-acquisition", "local-embedding-capacity", "host-permit", "signed-document-operation", "specialist-artifact-validation", "project-run-and-invalidation", "scoped-native-child"],
   required_pi_api: ["Pi visible tool calls and scoped context contribution"],
-  required_vendor_refs: ["Pi 1.10.0@23b38e60d3506a7fefc2b31db65e680f4d7a8350", "llama.cpp 1.1.1@1579b02545274244eb159d204218d8dfab37baf0"],
+  required_vendor_refs: ["Pi 1.11.0@968e93846beaa5c881d32ed95dd8b7be072e323f", "llama.cpp b13583@3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41"],
   allowed_mira_shims: ["S-APP/1", "S-UI-HOST/1"],
   owned_side_effect_families: ["project/source-state-write", "index-and-retrieval", "document-replay-claims", "artifact-and-export-publication", "search-setup-decision-write"],
   durable_state_owner: "projects-rag owns project/source/privacy/lease and replay intent, Pi owns transcript and agent loop",

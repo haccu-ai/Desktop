@@ -1,3 +1,4 @@
+import { assertPlannedProjector } from "./projector-fit.mjs";
 import { findModelProjector } from "./model-companion.mjs";
 import fs from "node:fs/promises";
 import { constants } from "node:fs";
@@ -123,7 +124,18 @@ export function createModelPathAliases({ uid, directoryIdentityDigest, vendorPro
     for (const record of stale) await removeRecord(record);
     initialized = true;
   }
-  async function prepareSet({ transactionId, facts }) {
+  const resolveProjector = async (facts, signal) => {
+    signal?.throwIfAborted();
+    const path = await vendorProjector?.(facts.canonicalFile, signal);
+    signal?.throwIfAborted();
+    const result = await findModelProjector(facts, fsOps, path);
+    signal?.throwIfAborted();
+    return result;
+  };
+  async function prepareSet({ transactionId, facts, expectedProjector, signal }) {
+    // A text-only qualification deliberately omits even a present but rejected file.
+    const projector = expectedProjector === null ? null : await resolveProjector(facts, signal);
+    assertPlannedProjector(expectedProjector, projector);
     if (!uuid.test(transactionId) || !facts || !Array.isArray(facts.members) || facts.members.length < 1 || facts.members.length > 1024 || facts.canonicalFile !== facts.members[0]?.path) ambiguous();
     for (const member of facts.members) if (!isAbsolute(member.path) || member.path.includes("\0")) ambiguous();
     await checkedRoot();
@@ -147,7 +159,6 @@ export function createModelPathAliases({ uid, directoryIdentityDigest, vendorPro
       throw error;
     }
     const names = leafNames(facts.members.length);
-    const projector = await findModelProjector(facts, fsOps, await vendorProjector?.(facts.canonicalFile));
     const targets = [...facts.members];
     if (projector) { names.push("mmproj.gguf"); targets.push(projector); }
     for (let i = 0; i < names.length; i++) {
@@ -184,6 +195,7 @@ export function createModelPathAliases({ uid, directoryIdentityDigest, vendorPro
       if (retired) return Promise.reject(new Error("LOCAL_MODEL_ALIASES_UNAVAILABLE"));
       initialization ??= initializeRoot(); return initialization;
     },
+    resolveProjector,
     prepare(input) { return operation(() => prepareSet(input)); },
     validate(handle, facts) { return operation(async () => {
       const record = owned(handle); await preflight(record, true);

@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import product from "../../../config/product.json" with { type: "json" };
 
 const BODY_LIMIT = 5 * 1024 * 1024, HEADER_LIMIT = 16384, TIMEOUT = 20000;
 const fail = (code) => { const error = new Error(code); error.code = code; throw error; };
@@ -68,7 +69,7 @@ export function createPublicRequest({ lookup, request, ipaddr, now = performance
       const done = (error, value) => { if (settled) return; settled = true; clearTimeout(timer); if (signal) signal.removeEventListener("abort", onAbort); error ? reject(error) : resolve(value); };
       const onAbort = () => { if (!settled && client) client.destroy(abortedError(signal)); };
       client = request(url, { method: "GET", agent: false, autoSelectFamily: false, maxHeaderSize: HEADER_LIMIT,
-        headers: { "user-agent": "HACCU-Desktop/0.1.1", accept: "text/html,application/xhtml+xml,application/json;q=0.8,*/*;q=0.5", "accept-encoding": "identity" },
+        headers: { "user-agent": `HACCU-Desktop/${product.version}`, accept: "text/html,application/xhtml+xml,application/json;q=0.8,*/*;q=0.5", "accept-encoding": "identity" },
         lookup(hostname, options, callback) { callback(null, selected.address, selected.family); }, signal }, (response) => {
         if (response.statusCode >= 300 && response.statusCode < 400) {
           response.destroy(); return done(null, { status: response.statusCode, headers: response.headers, bytes: Buffer.alloc(0), url });

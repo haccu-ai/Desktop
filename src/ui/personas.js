@@ -2,7 +2,7 @@ import { checkPersonaModels } from "./persona-reconnect.js";
 import { annotateHeading } from "./annotation-hosts.js";
 import { sourcePanelMarkup, createSourcePanel } from "./source-panel.js";
 import { buildStatus } from "./control-status.js";
-import { styleForm } from "./control-form.js";
+import { creationFields, styleForm } from "./control-form.js";
 import { textFieldMarkup, descriptionFieldMarkup, buttonMarkup, mountEditorSettingsButton } from "./style-central.js";
 import { workspaceHeading, wireManagementTitleMenu } from "./management-title-menu.js";
 import { createSpeakerBudgets } from "./speaker-budgets.js";
@@ -106,6 +106,7 @@ export function createPersonaPresentation({ openMessageDialog, savedWorkspace, s
       if (ticket === generation) { trigger.disabled = false; menu.removeAttribute("aria-busy"); }
     }
   };
+  const required = creationFields(form, ui);
   addDescriptionGuide(form.elements.instructions,ui,"persona");
   const redraw = observePersonaReplies(state.list, ui);
   const field = document.createElement("div");
@@ -136,6 +137,7 @@ export function createPersonaPresentation({ openMessageDialog, savedWorkspace, s
     clearTimeout(clearFeedback); feedback.textContent = ""; saveButton.hidden = false;
     colour.set(personaColour(persona || {id:String(state.list().length)}));
     saveButton.textContent = ui("common.save");
+    required.reset();
     form.dataset.new = String(!persona);
     form.elements.id.value = persona?.id || "";
     const select = form.elements.modelBinding;
@@ -214,7 +216,7 @@ export function createPersonaPresentation({ openMessageDialog, savedWorkspace, s
     form.addEventListener("input", () => { clearTimeout(clearFeedback); feedback.textContent = ""; saveButton.hidden = false; });
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (saveButton.disabled) return;
+      if (saveButton.disabled || (!form.elements.id.value && !required.validate())) return;
       if (!form.elements.instructions.value.trim() && selectCurrent) {
         selectCurrent("instructions");
         form.elements.instructions.focus();
@@ -254,7 +256,7 @@ export function createPersonaEditorSurface(uiHtml, ui) {
           <form class="mira-form__panel mira-form--new local-ui-create-form local-ui-persona-form" novalidate>
             <input type="hidden" name="id">
             <label><span>${uiHtml("persona.title")}<span class="mira-field__required" aria-hidden="true">*</span></span>${textFieldMarkup({placeholder:ui("persona.titlePlaceholder")}, {"name":"title","maxlength":"80","required":""})}</label>
-            ${descriptionFieldMarkup({id:"local-ui-persona-description", label:uiHtml("persona.instructions"), required:true, options:{placeholder:ui("persona.instructionsPlaceholder")}, attributes:{name:"instructions", maxlength:"20000", required:"", rows:"12"}})}
+            ${descriptionFieldMarkup({id:"local-ui-persona-description", label:uiHtml("persona.instructions"), required:true, options:{placeholder:ui("persona.instructionsPlaceholder")}, attributes:{name:"instructions", maxlength:"20000", rows:"12"}})}
             ${sourcePanelMarkup({prefix:"persona", ui, uiHtml})}
             ${buildStatus({className:"local-ui-persona-error", tone:"error", collapse:true}).outerHTML}
             <div class="mira-dialog-actions mira-action-row local-ui-create-actions">${buttonMarkup(uiHtml("common.cancel"), {variant:"cancel"})}${buttonMarkup(uiHtml("common.save"), {variant:"save", type:"submit"})}</div>

@@ -37,7 +37,7 @@ export function textFieldMarkup(options, attributes) {
 // One description box for every creation form; the guide button mounts in the heading row.
 export function descriptionFieldMarkup({ id, label, required = false, options = {}, attributes = {} }) {
   const mark = required ? '<span class="mira-field__required" aria-hidden="true">*</span>' : "";
-  const field = textFieldMarkup({ ...options, multiline: true }, { id, ...attributes });
+  const field = textFieldMarkup({ ...options, multiline: true }, { id, ...(required ? {required:""} : {}), ...attributes });
   return `<div class="mira-form__field"><div class="mira-heading--with-meta"><label for="${id}">${label}${mark}</label></div>${field}</div>`;
 }
 

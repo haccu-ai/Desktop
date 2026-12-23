@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, lstat, realpath, readdir } from 'node:fs/promises';
-import { join, isAbsolute } from 'node:path';
+import { join } from 'node:path';
 import { createAuxiliaryMarkerOps } from './auxiliary-markers.mjs';
 import { readAuxiliarySupervisorProtocol } from './auxiliary-supervisor.mjs';
 import { closeControlInput } from './app-child-transport.mjs';
@@ -50,13 +50,7 @@ export async function createSearchBrowserProcess({ dataRoot, supervisor, worker 
   });
 }
 
-export const searchBrowserStorageRoot = (browserRoot, windowsHost, windowsDataRoot) => {
-  if (!windowsHost) return browserRoot;
-  if (!isAbsolute(windowsDataRoot || '')) throw Error('MIRA_SEARCH_BROWSER_DATA_ROOT_INVALID');
-  return join(windowsDataRoot, 'web-browser', createHash('sha256').update(browserRoot).digest('hex'));
-};
-
-export async function assertSearchBrowserSettled(dataRoot, { final = false, windowsHost, windowsDataRoot } = {}) {
+export async function assertSearchBrowserSettled(dataRoot, { final = false } = {}) {
   const path = join(dataRoot, 'web-browser', 'auxiliary-containment');
   const deadline = Date.now() + 12000;
   for (;;) {
@@ -65,7 +59,7 @@ export async function assertSearchBrowserSettled(dataRoot, { final = false, wind
       if (!stat.isDirectory() || stat.isSymbolicLink()) throw Error('MIRA_SEARCH_BROWSER_CLEANUP_DEBT');
       if (!(await readdir(path)).length) {
         if (final) {
-          const storage = searchBrowserStorageRoot(join(dataRoot, 'web-browser'), windowsHost, windowsDataRoot);
+          const storage = join(dataRoot, 'web-browser');
           if ((await readdir(storage)).some(name => /^request-/.test(name))) throw Error('MIRA_SEARCH_BROWSER_CLEANUP_DEBT');
         }
         return;

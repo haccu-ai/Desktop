@@ -146,13 +146,13 @@ export function createDialogs({ messageDialog, ui, sourceFiletypeList, sourceRem
   messageDialog.addEventListener("cancel", (event) => {
     event.preventDefault();
     const setup = messageDialog.dataset.variant === "first-run-model-setup";
-    close(false);
+    close();
     if (setup) openModelProvidersPage();
   });
-  const openMessageDialog = ({ content, confirmLabel = "", cancelLabel = "", rememberRemoval = false, variant = "default", actions = true, signal }) => {
-    if (resolveDialog) close(false);
+  const openMessageDialog = ({ content, confirmLabel = "", cancelLabel = "", rememberRemoval = false, variant = "default", actions = true, signal, distinguishDismiss = false }) => {
+    if (resolveDialog) close();
     messageDialog.dataset.variant = variant;
-    setDialogSize(messageDialog, variant === "first-run-model-setup" ? "setup" : "compact");
+    setDialogSize(messageDialog, variant === "first-run-model-setup" || variant === "setup" ? "setup" : "compact");
     messageDialog.querySelector(".local-ui-message-dialog-message").replaceChildren(...content);
     const remember = messageDialog.querySelector(".local-ui-message-dialog-remember");
     remember.hidden = !rememberRemoval;
@@ -169,7 +169,7 @@ export function createDialogs({ messageDialog, ui, sourceFiletypeList, sourceRem
     signal?.addEventListener("abort", abort, { once: true }); if (signal?.aborted) abort();
     return outcome.then((accepted) => {
       if (accepted && rememberRemoval && remember.querySelector("input").checked) localStorage.setItem(typeof rememberRemoval === "string" ? rememberRemoval : sourceRemoveConfirmationStorageKey, "true");
-      return accepted;
+      return distinguishDismiss ? accepted : (accepted ?? false);
     }).finally(() => signal?.removeEventListener("abort", abort));
   };
   const showInvalidSourceDialog = () => {
@@ -190,7 +190,14 @@ export function createDialogs({ messageDialog, ui, sourceFiletypeList, sourceRem
     const item = document.createElement("p"); const strong = document.createElement("strong"); strong.textContent = name; item.append(strong, "?");
     return openMessageDialog({ content: [question, item], confirmLabel: ui("common.delete"), variant: "delete" });
   };
-  const showAppMessage = (text, { confirmLabel = "", cancelLabel = "", variant = "default", signal } = {}) => { const message = document.createElement("p"); message.textContent = String(text); return openMessageDialog({ content: [message], confirmLabel, cancelLabel, variant, signal }); };
+  const showAppMessage = (text, { confirmLabel = "", cancelLabel = "", variant = "default", signal, distinguishDismiss } = {}) => {
+    const content = (Array.isArray(text) ? text : [text]).map(paragraph => {
+      const message = document.createElement("p");
+      message.textContent = String(paragraph);
+      return message;
+    });
+    return openMessageDialog({ content, confirmLabel, cancelLabel, variant, signal, distinguishDismiss });
+  };
   const confirmFullAccess = () => {
     const explanation = document.createElement("p"); explanation.textContent = ui("access.fullWarning");
     const question = document.createElement("p"); const strong = document.createElement("strong"); strong.textContent = ui("access.continueQuestion"); question.append(strong);

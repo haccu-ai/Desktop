@@ -31,7 +31,7 @@ export function buildCycleBFitArguments({ facts, profile, devices, selectedDevic
 export const parseCycleBFitOutput = parseNativeFitOutput;
 
 export async function assertCycleBFitInputsCurrent({ facts, profile, devices, selectedDeviceIds, runFacts, payloadPid, signal, intent = { basis: "LEGACY" }, capacity, token, qualification, stage = "COHERENCE" } = {}) {
-  if (intent?.basis === "CP") return capacity.recheck({ qualification, facts, devices, selectedDeviceIds, context: intent.context, basis: "CP", stage, signal, token });
+  if (intent?.basis === "CP") return capacity.recheck({ expectedProjector: intent.expectedProjector, qualification, facts, devices, selectedDeviceIds, context: intent.context, basis: "CP", stage, signal, token });
   const { sameLiveFileFacts } = await import("./selection-state.mjs");
   const freshFacts = await inspectCycleAModel(facts.canonicalFile, { runFacts, signal });
   if (!sameLiveFileFacts(freshFacts, facts)) throw new Error("PHASE3_CYCLE_A_FILE_DRIFT");
@@ -48,7 +48,7 @@ export async function assertCycleBFitInputsCurrent({ facts, profile, devices, se
 }
 
 export async function fitCycleBSelection({ facts, profile, devices, selectedDeviceIds, runFit, runFacts, payloadPid, signal, intent = { basis: "LEGACY" }, capacity, token } = {}) {
-  if (intent?.basis === "CP") return capacity.qualifyExact({ reuseFit: intent.reuseFit, facts, devices, selectedDeviceIds, context: intent.context, stored: intent.stored === true, signal, token });
+  if (intent?.basis === "CP") return capacity.qualifyExact({ expectedProjector: intent.expectedProjector, reuseFit: intent.reuseFit, facts, devices, selectedDeviceIds, context: intent.context, stored: intent.stored === true, signal, token });
   const freshDevices = await readCycleADevices({ runFacts, signal });
   const before = selectedDevices(devices, selectedDeviceIds), selected = selectedDevices(freshDevices, selectedDeviceIds);
   if (before.some((device, index) => device.name !== selected[index].name || device.totalBytes !== selected[index].totalBytes)) throw new Error("gpu_environment_changed");

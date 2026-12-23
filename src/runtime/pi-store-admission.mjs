@@ -19,6 +19,7 @@ import { atomicReplaceFile } from "../lib/atomic-file.mjs";
 const PI_ADMISSION_SCHEMA = "mira-pi-version-admission-v1";
 const PI_ADMISSION_STATES = Object.freeze({ PREPARED: "PREPARED", NEW_RUNTIME_MAY_HAVE_WRITTEN: "NEW_RUNTIME_MAY_HAVE_WRITTEN" });
 const PI_LEGACY_ARTIFACT_ID = "988c1ab01bb1bbf69c1f6f9dc0bc9658e092e6156b836ff033505fea6a450704";
+const PI_78B_ARTIFACT_ID = "cc20f03f7989013210a4b518be8d29a97c55348b4f9dae23c5de4597a4a05c29";
 const PI_PREVIOUS_ARTIFACT_ID = "896a9dd2b616c12a7270aee66a16b9af3cbe11c19b2788a0b74710308d8ca336";
 const PI_1_10_ORIGINAL_ID = "6f331b758ba1a64be76ff017d322e3935ebb228148eedb020ebef2b8640d0fa0";
 const PI_1_8_ARTIFACT_ID = "36920c6a221034ac9555808c20dd136970b404e6f0431de96f041f7fbf95a39b";
@@ -76,7 +77,7 @@ export async function resolvePiStoreAdmission({ dataRoot, verifiedPi, app, signa
   // Current NEW source must honor S-DIST's selected payload. A cached old
   // package is evidence, never authority to downgrade this source/runtime.
   const newId = verifiedPi.artifactId;
-  const predecessors = [PI_PREVIOUS_ARTIFACT_ID, PI_1_10_ORIGINAL_ID, PI_1_8_ARTIFACT_ID, PI_1_5_ARTIFACT_ID];
+  const predecessors = [PI_78B_ARTIFACT_ID, PI_PREVIOUS_ARTIFACT_ID, PI_1_10_ORIGINAL_ID, PI_1_8_ARTIFACT_ID, PI_1_5_ARTIFACT_ID];
   if (newId === PI_LEGACY_ARTIFACT_ID || predecessors.includes(newId)) throw admissionError("MIRA_PI_DOWNGRADE_UNSAFE");
   const quiescence = incarnationQuiescenceEvidence(app);
   if (!quiescence.acquired || quiescence.phase !== "ACTIVE" || !quiescence.ownedWriter || quiescence.dead || quiescence.stopping)

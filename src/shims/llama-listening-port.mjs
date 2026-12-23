@@ -1,3 +1,7 @@
+// Accept the two exact vendor spellings, but never resolve the printed host.
+// Both consumers connect exclusively to the configured numeric loopback.
+export const listeningAnnouncement = /(?:^|\n)(?:\d+\.\d{2}\.\d{3}\.\d{3} I )?srv  server_on_li: listening on http:\/\/(?:127\.0\.0\.1|localhost):([0-9]+)\r?\n/;
+
 // S-APP child-stream bridge: llama owns socket allocation and keeps the bound socket.
 // Pinned llama-server public startup announcement: server_on_listening
 // emits "listening on %s" through the twelve-character SRV_INF prefix, i.e.
@@ -28,10 +32,10 @@ export function observeLlamaListeningPort(child, signal, { timeoutMs = 15000 } =
       if (buffer.length > 8192) { buffer = ""; discard = true; }
       if (!complete) continue;
       if (!discard) {
-        const match = /^(?:\d+\.\d{2}\.\d{3}\.\d{3} I )?srv  server_on_li: listening on http:\/\/127\.0\.0\.1:([0-9]+)\r?\n$/.exec(buffer);
+        const match = listeningAnnouncement.exec(buffer);
         if (match) {
           const port = Number(match[1]);
-          if (!Number.isInteger(port) || port < 1 || port > 65535) return finish(unavailable());
+          if (match[1].startsWith("0") || !Number.isInteger(port) || port < 1 || port > 65535) return finish(unavailable());
           return finish(undefined, port);
         }
       }

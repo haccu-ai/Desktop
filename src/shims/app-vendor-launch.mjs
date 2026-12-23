@@ -71,12 +71,14 @@ export function runCycleAModelFacts({
     !Array.isArray(args) ||
     !(
       (args.length === 1 && args[0] === "devices") ||
+      (args.length === 4 && args[0] === "projector" && typeof args[3] === "string" && isAbsolute(args[3]) && typeof args[1] === "string" && isAbsolute(args[1]) && typeof args[2] === "string" && /^[A-Za-z0-9_.:-]+$/.test(args[2])) ||
       (args.length === 2 && args[0] === "model" && typeof args[1] === "string")
     )
   )
     throw new Error("PHASE3_CYCLE_A_HELPER_MISSING");
   const executable = join(dirname(binary), "mira-cycle-a-facts");
-  return runCycleAChild(executable, args, { timeout: 60000, signal, context: context(executable) });
+  return runCycleAChild(executable, args, { timeout: 60000, signal, context: context(executable),
+    ...(args[0] === "projector" && { successExitCodes: [0, 3], includeExitCode: true }) });
 }
 
 export function runCycleBFit({ binary, args, signal, runCycleAChild, context } = {}) {

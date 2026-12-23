@@ -84,6 +84,7 @@ export function createSettingsShell({ preferences, pages, alignFooter, requestRe
   };
   const afterBootstrapFrame = (callback) => requestAnimationFrame(() => requestAnimationFrame(callback));
 
+  const currentSettingsRoute = () => location.hash.match(/^#\/settings\/([^/?#]+)/)?.[1];
   function currentPageContent(route) {
     if (location.hash !== `#/settings/${route}`) return null;
     const pageHeading = [...document.querySelectorAll("h3")].find((heading) => {
@@ -206,7 +207,7 @@ export function createSettingsShell({ preferences, pages, alignFooter, requestRe
   // Stock Settings DOM recognition and presentation belong to the Settings shell.
   function reconcileStockPresentation({ settingsCompactWidth, attachSecretToggle, modelSelector, chatImport }) {
     if (location.hash === "#/settings/sampling-penalties") return followRoute(bootstrapRoute);
-    const settingsRoute = location.hash.match(/^#\/settings\/([^/?#]+)/)?.[1];
+    const settingsRoute = currentSettingsRoute();
     const settingsContent = settingsRoute ? currentPageContent(settingsRoute) : null;
     const settingsGrid = settingsContent?.parentElement || null;
     const settingsPage = settingsGrid?.parentElement || null;
@@ -251,7 +252,13 @@ export function createSettingsShell({ preferences, pages, alignFooter, requestRe
 
   function installStockPersistence() {
     const persistInput = event => {
-      if (event.target?.closest?.('[data-local-ui-right-pane-scroll="true"]')) persistStockControl(event.target);
+      // Stock fields may accept input before the presentation pass enrols the pane.
+      const control = event.target;
+      if (!control?.closest?.('[data-local-ui-right-pane-scroll="true"]')) {
+        const route = currentSettingsRoute();
+        if (!route || !currentPageContent(route)?.contains(control)) return;
+      }
+      persistStockControl(control);
     };
     document.addEventListener("input", persistInput);
     document.addEventListener("change", persistInput);

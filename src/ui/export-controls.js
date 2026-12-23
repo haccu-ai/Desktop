@@ -186,10 +186,15 @@ export function createExportSurfaces(uiHtml, createHouseSelect, ui) {
       </div>
   `;
 
-  const selectionBar = document.createElement("section");
-  selectionBar.className = "mira-toolbar";
+  const selectionBar = createSelectionBar(uiHtml);
   selectionBar.id = "local-ui-export-selection-bar";
   selectionBar.hidden = true;
+  return {exportFormatDialog, archiveDialog, selectionBar};
+}
+
+export function createSelectionBar(uiHtml) {
+  const selectionBar = document.createElement("section");
+  selectionBar.className = "mira-toolbar";
   const groups = [["user","prompts"], ["assistant","responses"], ["none","none"]];
   const checkboxes = groups.map(([value,key]) => {
     const box = buildChoice({type:"checkbox",surface:"native",className:"mira-choice--compact",
@@ -202,7 +207,7 @@ export function createExportSurfaces(uiHtml, createHouseSelect, ui) {
       <span class="mira-toolbar__count">(<span class="local-ui-export-selected-count">0</span> ${uiHtml("export.selected")})</span>
     </div>
     <div>${buttonMarkup(uiHtml("common.cancel"), {variant:"exportCancel"})}${buttonMarkup("Save/Share", {variant:"action",attributes:{"data-share-originals":"true"}})}${buttonMarkup(uiHtml("export.exportSelected"), {variant:"exportSelection"})}</div>`;
-  return {exportFormatDialog, archiveDialog, selectionBar};
+  return selectionBar;
 }
 
 export function createExportButton(ui) {

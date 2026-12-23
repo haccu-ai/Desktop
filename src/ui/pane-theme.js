@@ -64,6 +64,9 @@ export function paneThemes(ui, shellBar) {
   }
 
   // The vendor owns the navigation state and the original button's event handler.
+  const leading = document.createElement("div");
+  leading.className = "mira-menubar__leading";
+  shellBar.prepend(leading);
   const navigation = buildButton("",{variant:"icon",className:"mira-menubar__navigation"});
   navigation.addEventListener("click",()=>document.querySelector("#mira-sidebar .local-ui-sidebar-navigation-button")?.click());
 
@@ -93,7 +96,9 @@ export function paneThemes(ui, shellBar) {
     const centre = apply("centre",pages);
 
     const focused = document.activeElement;
-    const wanted = [left,navigation,centre,right,collapse].filter(Boolean);
+    const collapsed = state === "collapsed";
+    if (collapsed && navigation.parentElement !== leading) leading.append(navigation);
+    const wanted = [left,!collapsed && navigation,centre,right,collapse].filter(Boolean);
     wanted.forEach((node,index) => { if (slot.children[index] !== node) slot.insertBefore(node,slot.children[index] || null); });
     if (focused && focused !== document.activeElement && focused.isConnected) focused.focus({preventScroll:true});
 

@@ -8,14 +8,36 @@ body.local-ui-reading .chat-screen {max-width:calc((100vw - var(--mira-content-l
   overflow:hidden;
 }
 .local-ui-reader-pane[hidden],.local-ui-reader-toggle[hidden], [data-reader-editor]:empty {display:none}
-.local-ui-reader-shell {height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);align-content:stretch}
+.local-ui-reader-shell {height:100%;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);align-content:stretch}
 .local-ui-reader-heading,.local-ui-reader-tools,.local-ui-reader-toolbar,.local-ui-reader-footer {display:flex;align-items:center;flex-wrap:wrap}
 .local-ui-reader-title,.local-ui-reader-status {flex:1;min-width:0;overflow-wrap:anywhere}
 .local-ui-reader-body {min-height:0;overflow:auto;overflow-wrap:anywhere}
 .local-ui-reader-document p,.local-ui-reader-passage p {white-space:pre-wrap}
 .local-ui-reader-footer[hidden],.local-ui-reader-toolbar[hidden] {display:none}
-.local-ui-reader-body {grid-row:3}
-.local-ui-reader-footer {grid-row:4}
+.local-ui-reader-shell>.local-ui-reader-open-link {
+  grid-row:3;
+  justify-self:end;
+  margin-block:var(--mira-gap-form-actions);
+}
+.local-ui-reader-body {grid-row:4}
+.local-ui-reader-tools {color:var(--mira-color-text-muted)}
+.local-ui-reader-tools.mira-annotation__pair {gap:0}
+.local-ui-reader-footer:has(.mira-toolbar) {
+  height:auto;
+  min-height:0;
+  max-height:40vh;
+  overflow:auto;
+  padding-inline-end:0;
+  padding-block-end:var(--mira-gap-form-actions);
+  flex-direction:column;
+  flex-wrap:nowrap;
+  align-items:stretch;
+  justify-content:flex-start;
+}
+.local-ui-reader-footer>.mira-toolbar {flex:none}
+.local-ui-reader-footer .local-ui-reader-matchnav {align-self:center}
+.local-ui-reader-footer .local-ui-reader-matchnav button svg {display:block}
+.local-ui-reader-footer {grid-row:5}
 body > .local-ui-reader-toggle {position:fixed;top:0;right:8px;z-index:var(--mira-z-tooltip)}
 [data-reader-editor] {flex-basis:100%}
 .local-ui-reader-document--pdf,.local-ui-reader-document iframe {height:100%;width:100%;display:block}

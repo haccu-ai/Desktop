@@ -8,10 +8,10 @@ const fail = (code) => { const error = new Error(code); error.code = code; throw
 const isString = (value) => typeof value === "string" && value.length > 0;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const plainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
-const FILE_KINDS = Object.freeze({ "conversation-export": "export", "archive-export": "archive-export", "source-open": "source-open", "source-email": "source-email", "attachment-extraction": "attachment-extraction", "vendor-login": "vendor-login", "system-search": "system-search", "backup-export": "backup-export", "chat-import-guide": "chat-import-guide" });
+const FILE_KINDS = Object.freeze({ "conversation-export": "export", "archive-export": "archive-export", "source-open": "source-open", "source-email": "source-email", "attachment-extraction": "attachment-extraction", "vendor-login": "vendor-login", "backup-export": "backup-export", "chat-import-guide": "chat-import-guide" });
 
 // getProjectsRag / getChatImport / getImportGuide are late-bound readers; each returns the owner or a falsy value until bound.
-export function createFileActionAdapter({ dataRoot, controlRoots, searchAction, getProjectsRag, getChatImport, getImportGuide } = {}) {
+export function createFileActionAdapter({ dataRoot, controlRoots, getProjectsRag, getChatImport, getImportGuide } = {}) {
   const assertFileAction = (action, binding = {}) => {
     if (action?.kind === "source-location") {
       const ref = getProjectsRag()?.exports.locationRef(action);
@@ -21,7 +21,6 @@ export function createFileActionAdapter({ dataRoot, controlRoots, searchAction, 
     const ownerKind = FILE_KINDS[action?.kind];
     if (!ownerKind || !action.signal || typeof action.assertCurrent !== "function" || typeof action.markCleanupDebt !== "function" || !plainObject(binding)) fail("MIRA_FILE_ACTION_INVALID");
     const fields = Object.keys(binding).sort().join(",");
-    if (ownerKind === "system-search" && (action !== searchAction || fields !== "url" || !/^http:\/\/127\.0\.0\.1:[0-9]+\/mira-system-search#[a-f0-9]{64}$/.test(binding.url))) fail("MIRA_FILE_ACTION_INVALID");
     if (ownerKind === "vendor-login" && (fields !== "url" || !isString(binding.url))) fail("MIRA_FILE_ACTION_INVALID");
     // The import's guide links: its fixed addresses and recognised manifests' links only (D18, D19).
     if (ownerKind === "chat-import-guide" && (fields !== "url" || !isString(binding.url) || !getImportGuide()?.allowed(binding.url))) fail("MIRA_FILE_ACTION_INVALID");

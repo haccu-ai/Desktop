@@ -2,7 +2,7 @@ import { styleActionButton } from "./control-button.js";
 import { annotateHeading } from "./annotation-hosts.js";
 import { buildList, prependBulkChoice } from "./control-list.js";
 import { buildStatus } from "./control-status.js";
-import { styleForm } from "./control-form.js";
+import { creationFields, styleForm } from "./control-form.js";
 import { headingMarkup } from "./control-heading.js";
 import { sourcePanelMarkup, createSourcePanel } from "./source-panel.js";
 import { textFieldMarkup, descriptionFieldMarkup, buttonMarkup, buildButton, buildListRow, mountEditorSettingsButton } from "./style-central.js";
@@ -64,6 +64,7 @@ export function createKnowledge({ api, ui, uiHtml, form, dialog, sources, savedW
     }
   });
   const loadSources = () => sourcePanel.refresh();
+  const required = creationFields(form, ui);
   addDescriptionGuide(form.elements.description, ui, () => form.elements.kind.value === "libraries" ? "library" : "portfolio");
   let active = null;
   function renderOpenList(kind, group) {
@@ -79,6 +80,9 @@ export function createKnowledge({ api, ui, uiHtml, form, dialog, sources, savedW
   }
   function renderEditor(kind, group = null, section = null) {
     sourcePanel.reset();
+    required.reset();
+    form.elements.description.required = !group;
+    form.elements.description.labels[0].querySelector(".mira-field__required").hidden = Boolean(group);
     form.elements.kind.value = kind; form.elements.id.value = group?.id || ""; form.elements.name.value = group?.name || ""; form.elements.description.value = group?.description || ""; form.dataset.new = String(!group);
     const title = dialog.querySelector(".local-ui-knowledge-title"); title.textContent = group?.name || (kind === "libraries" ? ui("knowledge.newSharedSource") : ui("knowledge.newPortfolio"));
     const record = group && { id: group.id, name: group.name, projectIds: [...(group.projectIds || [])] };
@@ -113,6 +117,7 @@ export function createKnowledge({ api, ui, uiHtml, form, dialog, sources, savedW
   function start({ onSaved } = {}) {
     form.addEventListener("submit", async (event) => {
       event.preventDefault(); const kind = form.elements.kind.value; const id = form.elements.id.value;
+      if (!id && !required.validate()) return;
       const input = { name: form.elements.name.value, description: form.elements.description.value, projectIds: [...form.querySelectorAll('input[name="projectIds"]:checked')].map((item) => item.value) };
       const error = dialog.querySelector(".local-ui-knowledge-error"); error.textContent = "";
       const save = form.querySelector(".local-ui-save");
@@ -154,7 +159,7 @@ export function createKnowledgeEditorSurface(uiHtml, ui) {
           <form class="mira-form__panel mira-form--new local-ui-create-form local-ui-knowledge-form" novalidate>
             <input type="hidden" name="kind"><input type="hidden" name="id">
             <label><span><span class="local-ui-knowledge-name-label">${uiHtml("common.title")}</span><span class="mira-field__required" aria-hidden="true">*</span></span>${textFieldMarkup({}, {"name":"name","maxlength":"80","required":""})}</label>
-            ${descriptionFieldMarkup({id:"local-ui-knowledge-description", label:uiHtml("common.description"), attributes:{name:"description", maxlength:"1000", rows:"5"}})}
+            ${descriptionFieldMarkup({id:"local-ui-knowledge-description", label:uiHtml("common.description"), required:true, attributes:{name:"description", maxlength:"1000", rows:"5"}})}
             ${sourcePanelMarkup({prefix:"knowledge", ui, uiHtml, help:uiHtml("knowledge.sharedSourcesIndexHelp"), helpLabel:ui("knowledge.aboutSharedSources")})}
             <section class="mira-form__group--plain local-ui-knowledge-open" hidden>${buildList({className:"local-ui-knowledge-open-list local-ui-pane-list", dense:true, scroll:"tall"}).outerHTML}</section>
             <fieldset class="local-ui-knowledge-project-fieldset"><legend class="local-ui-right-pane-subheading">${uiHtml("knowledge.projects")}</legend>${buildList({className:"local-ui-knowledge-projects local-ui-pane-list local-ui-selectable-list", scroll:"short"}).outerHTML}</fieldset>

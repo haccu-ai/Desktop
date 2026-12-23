@@ -16,11 +16,14 @@ export async function addNoteItems(items,signal,readStatus = readAnnotationStatu
 }
 
 export function projectReviewData({api, readThreadSnapshot, allThreadRecords,threadProjectIds,
-  openConversation, currentProject, openExportFormat, selectSection, projectDialog}) {
-  function onBuildReport(passages,record,{projectId,title}) {
+  openConversation, currentProject, shareReader, selectSection, projectDialog}) {
+  function onBuildReport(passages,record,{projectId,title,share,signal}) {
     const project=currentProject();
     if (!passages.length || !project || (projectId && project.id!==projectId) ||
         !threadProjectIds(record.id).includes(project.id)) return;
+    if (share) return shareReader({title,projectId:project.id,signal,thread:record,
+      authorised:()=>currentProject()?.id===project.id && threadProjectIds(record.id).includes(project.id)
+    },passages);
     selectSection("reports",{passages,title:title || record.name,close:()=>selectSection("threads")});
   }
   function visitItem(value) {

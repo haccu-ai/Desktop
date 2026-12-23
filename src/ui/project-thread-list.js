@@ -100,8 +100,6 @@ export function showProjectSettingsPage(project, navigationButton, composerActiv
   projectCreateForm.hidden = Boolean(project);
   projectDialog.querySelector(".local-ui-project-settings").hidden = !project;
   projectCreateForm.reset();
-  projectCreateForm.elements.name.removeAttribute("aria-invalid");
-  delete projectCreateForm.elements.name.closest("label").dataset.localUiTooltip;
   projectDialog.querySelector(".local-ui-project-error").textContent = "";
   if (project) {
     renderProjectThreads(project.id);

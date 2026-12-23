@@ -33,7 +33,7 @@ function run(executable, args, context = { cwd: repoRoot, env: cleanEnv }) {
   if (result.status !== 0) throw new Error('MIRA_CHILD_FAILED');
   return result.stdout.trim();
 }
-if (run('git', ['-C', 'third_party/llama.cpp', 'rev-parse', 'HEAD']) !== '1579b02545274244eb159d204218d8dfab37baf0') throw new Error('MIRA_LLAMA_PIN_MISMATCH');
+if (run('git', ['-C', 'third_party/llama.cpp', 'rev-parse', 'HEAD']) !== '3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41') throw new Error('MIRA_LLAMA_PIN_MISMATCH');
 const verified = await resolveVendorArtifacts({ repoRoot });
 const supervisorSource = join(repoRoot, 'native', 'process-supervisor');
 const supervisorBuild = join(repoRoot, 'build', 'phase2-supervisor');

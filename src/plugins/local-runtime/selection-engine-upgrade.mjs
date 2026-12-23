@@ -1,3 +1,4 @@
+import { projectorFailure } from "./projector-fit.mjs";
 // A cleanly committed selection is user intent. Its native fit and execution
 // receipts belong to the old artifact. Only the normal selection transaction
 // is allowed to generate replacements under the new engine.
@@ -23,16 +24,17 @@ async function refitSavedSelection({ state, capacity, restoreGpuIds, ramChanged,
   const devices = await readCycleADevices({ runFacts, signal });
   const changed = JSON.stringify(stableRecoveryDevices(devices)) !== JSON.stringify(saved.recovery.devices);
   let selectedDeviceIds = saved.devices;
+  let planned;
   let profile = { id: saved.profile, context: saved.context, available: true };
   if (changed || ramChanged) {
     if (changed) selectedDeviceIds = await restoreGpuIds(devices, signal);
     // A RAM-only replan is optional, not permission to replay a receipt.
     // If planning cannot produce a menu, the previous size must still pass
     // the ordinary exact fit, resource and identity checks before loading.
-    const planned = await capacity.planProfiles({ facts, devices, selectedDeviceIds, token: operation.token, signal })
+    planned = await capacity.planProfiles({ facts, devices, selectedDeviceIds, token: operation.token, signal })
       .catch(error => {
         signal.throwIfAborted();
-        if (changed || !ramChanged || !["PHASE3_CYCLE_B_FIT_FAILED", "PHASE3_CYCLE_B_FIT_OUTPUT_INVALID",
+        if (projectorFailure(error) || changed || !ramChanged || !["PHASE3_CYCLE_B_FIT_FAILED", "PHASE3_CYCLE_B_FIT_OUTPUT_INVALID",
           "PHASE3_CYCLE_B_MEMORY_ESTIMATE_INVALID", "LOCAL_MODEL_CONTEXT_UNAVAILABLE"].includes(error.message)) throw error;
         return null;
       });
@@ -52,7 +54,7 @@ async function refitSavedSelection({ state, capacity, restoreGpuIds, ramChanged,
       !state.selectionSnapshot.raw.equals(now.selectionSnapshot.raw))
     throw new Error("PHASE3_CYCLE_C_PREFLIGHT_CHANGED");
   signal.throwIfAborted();
-  const issued = issueLease({ facts, devices, selectedDeviceIds, profiles: [profile] });
+  const issued = issueLease({ expectedProjector: planned?.expectedProjector, reuseFit: planned?.reuseFit, facts, devices, selectedDeviceIds, profiles: [profile] });
   operation.upgradeSnapshot = state.selectionSnapshot.raw;
   // Existing chats and personas reference the public target, not the new router receipt.
   operation.conversationDigest = saved.conversationDigest ?? saved.qualifiedSelectionDigest;

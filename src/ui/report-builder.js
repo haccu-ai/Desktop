@@ -105,7 +105,7 @@ export function createReportSession({
       const close = () => selectProjectSection(section);
       const openEvidenceFor = (evidenceTitle,passages,brief) => selectProjectSection("reports",{title:evidenceTitle,passages,close,draft:null,brief});
       const context = {...contextFor({signal,load:req=>reviewSources(project,req,"tags"),scope:"project."+project.id,
-        title:project.name,projectId:project.id,visitItem}),host:projectReports, signal, items, visitItem, openEvidenceFor, showAppMessage};
+        title:project.name,projectId:project.id,visitItem,openEvidenceFor}),host:projectReports, signal, items, visitItem, openEvidenceFor, showAppMessage};
       if (headingTag) return await showHeadingTagResults({...context,headingTag,clear:()=>selectProjectSection("threads")});
       if (section === "notes") await showProjectNotes(context);
       else await showProjectTags(context);
@@ -113,6 +113,17 @@ export function createReportSession({
   }
   return {
     openReport,
+    shareReader({thread, authorised, ...options}, rows) {
+      // Recheck just this thread, not every source or note in its workspace.
+      const load = async signal => {
+        const snapshot = await readThreadSnapshot({only:thread.id});
+        signal.throwIfAborted();
+        if (snapshot.unavailable || !authorised()) return [];
+        const selected = new Map(rows.map(row=>[row.id,row.text]));
+        return reportPassages(snapshot,[thread]).filter(row=>selected.get(row.id)===row.text);
+      };
+      return contextFor({...options,load}).shareItems(rows);
+    },
     cancel: () => { reportRequest?.abort(); workspaceReports.cancel(); },
     startWorkspace(work) {
       reportRequest?.abort();

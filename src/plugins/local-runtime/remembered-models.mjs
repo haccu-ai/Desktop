@@ -12,7 +12,7 @@ const selectionKey = model => digest([model.fileFactDigest, model.profile, model
 function planningBasis(snapshot) {
   const devices = snapshot.devices.map(({id, name, description, type, totalBytes}) => ({id, name, description, type, totalBytes}));
   // Compare installed capacity, not transient free RAM (checked separately).
-  return digest([2, snapshot.budgets?.ram?.totalBytes, CP_BASIS_ARGS, fileFactDigest(snapshot.facts), devices, snapshot.selectedDeviceIds, snapshot.config]);
+  return digest([3, snapshot.projector?.key, snapshot.budgets?.ram?.totalBytes, CP_BASIS_ARGS, fileFactDigest(snapshot.facts), devices, snapshot.selectedDeviceIds, snapshot.config]);
 }
 
 export function reusableProfile(record, current) {

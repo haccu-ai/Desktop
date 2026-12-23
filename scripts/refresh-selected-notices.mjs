@@ -13,9 +13,9 @@ const path = join(root, 'config/distribution/legal-notice-inputs.json');
 const previous = JSON.parse(await readFile(path, 'utf8'));
 const selected = await verifyInstalledVendorArtifacts({ repoRoot: root });
 const catalogue = { ...previous, generatedAt: previous.generatedAt, bindings: previous.bindings.filter(b => !['pi','llama','downloader','documents','upstream-pi'].includes(b.id)), components: previous.components.filter(c => !['pi','llama','downloader','documents'].includes(c.family)), texts: { ...previous.texts } };
-const piLicense = await readFile(join(root, 'legal/upstream/pi-1.10.0-LICENSE'));
+const piLicense = await readFile(join(root, 'legal/upstream/pi-1.11.0-LICENSE'));
 const piNotice = { binding: 'upstream-pi', path: 'LICENSE', sha256: hash(piLicense) };
-catalogue.bindings.push({ id: 'upstream-pi', path: 'legal/upstream/pi-1.10.0-LICENSE', sha256: piNotice.sha256 });
+catalogue.bindings.push({ id: 'upstream-pi', path: 'legal/upstream/pi-1.11.0-LICENSE', sha256: piNotice.sha256 });
 catalogue.texts[piNotice.sha256] = piLicense.toString('utf8');
 for (const family of ['pi','llama','downloader','documents']) {
   const item = selected[family], manifestPath = `vendor/manifests/${item.component}/${item.artifactId}.json`;

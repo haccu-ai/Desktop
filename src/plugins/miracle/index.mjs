@@ -14,7 +14,7 @@ export const descriptor = Object.freeze({
   provides_capabilities: ["context-lifecycle-policy", "semantic-output-floor", "context-preflight-and-compaction", "bounded-augmentation-diagnostics", "backup-part"],
   requires_capabilities: ["Pi compaction/session", "Pi reasoning numeric helpers", "conversation operation access", "import-recovery-status"],
   required_pi_api: ["Pi public compaction/session hooks", "Pi simple-options MIN_ANSWER_TOKENS and reasoning clamp"],
-  required_vendor_refs: ["Pi 1.10.0@23b38e60d3506a7fefc2b31db65e680f4d7a8350"],
+  required_vendor_refs: ["Pi 1.11.0@968e93846beaa5c881d32ed95dd8b7be072e323f"],
   allowed_mira_shims: [],
   owned_side_effect_families: ["miracle-config-write", "context-budget-preference-write", "context-observation-and-diagnostics"],
   durable_state_owner: "miracle",

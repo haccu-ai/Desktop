@@ -1,6 +1,12 @@
 #!/bin/sh
 set -eu
 
+# Optional administrator-installed trust for private HTTPS providers. Native
+# Linux and the Windows guest both enter here before Node reads its trust list.
+if [ -z "${NODE_EXTRA_CA_CERTS:-}" ] && [ -f /etc/local-llm-desktop/extra-ca.pem ] && [ -r /etc/local-llm-desktop/extra-ca.pem ]; then
+    export NODE_EXTRA_CA_CERTS=/etc/local-llm-desktop/extra-ca.pem
+fi
+
 # WSL starts the headless runtime under the Windows launcher's own guard.
 for arg in "$@"; do
     if [ "$arg" = "--no-browser" ]; then

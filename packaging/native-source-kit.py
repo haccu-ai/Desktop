@@ -20,11 +20,11 @@ VENDORS = {
                   "b905bd021058dfcb0b0337974f49e7cec08f42ad62602de5031d9abe2e25c84b",
                   "608e29c0aa761a92efe90c6286a41455a66da9f1c6c3de7c10ac679dc9190c65"),
     "pi": ("pi-runtime-linux-x86_64",
-           "cc20f03f7989013210a4b518be8d29a97c55348b4f9dae23c5de4597a4a05c29",
-           "275e16ffdba3f05e7874d765cf78d3f5305d65a8572296128c338fdc5663703c"),
+           "dff60c58639ecca9b8edf02e1066b412ccdee4eb3f7690fac0bc5a63a6503af1",
+           "4010ffcde3e6c35f8a44b7fa3abe13ca2f627991841bedf96724d16fba9a4279"),
 }
 NOTICES = {
-    "Native": ("a51aa62ddda616ce37072d1cf87c582275b9c3931d04ac16ce4119fb33889159",
+    "Native": ("cbcbd5f929af476c8a10a36d0169c589df23027a902f9448091524d4ab71cc97",
                ("documents:node_modules/tesseract.js-core", "pi:node_modules/@earendil-works/pi-tui",
                 "pi:node_modules/@silvia-odwyer/photon-node", "pi:node_modules/quickjs-wasi")),
     "Skia": ("dfe206e988bd661d82200683bf1894b4df6b20259efbdd890bf36ee9c17f13fb",

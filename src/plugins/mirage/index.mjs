@@ -7,7 +7,7 @@ export const descriptor = Object.freeze({
   provides_capabilities: ["target-qualified-acceleration-intent", "native-failure-same-target-fallback", "execution-qualification", "acceleration-status", "native-configuration-resource-admission", "backup-part"],
   requires_capabilities: ["local-runtime-execution-config", "local-target-use", "existing-local-native-transaction", "import-recovery-status"],
   required_pi_api: ["Pi local selected-target and response integration; no private Pi extension"],
-  required_vendor_refs: ["Pi 1.10.0@23b38e60d3506a7fefc2b31db65e680f4d7a8350", "llama.cpp 1.1.1@1579b02545274244eb159d204218d8dfab37baf0"],
+  required_vendor_refs: ["Pi 1.11.0@968e93846beaa5c881d32ed95dd8b7be072e323f", "llama.cpp b13583@3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41"],
   allowed_mira_shims: [],
   owned_side_effect_families: ["mirage-desired-acceleration-write", "qualification-record-read", "failure-disposition-write"],
   durable_state_owner: "mirage owns desired state, local-runtime owns applied execution and vendor launcher",

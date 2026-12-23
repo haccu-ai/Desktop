@@ -6,9 +6,6 @@
   "packageRoot": "/opt/local-llm-desktop",
   "dataRoot": "/home/localai/.local/share/local-llm-desktop",
   "minimumInstallFreeBytes": 8589934592,
-  "edgeRelativePaths": [
-    "Microsoft/Edge/Application/msedge.exe"
-  ],
   "rootfs": {
     "family": "Ubuntu Noble WSL",
     "version": "24.04.5 LTS",

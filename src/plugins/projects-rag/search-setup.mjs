@@ -1,6 +1,6 @@
 // Projects provisions one browser root per workspace. Only the setup decision
 // belongs to Projects; the browser profile and credentials are browser-owned.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 export function createSearchSetup(root) {
@@ -17,7 +17,9 @@ export function createSearchSetup(root) {
     },
     skipSetup: complete,
     async login(open) {
-      await open();
+      // A previous choice is not evidence for this new sign-in attempt.
+      await rm(marker, { force: true });
+      if (await open() !== true) return { configured: false };
       await complete();
     },
   });

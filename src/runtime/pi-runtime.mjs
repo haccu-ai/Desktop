@@ -58,7 +58,7 @@ export class PiRuntimeOwner {
     const services = await createAgentSessionServices({ cwd: this.repoRoot, agentDir: join(this.dataRoot, "pi"), modelRuntime: this.#runtime, settingsManager: SettingsManager.inMemory({}), resourceLoaderOptions: loaderOptions(factories) });
     verifyControlledFactories(services, factories);
     await this.refresh(); this.ready = true;
-    } catch (error) { this.retireController.abort(); this.providerProfiles?.retireRuntime(); await this.providerProfiles?.quiesce(); liveOwners.delete(this.dataRoot); this.#runtime = undefined; this.#projectionMemo.clear(); throw error; }
+    } catch (error) { this.retireController.abort(); this.providerProfiles?.retireRuntime(); await this.providerProfiles?.quiesce(); await this.#runtime?.dispose(); liveOwners.delete(this.dataRoot); this.#runtime = undefined; this.#projectionMemo.clear(); throw error; }
   }
   assertCurrent(generation) { if (!this.ready || generation !== this.generation) throw new Error("PHASE2_RUNTIME_RETIRED"); }
   track(promise) { this.#inflight.add(promise); promise.finally(() => this.#inflight.delete(promise)).catch(() => {}); return promise; }
@@ -148,8 +148,8 @@ export class PiRuntimeOwner {
         await new Promise(done => setTimeout(done, 10));
       }
       await productSettlement;
-      await this.#runtime?.settleCredentialWrites();
       for (const session of this.#sessions) session.dispose();
+      await this.#runtime?.dispose();
       this.#sessions.clear(); this.#runtime = undefined; this.#projectionMemo.clear(); liveOwners.delete(this.dataRoot);
     })();
     try { return await this.retirePromise; } finally { this.retirePromise = undefined; }

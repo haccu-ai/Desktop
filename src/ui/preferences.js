@@ -292,7 +292,7 @@ export function createPreferences({ googleSignin, api, ui, uiHtml, createHouseSe
   const sidebarTooltipTarget = (target) => {
     if (target?.closest?.('[data-local-ui-ellipsis-trigger="true"]')) return null;
     const floating = target?.closest?.("[data-local-ui-floating-item]");
-    if (floating?.closest(".mira-menubar__pane-controls")) return {element:floating,category:"control"};
+    if (floating?.closest(".mira-menubar__pane-controls,.mira-menubar__leading")) return {element:floating,category:"control"};
     if (floating) return { element: floating, category: floating.dataset.localUiSettingsTooltip === "true" ? "settings" : "item" };
     const control = target?.closest?.("aside[data-local-ui-expanded='false'] [data-local-ui-sidebar-main-tooltip='true']");
     if (control?.dataset.localUiTooltip) return { element: control, category: "main" };

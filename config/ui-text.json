@@ -1,6 +1,7 @@
 {
   "common": {
     "about": "About",
+    "requiredField": "Required field",
     "apply": "Apply",
     "cancel": "Cancel",
     "close": "Close",
@@ -210,9 +211,10 @@
     "stop": "Stop"
   },
   "descriptionGuide": {
+    "invalidLink": "Invalid URL format.",
     "portfolio": ["Sum up this portfolio’s subject area.", "Please summarise how you will be using the information held in this portfolio.", "Please list relevant web sources for this portfolio."],
     "portfolioPlan": ["Please summarise the plan’s goals.", "Main stages", "Milestones and deadlines"],
-    "project": ["What topic does this project cover?", "Please summarise how you will be using the information held in this project.", "Please list relevant web sources for this project."],
+    "project": ["What topic does this project cover?", "Please summarise how you will be using the information held in this project.", "Please add links to relevant online sources for this project. (Documents and files held locally can be added via the file uploader.)"],
     "projectTask": ["What particular task is this project for?", "What are the steps to complete it?", "What constraints apply?"],
     "library": ["What does this collection contain?", "Where did the material come from?", "When should it be used?"],
     "persona": ["Responsibilities", "Skills/qualifications", "Which industry and professional news sources should this persona follow?"],
@@ -346,7 +348,6 @@
     "newAction": "New project",
     "editDetails": "Edit Details",
     "name": "Title",
-    "nameRequired": "Title is required.",
     "summary": "Description",
     "saveDetails": "Save Changes",
     "about": "About projects",
@@ -617,7 +618,7 @@
     "scrollTabsRight": "Scroll tabs right",
     "back": "Back",
     "forward": "Forward",
-    "googleSetup": "Use Google with HACCU Desktop? After sign-in, HACCU Desktop will return to this chat and continue your search.",
+    "googleSetup": "HACCU keeps agent web searches in a secure runtime within the app, isolated from the security credentials held in your default browser.\n\nFor smoother searching, you can sign in to HACCU’s search tool using your Google account. Alternatively, you can search without signing in.\n\nPlease be aware that Google may occasionally ask you to complete a CAPTCHA security check, even when signed in.\n\nYou can sign in later by choosing {file} → {signIn}",
     "googleLogin": "Sign in to Google",
     "searchSignedOut": "Search signed out",
     "googleSignin": "Google sign-in for search…",

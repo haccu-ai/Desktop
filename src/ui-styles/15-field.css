@@ -41,6 +41,10 @@
   color:inherit;
 }
 
+.mira-field__required--missing {
+  color:var(--mira-color-error);
+}
+
 .mira-field--number {
   min-width:0;
   border:1px solid var(--mira-color-control-outline);

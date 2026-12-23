@@ -1,3 +1,4 @@
+import { projectorFailure, assertPlannedProjector, withProjector } from "./projector-fit.mjs";
 import { reserveFailure } from "./reserve-diagnostic.mjs";
 import { reusableProfile } from "./remembered-models.mjs";
 import { assessCycleAProfiles, contextMenuProfiles, projectContextProfiles } from "./profile-policy.mjs";
@@ -16,7 +17,7 @@ const progress = (observe, phase, context = null) => { try { observe?.({ phase, 
 
 function stable(snapshot) {
   return {
-    facts: snapshot.facts,
+    facts: snapshot.facts, projector: snapshot.projector?.key,
     devices: snapshot.devices.map(({ id, name, description, type, totalBytes }) => ({ id, name, description, type, totalBytes })),
     selectedDeviceIds: snapshot.selectedDeviceIds,
     config: snapshot.config,
@@ -31,7 +32,7 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
   async function run({ mode, context, fitted, before, token, signal, onProgress }) {
     valid(token, signal); await assertConfig({ token, signal });
     progress(onProgress, mode === "MEASURE" ? "measuring" : "fitting", mode === "MEASURE" ? context : null);
-    const args = buildNativeArguments({ facts: before.facts, devices: before.devices, selectedDeviceIds: before.selectedDeviceIds, budgets: before.budgets, mode, context, fitted });
+    const args = buildNativeArguments({ facts: before.facts, devices: before.devices, selectedDeviceIds: before.selectedDeviceIds, budgets: before.budgets, projector: before.projector, mode, context, fitted });
     const output = await track(token, runFit(args, { signal })); valid(token, signal);
     return Object.freeze({ args, output });
   }
@@ -43,13 +44,15 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
   async function measure({ fitted, before, token, signal, onProgress }) {
     const result = await run({ mode: "MEASURE", context: fitted.context, fitted, before, token, signal, onProgress });
     const names = before.selectedDeviceIds.map(id => before.devices.find(device => device.id === id)?.name);
-    return Object.freeze({ rows: parseNativeMemoryEstimate(Buffer.from(result.output.stdout), names), stdout: Buffer.from(result.output.stdout), stderr: result.output.stderr, requestArgs: result.args });
+    return Object.freeze({ rows: withProjector(parseNativeMemoryEstimate(Buffer.from(result.output.stdout), names), before.projector), stdout: Buffer.from(result.output.stdout), stderr: result.output.stderr, requestArgs: result.args });
   }
-  async function qualifyExact({ reuseFit, facts, devices, selectedDeviceIds, context, stored = false, token, signal, onProgress }) {
+  async function qualifyExact({ reuseFit, expectedProjector = reuseFit?.expectedProjector, facts, devices, selectedDeviceIds, context, stored = false, token, signal, onProgress }) {
     progress(onProgress, "checking-resources");
     // Current-primary publication path: coherent with the loaded primary's
     // selection, so it is allowed to set the auxiliary topology basis.
     const before = await snapshot({ facts, devices, selectedDeviceIds, token, signal, primaryBasis: true });
+    // An absent or rejected companion is safe only before the fresh text-only fit.
+    if (before.projector) assertPlannedProjector(expectedProjector, before.projector.file);
     if (!before.admission.admitted || !before.practical) unavailable();
     const cap = Math.floor(before.facts.nativeContext / 256) * 256, floor = Math.min(8192, cap);
     if (!aligned(context) || (stored ? context > cap : context < floor || context > cap)) unavailable();
@@ -63,12 +66,12 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
     const after = await snapshot({ facts: before.facts, devices: before.devices, selectedDeviceIds, token, signal, primaryBasis: true });
     if (!same(stable(before), stable(after)) || !after.practical || !fitsBudgets(estimated.rows, before.budgets) || !fitsBudgets(estimated.rows, after.budgets)) unavailable();
     progress(onProgress, "preparing-options");
-    return Object.freeze({ ...fitted, reuseFit: { context, fitted, rows: estimated.rows, basis: stable(after) }, fitArgs: Object.freeze([...fitted.fitArgs, "--parallel", "1", "--batch-size", "2048", "--ubatch-size", "512", "--flash-attn", "auto", "--split-mode", "layer", "--main-gpu", "0"]), qualification: Object.freeze({ rows: estimated.rows, snapshot: after, basis: "CP" }) });
+    return Object.freeze({ ...fitted, reuseFit: { expectedProjector: after.projector?.file ?? null, context, fitted, rows: estimated.rows, basis: stable(after) }, fitArgs: Object.freeze([...fitted.fitArgs, "--parallel", "1", "--batch-size", "2048", "--ubatch-size", "512", "--flash-attn", "auto", "--split-mode", "layer", "--main-gpu", "0"]), qualification: Object.freeze({ rows: estimated.rows, snapshot: after, basis: "CP" }) });
   }
   async function planProfiles({ facts, devices, selectedDeviceIds, topology, ownedMemory, signal, token, onProgress, remembered } = {}) {
     progress(onProgress, "checking-resources");
     const initial = await snapshot({ facts, devices, selectedDeviceIds, token, signal });
-    const result = (profiles, state = initial) => Object.freeze({ admission: state.admission, profiles, basis: "CP", facts: state.facts, devices: state.devices, selectedDeviceIds: Object.freeze([...selectedDeviceIds]), topology: state.topology, ownedMemory: state.ownedMemory });
+    const result = (profiles, state = initial) => Object.freeze({ expectedProjector: state.projector?.file ?? null, admission: state.admission, profiles, basis: "CP", facts: state.facts, devices: state.devices, selectedDeviceIds: Object.freeze([...selectedDeviceIds]), topology: state.topology, ownedMemory: state.ownedMemory });
     if (!initial.admission.admitted) return result(assessCycleAProfiles({ facts: initial.facts }).profiles);
     const saved = reusableProfile(remembered, initial);
     if (saved) return { ...result([saved]), rememberedProfile: saved.id };
@@ -77,8 +80,7 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
     // zero-context catalogue; a native no-fit below is the typed insufficiency.
     if (!initial.practical || cap < 256) {
       const empty = result(projectContextProfiles(0));
-      // CPU-only policy also caps file size independently of available RAM.
-      return !initial.practical && (selectedDeviceIds.length || initial.facts.fileBytes > initial.budgets.host)
+      return !initial.practical
         ? { ...empty, insufficientMemory: true } : empty;
     }
     let current = await fit({ mode: "AUTO", context: initial.facts.nativeContext, floor, before: initial, token, signal, onProgress });
@@ -129,7 +131,7 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
       }
       catch (error) {
         valid(token, signal);
-        if (!["PHASE3_CYCLE_B_FIT_FAILED", "PHASE3_CYCLE_B_FIT_OUTPUT_INVALID",
+        if (projectorFailure(error) || !["PHASE3_CYCLE_B_FIT_FAILED", "PHASE3_CYCLE_B_FIT_OUTPUT_INVALID",
           "PHASE3_CYCLE_B_MEMORY_ESTIMATE_INVALID"].includes(error.message)) throw error;
         return { available: false };
       }
@@ -179,13 +181,16 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
         ...(available && hybrid(evidence.rows) ? { usesSystemRam: true } : {}) });
     });
     progress(onProgress, "preparing-options");
-    return { ...result(profiles, final), reuseFit: { ...maximum, basis: stable(final) } };
+    return { ...result(profiles, final), reuseFit: { expectedProjector: final.projector?.file ?? null, ...maximum, basis: stable(final) } };
   }
-  async function recheck({ qualification, facts, devices, selectedDeviceIds, context, basis, stage, signal, token } = {}) {
+  async function recheck({ qualification, expectedProjector, facts, devices, selectedDeviceIds, context, basis, stage, signal, token } = {}) {
     // Current-primary recheck path: coherent with the loaded primary's
     // selection, so it is allowed to keep the auxiliary topology basis.
     const current = await snapshot({ facts, devices, selectedDeviceIds, token, signal, primaryBasis: true });
+    if (current.projector) assertPlannedProjector(expectedProjector, current.projector.file);
     if (!current.admission.admitted || (stage !== "IDENTITY" && !current.practical) || (basis === "CP" && (!aligned(context) || (stage === "PRE_LOAD" && !qualification)))) unavailable();
+    if (qualification?.snapshot) assertPlannedProjector(qualification.snapshot.projector?.file ?? null, current.projector?.file);
+    if (qualification?.snapshot && qualification.snapshot.projector?.key !== current.projector?.key) unavailable();
     if (basis === "CP" && stage === "PRE_LOAD" && !fitsBudgets(qualification.rows, current.budgets)) unavailable();
     if (basis === "CP" && stage === "POST_LOAD") {
       const host = current.ram.freeBytes >= current.budgets.ram.reserve + current.budgets.ram.topologyAllowance;

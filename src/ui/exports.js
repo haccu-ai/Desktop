@@ -1,3 +1,4 @@
+import { configureReaderDashboard } from "./reader-footer.js";
 import { createReportCapture } from "./report-capture.js";
 import { transcriptAnnotations } from "./annotation-hosts.js";
 import { archiveSelection } from "./archive-selection.js";
@@ -395,6 +396,7 @@ export function mountReportExports({
     api, openThreadPane, closeThreadPane, chatModel, selectProjectSection, showAppMessage
   });
 
+  configureReaderDashboard(ui, uiHtml);
   const surfaces = createExportSurfaces(uiHtml, createHouseSelect, ui);
   return { reportSession, openReport:reportSession.openReport, ...surfaces };
 }

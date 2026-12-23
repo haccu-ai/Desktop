@@ -21,8 +21,8 @@ const replyBusy = () => ({ status:409, body:{ error:{ code:"LOCAL_MODEL_REPLY_AC
 // admission rounding allowance and every unrelated process on the machine.
 export function modelMemory({ context, rows }) {
   let gpuMiB = 0, hostMiB = 0;
-  for (const {name, modelMiB, contextMiB, computeMiB} of rows) {
-    const total = modelMiB + contextMiB + computeMiB;
+  for (const {name, modelMiB, contextMiB, computeMiB, projectorMiB = 0} of rows) {
+    const total = modelMiB + contextMiB + computeMiB + projectorMiB;
     if (name === "Host") hostMiB += total;
     else gpuMiB += total;
   }

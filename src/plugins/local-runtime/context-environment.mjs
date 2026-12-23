@@ -81,8 +81,8 @@ export async function readCapacityResources({ facts, devices, selectedDeviceIds,
     gpus.set(device.id, budget); gpus.set(device.name, budget);
   }
   const budgets = Object.freeze({ host: Math.max(0, availableRam.freeBytes - hostReserve - topologyAllowance), gpus, ram: Object.freeze({ ...availableRam, reserve: hostReserve, topologyAllowance }) });
-  const { admission, practical } = assessCycleAResources({ facts: freshFacts, devices: freshDevices, selectedDeviceIds, topologyFactor: topology.factor, ownedMemory, ram: availableRam });
-  return Object.freeze({ facts: freshFacts, devices: freshDevices, selectedDeviceIds: Object.freeze([...selectedDeviceIds]), ram: availableRam, topology, ownedMemory, admission, practical, budgets, config, resource: Object.freeze({ ...auxiliaryReservations }) });
+  const { admission } = assessCycleAResources({ facts: freshFacts, devices: freshDevices, selectedDeviceIds, topologyFactor: topology.factor, ownedMemory, ram: availableRam });
+  return Object.freeze({ facts: freshFacts, devices: freshDevices, selectedDeviceIds: Object.freeze([...selectedDeviceIds]), ram: availableRam, topology, ownedMemory, admission, practical: admission.admitted && budgets.host > 0, budgets, config, resource: Object.freeze({ ...auxiliaryReservations }) });
 }
 
 export const canonicalFitHelperCwd = (binary) => dirname(binary);

@@ -4,11 +4,12 @@
 
 Use a recursive checkout and Node 22.24.0 on Linux x86-64. The published installers were built from the private engineering snapshot; this public tree omits internal tests and includes updated release documentation. The locked package metadata is preserved for artifact verification. Internal test commands in that metadata are not part of this distribution.
 
-To obtain the exact runtime inputs without a private registry, verify the Linux DEB against the release SHA256SUMS, then extract without installing in a fresh temporary directory:
+To obtain the exact runtime inputs without a private registry, use the Linux DEB from the matching release, not an earlier build with different vendor pins. Verify it against the release SHA256SUMS, then extract without installing in a fresh temporary directory:
 
 ~~~sh
 work=$(mktemp -d)
-dpkg-deb -x /path/to/HACCUDesktop_0.1.1.78b_amd64.deb "$work"
+version=$(node scripts/product-metadata.mjs displayVersion)
+dpkg-deb -x "/path/to/HACCUDesktop_${version#v}_amd64.deb" "$work"
 export XDG_CACHE_HOME="$work/cache"
 mkdir -p "$XDG_CACHE_HOME/mira/vendor"
 cp -a "$work/opt/local-llm-desktop/vendor-cache" "$XDG_CACHE_HOME/mira/vendor/v1"
@@ -16,6 +17,10 @@ node scripts/build-phase2.mjs
 ~~~
 
 Keep that environment for staging. Use the browser and source preparation procedures below for packaging. Do not commit extracted payloads or provide private tokens.
+
+### Private HTTPS providers
+
+The shared Linux launcher (also used in the Windows runtime) checks for an optional administrator-provisioned public certificate bundle at `/etc/local-llm-desktop/extra-ca.pem` inside that runtime. Install only verified public PEM certificates, never private keys. Keep the directory and file root-owned and not writable by other users. Restart HACCU after provisioning or rotating the file. An existing non-empty `NODE_EXTRA_CA_CERTS` takes precedence. This extends trust for the app’s Node process, not just one provider; use the narrowest appropriate certificate. It does not change OS or browser trust. No certificate is shipped. Reprovision after replacing the guest.
 
 ## Vendor versions for builds and reviews
 
@@ -27,7 +32,7 @@ Build the Pi production payload from the lock (vendor code unchanged, unused doo
 `python3 scripts/materialize-pi.py OUTPUT_DIRECTORY`.
 After selecting the manifest and staging its verified cache, run
 `node scripts/verify-pi-payload.mjs`.
-This replaces the historical F0 Pi repack and compatibility-module probe; those are not the 1.10 release procedure.
+This replaces the historical F0 Pi repack and compatibility-module probe; those are not the current release procedure.
 
 
 The packaged runtime is identified by `vendor/active-artifacts.json`. The Windows MSI embeds the Linux package.
@@ -36,10 +41,18 @@ For an intentional change to a guarded UI file (including a string in `config/ui
 
 ## Beta installer revisions
 
-For each changed build handed to testers, increment the beta iteration in
-`config/legal.json` once, commit it with the release source, then build the requested
-installers from that exact commit. See #354 below. Rebuilding the identical source keeps its
-revision. Set displayVersion in config/product.json to v0.1.1.Nb for 0.1.1-beta.N; refresh its UI hash pair and regenerate notices. Deliver HACCUDesktop_0.1.1.Nb_amd64.deb and HACCUDesktop_0.1.1.Nb_amd64.msi. Read internal artifact names with
+For each changed build handed to testers, increment the beta iteration once.
+If the selected Pi or llama.cpp version changed since the previous build, also
+increment the third number in `config/product.json` once, even if both changed.
+Do not reset the build counter. For example, the upgrade from `v0.1.1.78b` uses
+`version: 0.1.2`, `displayVersion: v0.1.2.79b` and `config/legal.json` version
+`0.1.2-beta.79`. Rebuilding identical source keeps its revision.
+
+Refresh the product UI hash pair and regenerate notices. Commit these changes
+with the release source, then build the requested installers from that exact
+commit. See #354 below. Use the display version without the initial `v` in
+delivery names, e.g. `HACCUDesktop_0.1.2.79b_amd64.deb` and
+`HACCUDesktop_0.1.2.79b_amd64.msi`. Read internal artifact names with
 `node scripts/product-metadata.mjs windowsArtifact` and
 `node scripts/product-metadata.mjs linuxArtifact`.
 
@@ -75,11 +88,11 @@ when updating that pin and review the upstream request fields in
 
 In disposable build storage, check out the selected llama gitlink and apply
 `scripts/phase3-cycle-a-llama-public-model-facts.patch` there. Leave the source
-submodule clean. Run `scripts/build-llama-runtime.sh` in an isolated build environment with
+submodule clean. The patch also exposes mtmd’s existing no-allocation check with text model metadata so incompatible vision files can be omitted before fitting. Run `scripts/build-llama-runtime.sh` in an isolated build environment with
 `SRC` pointing to the patched checkout and `BUILD` to its build directory.
 The HACCU Desktop facts helper and upstream server/fitter share this build. Do not build
 a replacement chat frontend. Then run `scripts/pack-llama-runtime.py BUILD DONOR OUTPUT`
-with those directory **arguments**: DONOR is the verified previous 0.9.0
+with those directory **arguments**: DONOR is the verified 78b inference (v1.1.1)
 payload (unchanged CUDA libraries, notices and UI bridge members only).
 The packer emits a content-addressed archive and manifest, not a release.
 For local candidate assembly, place its verified manifest under the component
@@ -87,6 +100,14 @@ in `vendor/manifests`, select its ID in `vendor/active-artifacts.json`, and
 extract its archive into the matching empty cache payload directory. The normal
 artifact verifier must pass before staging; do not replace files after verification.
 Rebind the llama notice input and regenerate notices before packaging.
+
+The facts helper also links the server’s mtmd library. On an engine update,
+compare `native/phase3-cycle-a/projector.hpp` with the server’s projector
+settings and the public mtmd estimate API. Run the projector-fit tests and
+check a real vision model with a nonzero GPU selection. The standalone fitter
+does not include that companion: add its measured reservation once, in selected
+device order. Keep the separate downloader and frozen chat UI pins unchanged
+unless reviewed independently.
 
 ## Corresponding source and recipient notices (#457)
 
@@ -121,8 +142,8 @@ For example, from its parent directory, using a new empty output directory:
 
 ```sh
 mkdir release-assets
-7z a -mx=0 -v1800m release-assets/HACCU-Sources-0.1.1.71b.7z HACCU-Sources
-7z x release-assets/HACCU-Sources-0.1.1.71b.7z.001 -oreadback
+7z a -mx=0 -v1800m release-assets/HACCU-Sources-0.1.2.79b.7z HACCU-Sources
+7z x release-assets/HACCU-Sources-0.1.2.79b.7z.001 -oreadback
 diff -qr HACCU-Sources readback/HACCU-Sources
 (cd readback/HACCU-Sources && sha256sum -c SHA256SUMS)
 ```
@@ -179,7 +200,7 @@ On actual Windows 11/WSL2: build the WiX MSI around the verified internal WSL DE
 Build the DEB and Windows wrapper from the same HACCU Desktop commit. For a launchable Windows test installer, run `node scripts/stage-linux-package.mjs` without `--candidate`, then run `bash packaging/windows/build-msi.sh`. This stages the wrapper inputs; it does not produce the MSI on Linux. Transfer the entire contents of `build/windows-wsl-input` to a fresh Windows directory. With WiX 3.14 installed, run the following in Windows PowerShell from that directory, using a new output path outside the inputs:
 
 ```powershell
-.\build.ps1 -InputDir $PWD.Path -BuildRoot "$env:USERPROFILE\HACCU-71b-output"
+.\build.ps1 -InputDir $PWD.Path -BuildRoot "$env:USERPROFILE\HACCU-79b-output"
 ```
 
 Verify the extracted MSI’s embedded LinuxPackageFile against the internal DEB hash, then rename the MSI for delivery. The installed runtime rejects candidate-only payloads. The Windows launcher supplies the installed Windows host path, which lets the shared app use the packaged WinForms dialog for local GGUF selection and translate the chosen drive path with WSL. Linux uses its existing chooser. Both pass the selection to the same model and GPU setup.

@@ -1,6 +1,3 @@
-import { freemem, totalmem } from "node:os";
-
-const GiB = 1024 ** 3;
 const denied = new Set(["bert", "modern-bert", "nomic-bert", "nomic-bert-moe", "neo-bert", "jina-bert-v2", "jina-bert-v3", "eurobert", "clip", "gemma-embedding", "llama-embed", "pangu-embedded", "t5encoder", "wavtokenizer-dec", "qwen3tts", "pockettts", "eagle3", "dflash", "gemma4-assistant"]);
 const activePooling = new Set(["mean", "cls", "last", "rank"]);
 export const cycleAProfileDefinitions = Object.freeze(["quick", "everyday", "long"].map((id) => Object.freeze({ id })));
@@ -12,23 +9,11 @@ export function admitCycleAModel(facts) {
   return { admitted: true };
 }
 
-export function assessCycleAResources({ facts, devices = [], selectedDeviceIds = [], topologyFactor = 1.5, ownedMemory = new Map(), ram = { freeBytes: freemem(), totalBytes: totalmem() } } = {}) {
+// Admission determines whether to ask llama.cpp, never whether bytes fit.
+// Only vendor placement plus checked live budgets establish availability.
+export function assessCycleAResources({ facts } = {}) {
   const admission = admitCycleAModel(facts);
-  if (!admission.admitted) return { admission, practical: false };
-  const selected = selectedDeviceIds.map((id) => devices.find((device) => device.id === id)).filter(Boolean);
-  const reserve = Math.max(4 * GiB, (ram.totalBytes || 0) * .1);
-  const cpu = Math.max(0, (ram.freeBytes || 0) - reserve);
-  const gpu = selected.reduce((sum, device) => sum + Math.max(0, device.freeBytes + (ownedMemory.get(device.id) || 0)), 0);
-  const usable = Math.max(0, gpu + cpu - Math.max(0, selected.length - 1) * 256 * 1024 ** 2 * Math.max(1, topologyFactor));
-  // F00-B6/A08 — the practical gate is a bounded capacity check, never an
-  // arbitrary headroom fraction: with no selected GPU the legacy small-CPU
-  // rule (4 GiB and inside the usable system reserve) stands; with a
-  // selected GPU the model weights must fit inside the total usable memory
-  // (usable is already the selected free VRAM plus usable RAM, minus the
-  // topology penalty). There is no .22/.38
-  // fraction of usable here.
-  const practical = selected.length === 0 ? facts.fileBytes <= 4 * GiB && facts.fileBytes <= cpu : facts.fileBytes <= usable;
-  return { admission, practical };
+  return { admission, practical: admission.admitted };
 }
 
 export function projectContextProfiles(capacity, availability = new Map()) {

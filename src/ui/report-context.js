@@ -4,7 +4,7 @@ import { projectEvidence, resolveEvidence } from "./project-review-reports.js";
 // Maintain the workspace boundary on every action, including a delayed reader
 // callback. Do not enumerate memberships or extract files just to paint a list.
 export function reportContext({readThreadSnapshot,allThreadRecords,openExportFormat,showAppMessage,createHouseSelect,personas}) {
-  return function context({signal,load,scope,title,projectId,personaId,visitItem}) {
+  return function context({signal,load,scope,title,projectId,personaId,visitItem,openEvidenceFor}) {
     async function current(rows,request) {
       const items=await load(request);
       request.throwIfAborted();
@@ -31,7 +31,11 @@ export function reportContext({readThreadSnapshot,allThreadRecords,openExportFor
       const rows=await current(matches.length?matches:[parent],signal);
       const item=rows[0].parentItem || rows[0];
       if (item.kind && !["thread","source"].includes(item.kind)) return visitItem?.(item);
-      return peekEvidence(item,rows,terms,{readThreadSnapshot,allThreadRecords,projectId,scope:[scope],personaId,shareItems,signal});
+      const onBuildReport = openEvidenceFor && protect(async selected=>{
+        const fresh = await current(selected,signal);
+        openEvidenceFor(item.name || title, fresh.map(projectEvidence));
+      });
+      return peekEvidence(item,rows,terms,{onBuildReport,readThreadSnapshot,allThreadRecords,projectId,scope:[scope],personaId,shareItems,signal});
     });
     return {reload,shareItems,peekItem,inspect:p=>peekItem(p,[p],[]),createHouseSelect,personas};
   };

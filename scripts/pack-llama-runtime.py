@@ -10,8 +10,8 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPONENT = 'llama-runtime-linux-x86_64-cuda'
-DONOR = '07a4d12eb37661f249547c8f64ff37876c8087100c219b8de00dfe466bb22de7'
-PIN = '1579b02545274244eb159d204218d8dfab37baf0'
+DONOR = '8c473a19df46eb4dcaae46ec973539014f30683db7318a6254e9c94e24d9b6ae'
+PIN = '3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41'
 
 
 def digest(path):
@@ -32,6 +32,10 @@ def produce(build, donor, output):
     recipe = baseline['recipeIdentity'].copy()
     runtime_libs = {row['path'] for row in recipe['runtimeLibraries']}
     recipe.update(llamaPin=PIN, canonicalBuilderSha256=digest(ROOT / 'scripts/build-llama-runtime.sh'),
+                  publicModelFactsPatchSha256=digest(ROOT / 'scripts/phase3-cycle-a-llama-public-model-facts.patch'),
+                  factsHelperSourceSha256=digest(ROOT / 'native/phase3-cycle-a/mira-cycle-a-facts.cpp'),
+                  factsHelperCmakeSha256=digest(ROOT / 'native/phase3-cycle-a/CMakeLists.txt'),
+                  projectorHelperSha256=digest(ROOT / 'native/phase3-cycle-a/projector.hpp'),
                   packagerSha256=digest(Path(__file__)), stockUiInputDigest=digest(ROOT / 'config/frozen-ui-presentation.json'))
     for key, tool in [('cxxVersionDigest', 'g++'), ('cmakeVersionDigest', 'cmake'),
                       ('buildToolVersionDigest', 'ninja'), ('cudaVersionDigest', '/usr/local/cuda-12.9/bin/nvcc')]:
@@ -46,7 +50,6 @@ def produce(build, donor, output):
             if name.startswith('bin/'):
                 source = build / name
             elif name.startswith('lib/') and name not in runtime_libs:
-                name = name.removesuffix('.so.0') + '.so.1' if name.endswith('.so.0') else name
                 source = build / 'bin' / Path(name).name
             elif name == 'licenses/llama.cpp-LICENSE':
                 source = ROOT / 'third_party/llama.cpp/LICENSE'

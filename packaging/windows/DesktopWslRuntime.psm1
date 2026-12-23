@@ -237,23 +237,6 @@ function Invoke-DesktopRuntimeWslCommand {
     return Invoke-DesktopRuntimeNativeCommand -FilePath "wsl.exe" -Arguments $Arguments
 }
 
-function Get-DesktopRuntimeEdgePath {
-    param([scriptblock]$PathResolver = $null)
-
-    if ($null -ne $PathResolver) { return (& $PathResolver) -as [string] }
-    $configuration = Get-DesktopRuntimeConfiguration
-    $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
-    foreach ($root in $roots) {
-        foreach ($relative in @($configuration.edgeRelativePaths)) {
-            $candidate = Join-Path $root $relative
-            if (Test-Path -LiteralPath $candidate -PathType Leaf) { return [IO.Path]::GetFullPath($candidate) }
-        }
-    }
-    $command = Get-Command msedge.exe -ErrorAction SilentlyContinue
-    if ($null -ne $command) { return $command.Source }
-    return $null
-}
-
 function Get-DesktopRuntimeDistroFromList {
     param([object]$ListLines)
 
@@ -351,7 +334,6 @@ function Invoke-DesktopRuntimePreflight {
         [string]$InstallationRoot = "",
         [Nullable[int64]]$RequiredFreeBytes = $null,
         [scriptblock]$CommandRunner = $null,
-        [scriptblock]$EdgeResolver = $null,
         [Nullable[bool]]$WslExeAvailable = $null,
         [scriptblock]$DisabledFeatureResolver = $null,
         [scriptblock]$InboxResolver = $null,
@@ -521,9 +503,9 @@ function Write-DesktopRuntimeOwnershipMarker {
 }
 
 function Import-DesktopRuntimeDistribution {
-    param([string]$RootfsPath, [Parameter(Mandatory = $true)][string]$ImportDirectory, [Parameter(Mandatory = $true)][string]$PackageRelease, [Parameter(Mandatory = $true)][string]$InstallationId, [scriptblock]$CommandRunner = $null, [scriptblock]$EdgeResolver = $null, [string]$CacheDirectory = "", [scriptblock]$OnImported = $null, [string]$ProgressPath = "")
+    param([string]$RootfsPath, [Parameter(Mandatory = $true)][string]$ImportDirectory, [Parameter(Mandatory = $true)][string]$PackageRelease, [Parameter(Mandatory = $true)][string]$InstallationId, [scriptblock]$CommandRunner = $null, [string]$CacheDirectory = "", [scriptblock]$OnImported = $null, [string]$ProgressPath = "")
     $configuration=Get-DesktopRuntimeConfiguration
-    $preflight=Invoke-DesktopRuntimePreflight -InstallationRoot $ImportDirectory -RequiredFreeBytes 0 -CommandRunner $CommandRunner -EdgeResolver $EdgeResolver -SetupProbe:([bool]$ProgressPath)
+    $preflight=Invoke-DesktopRuntimePreflight -InstallationRoot $ImportDirectory -RequiredFreeBytes 0 -CommandRunner $CommandRunner -SetupProbe:([bool]$ProgressPath)
     if($preflight.classification.status -ne "pass"){ return [pscustomobject]@{status=$preflight.classification.status;failure_code=$preflight.classification.failure_code;detail=$preflight.classification.detail} }
     $full=[IO.Path]::GetFullPath($ImportDirectory)
     if($full -eq [IO.Path]::GetPathRoot($full)){ return [pscustomobject]@{status="fail";failure_code="wsl_import_location_unsafe";detail="The distribution import location cannot be a drive root"} }
@@ -584,7 +566,6 @@ Export-ModuleMember -Function `
     ConvertTo-DesktopRuntimeArgumentString, `
     Invoke-DesktopRuntimeNativeCommand, `
     Invoke-DesktopRuntimeWslCommand, `
-    Get-DesktopRuntimeEdgePath, `
     Get-DesktopRuntimeDistroFromList, `
     Test-DesktopRuntimeOwnershipMarkerJson, `
     Get-DesktopRuntimeDistroStatus, `

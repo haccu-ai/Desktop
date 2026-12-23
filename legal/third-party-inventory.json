@@ -3,13 +3,13 @@
   "generatedAt": "2026-12-17T00:00:00.000Z",
   "scope": "source-application",
   "generatedFrom": {
-    "catalogueSha256": "b69b094686688ead89870d0ce27bcf19b9a9da168c5efa8742799cfe8f22eb97",
-    "productConfigSha256": "611c814ab913357654bb827a72006882edc4ab198635358ccf881c874a9d6b6c",
+    "catalogueSha256": "1cd90cf7bf4c84629e7e853bd6eed90b3b9d75321c3fd24a0c555628eeb0a654",
+    "productConfigSha256": "7ed8e2666725df49e66fe2e2c335ab8e54efb45fff7a581fd1220a6af72b56b7",
     "legalInputModuleSha256": "c7371e80fd6f0ae03f4a7ede56e60a9b57c95e7b2d8e2345a80ae6990b1429e2",
     "legalComponentsSha256": "9f332be9ed369bfafb3a04f4f815cd38b2277f9eafd0a08d470c49c95dc1748d",
     "noticeGeneratorSha256": "fb0ed45103dcdaace5e9f6836200a6b3b3f524b48dce34ffb61799c748945dea"
   },
-  "noticesSha256": "28bfd783f3fa6945ef752e24be61afab8294014765465e3a24fc4a309bb552c6",
+  "noticesSha256": "e3af4a558ac0add2e1700c9c0f274477e34197777b95b56629a427aaec457432",
   "summary": {
     "components": 380,
     "declarationOnly": 8,
@@ -105,12 +105,12 @@
     {
       "id": "runtime-supplement",
       "path": "legal/upstream/Llama-NOTICES.txt",
-      "sha256": "965e394a44cae7bfa2f45e17b1153d31d32967fd8f1f102025b46ab2b69c7b7e"
+      "sha256": "0ed49c53bd56d03e2e08cf5ab370e563941e227500415f0bd03c28215f993a45"
     },
     {
       "id": "supplement-native",
       "path": "legal/upstream/Native-NOTICES.txt",
-      "sha256": "a51aa62ddda616ce37072d1cf87c582275b9c3931d04ac16ce4119fb33889159"
+      "sha256": "cbcbd5f929af476c8a10a36d0169c589df23027a902f9448091524d4ab71cc97"
     },
     {
       "id": "supplement-skia",
@@ -124,18 +124,18 @@
     },
     {
       "id": "upstream-pi",
-      "path": "legal/upstream/pi-1.10.0-LICENSE",
+      "path": "legal/upstream/pi-1.11.0-LICENSE",
       "sha256": "4780a6e9d4b2213784027092b8f305d49059728495fab1ddb93f3c6fb8b283c7"
     },
     {
       "id": "pi",
-      "path": "vendor/manifests/pi-runtime-linux-x86_64/cc20f03f7989013210a4b518be8d29a97c55348b4f9dae23c5de4597a4a05c29.json",
-      "sha256": "275e16ffdba3f05e7874d765cf78d3f5305d65a8572296128c338fdc5663703c"
+      "path": "vendor/manifests/pi-runtime-linux-x86_64/dff60c58639ecca9b8edf02e1066b412ccdee4eb3f7690fac0bc5a63a6503af1.json",
+      "sha256": "4010ffcde3e6c35f8a44b7fa3abe13ca2f627991841bedf96724d16fba9a4279"
     },
     {
       "id": "llama",
-      "path": "vendor/manifests/llama-runtime-linux-x86_64-cuda/8c473a19df46eb4dcaae46ec973539014f30683db7318a6254e9c94e24d9b6ae.json",
-      "sha256": "692439082b9bce33bcdc9570625a97c8fd1f65200e789a5336309b63c8065169"
+      "path": "vendor/manifests/llama-runtime-linux-x86_64-cuda/18c11a56113b6831703bfb1801137355b5ed347a138ae60209a920d478fde6aa.json",
+      "sha256": "eb06b4e277c09410d16fad11ca4cb3b462497345fc50c2823c6a8536fe81c64d"
     },
     {
       "id": "downloader",
@@ -4806,7 +4806,7 @@
         {
           "binding": "supplement-native",
           "path": "legal/upstream/Native-NOTICES.txt",
-          "sha256": "a51aa62ddda616ce37072d1cf87c582275b9c3931d04ac16ce4119fb33889159"
+          "sha256": "cbcbd5f929af476c8a10a36d0169c589df23027a902f9448091524d4ab71cc97"
         }
       ]
     },
@@ -5521,14 +5521,14 @@
       "id": "llama:payload",
       "family": "llama",
       "name": "llama-runtime-linux-x86_64-cuda",
-      "version": "8c473a19df46eb4dcaae46ec973539014f30683db7318a6254e9c94e24d9b6ae",
+      "version": "18c11a56113b6831703bfb1801137355b5ed347a138ae60209a920d478fde6aa",
       "scope": "bundled",
       "location": "payload",
       "license": "MIT AND BSD-3-Clause AND LicenseRef-NVIDIA-CUDA",
       "metadata": {
         "binding": "llama",
         "path": "bin/llama-server",
-        "sha256": "98063b9e2141e127e6c1c85d76e1156c12a6b0e8d3721223d32ff5f7a0d297ec"
+        "sha256": "4a0cd9e1df33d19587c0e71b5f0268f9e72e3f42495318bc48bc2e5a1f104fe3"
       },
       "evidence": "bundled_notice",
       "notices": [
@@ -6237,14 +6237,14 @@
       "id": "pi:node_modules/@earendil-works/pi-agent-core",
       "family": "pi",
       "name": "@earendil-works/pi-agent-core",
-      "version": "1.10.0",
+      "version": "1.11.0",
       "scope": "bundled",
       "location": "node_modules/@earendil-works/pi-agent-core",
       "license": "MIT",
       "metadata": {
         "binding": "pi",
         "path": "node_modules/@earendil-works/pi-agent-core/package.json",
-        "sha256": "13fc71961c20a84ad75465f1accd007dbbf02465018bce87e5abb12e0f261116"
+        "sha256": "ef4b11125eb085ab586ca8cbb6181e4a5029de4ccffad6aceeb4f158c592b131"
       },
       "evidence": "upstream_notice",
       "notices": [
@@ -6259,14 +6259,14 @@
       "id": "pi:node_modules/@earendil-works/pi-ai",
       "family": "pi",
       "name": "@earendil-works/pi-ai",
-      "version": "1.10.0",
+      "version": "1.11.0",
       "scope": "bundled",
       "location": "node_modules/@earendil-works/pi-ai",
       "license": "MIT",
       "metadata": {
         "binding": "pi",
         "path": "node_modules/@earendil-works/pi-ai/package.json",
-        "sha256": "16c94908ebbea894905ce77a44ed8883ec45ca698200627a278342efc774c900"
+        "sha256": "170c53f3687a100cf4be50ae465b0dacfb2a58e4c9a70cea6b433a71b26d5474"
       },
       "evidence": "upstream_notice",
       "notices": [
@@ -6303,14 +6303,14 @@
       "id": "pi:node_modules/@earendil-works/pi-codemode",
       "family": "pi",
       "name": "@earendil-works/pi-codemode",
-      "version": "1.10.0",
+      "version": "1.11.0",
       "scope": "bundled",
       "location": "node_modules/@earendil-works/pi-codemode",
       "license": "MIT",
       "metadata": {
         "binding": "pi",
         "path": "node_modules/@earendil-works/pi-codemode/package.json",
-        "sha256": "6d5ec5fca0ba56f64f9e32b66dad85ee5cc4d68dfee1903184719a39188e3e5a"
+        "sha256": "7668b0739f98285c5477959a9dc4f1b9c1cfa06d1f70ac7f3c2b2493f4a9aec0"
       },
       "evidence": "upstream_notice",
       "notices": [
@@ -6325,14 +6325,14 @@
       "id": "pi:node_modules/@earendil-works/pi-coding-agent",
       "family": "pi",
       "name": "@earendil-works/pi-coding-agent",
-      "version": "1.10.0",
+      "version": "1.11.0",
       "scope": "bundled",
       "location": "node_modules/@earendil-works/pi-coding-agent",
       "license": "MIT",
       "metadata": {
         "binding": "pi",
         "path": "node_modules/@earendil-works/pi-coding-agent/package.json",
-        "sha256": "ab92bd8e2927d7e19cae49ab1193430cf8482f924b08aa6f2b670f9d79bfdd7f"
+        "sha256": "199ff6b476553bcbb0d80d89d30e7cd255c7378c73b93863b606415a109c5791"
       },
       "evidence": "upstream_notice",
       "notices": [
@@ -6347,14 +6347,14 @@
       "id": "pi:node_modules/@earendil-works/pi-mcp",
       "family": "pi",
       "name": "@earendil-works/pi-mcp",
-      "version": "1.10.0",
+      "version": "1.11.0",
       "scope": "bundled",
       "location": "node_modules/@earendil-works/pi-mcp",
       "license": "MIT",
       "metadata": {
         "binding": "pi",
         "path": "node_modules/@earendil-works/pi-mcp/package.json",
-        "sha256": "aa4d66c88a4ad0d03bde5f0c0f81103ef02297172eebcb6aed1bcf8a1dd25699"
+        "sha256": "996da2f3cdc5a046c93bdaa3a005f406441f0f9f857f19ed9eb5f2462724cd97"
       },
       "evidence": "upstream_notice",
       "notices": [
@@ -6369,14 +6369,14 @@
       "id": "pi:node_modules/@earendil-works/pi-schema",
       "family": "pi",
       "name": "@earendil-works/pi-schema",
-      "version": "1.10.0",
+      "version": "1.11.0",
       "scope": "bundled",
       "location": "node_modules/@earendil-works/pi-schema",
       "license": "MIT",
       "metadata": {
         "binding": "pi",
         "path": "node_modules/@earendil-works/pi-schema/package.json",
-        "sha256": "7adb46df5faccc12fa34dc5b68620627678efcf8d339673dd2688972a618d7b2"
+        "sha256": "be13529addc67aa0cc637bd3c42789ed8ce3cb715f5485c1c46c37c8ecab025d"
       },
       "evidence": "upstream_notice",
       "notices": [
@@ -6391,14 +6391,14 @@
       "id": "pi:node_modules/@earendil-works/pi-telemetry",
       "family": "pi",
       "name": "@earendil-works/pi-telemetry",
-      "version": "1.10.0",
+      "version": "1.11.0",
       "scope": "bundled",
       "location": "node_modules/@earendil-works/pi-telemetry",
       "license": "MIT",
       "metadata": {
         "binding": "pi",
         "path": "node_modules/@earendil-works/pi-telemetry/package.json",
-        "sha256": "74bf42bd656e7dae96bfd9937901a09d4c124a52edf70da77c80c8f5dce134e3"
+        "sha256": "6b15da5693af749dd8b44378227fa2c94004b23d4fb7b8504f1a8f0f60c8901d"
       },
       "evidence": "upstream_notice",
       "notices": [
@@ -6413,14 +6413,14 @@
       "id": "pi:node_modules/@earendil-works/pi-tui",
       "family": "pi",
       "name": "@earendil-works/pi-tui",
-      "version": "1.10.0",
+      "version": "1.11.0",
       "scope": "bundled",
       "location": "node_modules/@earendil-works/pi-tui",
       "license": "MIT",
       "metadata": {
         "binding": "pi",
         "path": "node_modules/@earendil-works/pi-tui/package.json",
-        "sha256": "53db2eec07d7586c35179504d3c21c42309ef9508ba8a2364ca22994604e4f96"
+        "sha256": "17f1cee05e14dda4ec9e4b303bc38b41e339c3012b706aa8c95622395afcfc0e"
       },
       "evidence": "upstream_notice",
       "notices": [
@@ -6432,7 +6432,7 @@
         {
           "binding": "supplement-native",
           "path": "legal/upstream/Native-NOTICES.txt",
-          "sha256": "a51aa62ddda616ce37072d1cf87c582275b9c3931d04ac16ce4119fb33889159"
+          "sha256": "cbcbd5f929af476c8a10a36d0169c589df23027a902f9448091524d4ab71cc97"
         }
       ]
     },
@@ -6701,7 +6701,7 @@
         {
           "binding": "supplement-native",
           "path": "legal/upstream/Native-NOTICES.txt",
-          "sha256": "a51aa62ddda616ce37072d1cf87c582275b9c3931d04ac16ce4119fb33889159"
+          "sha256": "cbcbd5f929af476c8a10a36d0169c589df23027a902f9448091524d4ab71cc97"
         }
       ]
     },
@@ -8106,7 +8106,7 @@
         {
           "binding": "supplement-native",
           "path": "legal/upstream/Native-NOTICES.txt",
-          "sha256": "a51aa62ddda616ce37072d1cf87c582275b9c3931d04ac16ce4119fb33889159"
+          "sha256": "cbcbd5f929af476c8a10a36d0169c589df23027a902f9448091524d4ab71cc97"
         }
       ]
     },
@@ -8525,21 +8525,21 @@
       "id": "supplement:runtime-supplement",
       "family": "supplement",
       "name": "llama.cpp runtime source notices",
-      "version": "1579b02545274244eb159d204218d8dfab37baf0",
+      "version": "3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41",
       "scope": "bundled",
       "location": "legal/upstream/Llama-NOTICES.txt",
       "license": "LicenseRef-runtime-supplement",
       "metadata": {
         "binding": "runtime-supplement",
         "path": "legal/upstream/Llama-NOTICES.txt",
-        "sha256": "965e394a44cae7bfa2f45e17b1153d31d32967fd8f1f102025b46ab2b69c7b7e"
+        "sha256": "0ed49c53bd56d03e2e08cf5ab370e563941e227500415f0bd03c28215f993a45"
       },
       "evidence": "upstream_notice",
       "notices": [
         {
           "binding": "runtime-supplement",
           "path": "legal/upstream/Llama-NOTICES.txt",
-          "sha256": "965e394a44cae7bfa2f45e17b1153d31d32967fd8f1f102025b46ab2b69c7b7e"
+          "sha256": "0ed49c53bd56d03e2e08cf5ab370e563941e227500415f0bd03c28215f993a45"
         }
       ]
     },

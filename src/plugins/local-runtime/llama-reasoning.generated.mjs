@@ -1,5 +1,5 @@
 // Generated from the pinned llama.cpp UI by scripts/generate-llama-reasoning.mjs (MIT).
-export const SOURCE_HASH = "ea33b35960ac9de7e5394e18d513bc94ac1e639e5439d887deec36d92766d5c9";
+export const SOURCE_HASH = "53981bfbdb76ecfc4382c16684b4d29e3527717691caf34225965b8934b1efab";
 export var ReasoningEffort = /*#__PURE__*/ function(ReasoningEffort) {
     ReasoningEffort["DEFAULT"] = "default";
     ReasoningEffort["HIGH"] = "high";
@@ -104,37 +104,4 @@ export function detectThinkingSupport(t) {
         if (t.includes(s) && (!e || t.includes(e))) return true;
     }
     return false;
-}
-export function detectThinkingSupportWithReason(t) {
-    if (!t) return {
-        reason: 'No chat template available',
-        supported: false
-    };
-    for (const kwarg of THINKING_KWARG_VARS){
-        const regex = new RegExp(`(\\{\\{[^{}]*\\b${kwarg}\\b[^{}]*\\}\\}|\\{%[^{}]*\\b${kwarg}\\b[^{}]*%\\})`, 'i');
-        if (regex.test(t)) {
-            return {
-                reason: 'Found: ' + kwarg,
-                supported: true
-            };
-        }
-    }
-    for (const p of JINJA_THINKING_CONDITIONALS){
-        if (p.test(t)) return {
-            reason: 'Found: thinking conditional',
-            supported: true
-        };
-    }
-    for (const [s, e] of THINKING_TAG_PATTERNS){
-        if (t.includes(s) && (!e || t.includes(e))) {
-            return {
-                reason: 'Found: ' + s + (e ? ' .. ' + e : ' (self)'),
-                supported: true
-            };
-        }
-    }
-    return {
-        reason: 'No thinking patterns found',
-        supported: false
-    };
 }

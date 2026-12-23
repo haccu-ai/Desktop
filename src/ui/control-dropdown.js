@@ -96,15 +96,15 @@ export function dropdownField(variant) {
   }
   return { control, trigger, label };
 }
-export function nativeDropdown() {
+export function nativeDropdown(attributes = {}) {
   const select = document.createElement("select");
+  for (const [name,value] of Object.entries(attributes)) select.setAttribute(name,value);
   select.classList.add("mira-picker--native");
   return select;
 }
 
 export function buildDropdown(render, { label, options = [], attributes = {}, variant = "card" } = {}) {
-  const select = nativeDropdown();
-  for (const [name,value] of Object.entries(attributes)) select.setAttribute(name,value);
+  const select = nativeDropdown(attributes);
   if (label) select.setAttribute("aria-label", label);
   select.append(...options.map(([label, value]) => new Option(label, value)));
   return render(select, variant);

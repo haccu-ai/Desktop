@@ -18,7 +18,7 @@ export const descriptor = Object.freeze({
   provides_capabilities: ["host-location-policy", "host-effects", "backup-part"],
   requires_capabilities: ["signed operation access", "user-approved host location selection", "import-recovery-status"],
   required_pi_api: ["Pi controlled first-party host tool contribution"],
-  required_vendor_refs: ["Pi 1.10.0@23b38e60d3506a7fefc2b31db65e680f4d7a8350"],
+  required_vendor_refs: ["Pi 1.11.0@968e93846beaa5c881d32ed95dd8b7be072e323f"],
   allowed_mira_shims: ["S-UI-HOST/1", "S-DIST/1"],
   owned_side_effect_families: ["host-location-registry", "host-command"],
   durable_state_owner: "host-shield is the single explicit host consent, location and effect policy owner",

@@ -4,7 +4,7 @@ import { addDescriptionGuide } from "./persona-description.js";
 import { workspaceStrip } from "./workspace-nav.js";
 import { buildList, prependBulkChoice } from "./control-list.js";
 import { buildStatus } from "./control-status.js";
-import { styleForm } from "./control-form.js";
+import { creationFields, styleForm } from "./control-form.js";
 import { headingMarkup } from "./control-heading.js";
 import { textFieldMarkup, descriptionFieldMarkup, buttonMarkup, buildListRow, mountEditorSettingsButton } from "./style-central.js";
 import { buildChoice } from "./style-central.js";
@@ -16,22 +16,14 @@ export function wireProjectCreation({
     return [...projectCreateForm.querySelectorAll(`input[name="${name}"]:checked`)].map((input) => input.value);
   }
 
+  const required = creationFields(projectCreateForm, ui);
   addDescriptionGuide(projectCreateForm.elements.summary, ui, "project");
   let submitting = false;
   projectCreateForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (submitting) return;
-    const nameField = projectCreateForm.elements.name;
-    const nameLabel = nameField.closest("label");
-    const name = nameField.value.trim();
-    if (!name) {
-      nameField.setAttribute("aria-invalid", "true");
-      nameLabel.dataset.localUiTooltip = ui("project.nameRequired");
-      nameField.focus();
-      return;
-    }
-    nameField.removeAttribute("aria-invalid");
-    delete nameLabel.dataset.localUiTooltip;
+    if (!required.validate()) return;
+    const name = projectCreateForm.elements.name.value.trim();
     submitting = true;
     try {
       const files = [...projectSourceStaging.selected()];
@@ -100,11 +92,6 @@ export function wireProjectCreation({
     } catch (error) { projectDialog.querySelector(".local-ui-project-error").textContent = error.message; }
     finally { submitting = false; }
   });
-  projectCreateForm.elements.name.addEventListener("input", (event) => {
-    if (!event.currentTarget.value.trim()) return;
-    event.currentTarget.removeAttribute("aria-invalid");
-    delete event.currentTarget.closest("label").dataset.localUiTooltip;
-  });
 }
 
 export function createProjectEditorSurfaces(uiHtml, ui) {
@@ -134,7 +121,7 @@ export function createProjectEditorSurfaces(uiHtml, ui) {
         ${workspaceHeading(uiHtml, {title:uiHtml("project.new"), titleClass:"local-ui-project-title", about:ui("project.about"), helpId:"local-ui-project-help", help:uiHtml("project.help"), info:"projectInfo", trail:`<span class="mira-heading__meta mira-page__intro" data-project-trail hidden>${uiHtml("export.project")}</span>`})}
         <form class="mira-form--new local-ui-create-form local-ui-project-create" hidden novalidate>
           <label><span>${uiHtml("project.name")}<span class="mira-field__required" aria-hidden="true">*</span></span>${textFieldMarkup({}, {"name":"name","maxlength":"80","required":"","autofocus":""})}</label>
-          ${descriptionFieldMarkup({id:"local-ui-project-create-description", label:uiHtml("project.summary"), attributes:{name:"summary", maxlength:"1000", rows:"5"}})}
+          ${descriptionFieldMarkup({id:"local-ui-project-create-description", label:uiHtml("project.summary"), required:true, attributes:{name:"summary", maxlength:"1000", rows:"5"}})}
           <fieldset class="mira-form__group mira-form__group--sources"><legend class="local-ui-right-pane-subheading">${uiHtml("project.sources")}</legend>${fileDropMarkup(ui("sources.drag"), ui("sources.browse"))}${buildList({className:"local-ui-project-create-source-list local-ui-pane-list", dense:true}).outerHTML}</fieldset>
           <div class="mira-form__group--sections">
             <fieldset data-project-create-membership="portfolios"><legend class="local-ui-right-pane-subheading">${uiHtml("navigation.portfolios")}</legend><div></div></fieldset>
@@ -161,7 +148,7 @@ export function populateProjectChoices({projectCreateForm, knowledgeUi, allThrea
       const groups = [
         ["portfolios", knowledgeUi.collection("portfolios").map((record) => ({ id: record.id, name: record.name }))],
         ["libraries", knowledgeUi.collection("libraries").map((record) => ({ id: record.id, name: record.name }))],
-        ["threads", allThreadRecords()]
+        ["threads", allThreadRecords().filter(record => record.hasConversation)]
       ];
       for (const [kind, records] of groups) {
         const fieldset = projectCreateForm.querySelector(`[data-project-create-membership="${kind}"]`);

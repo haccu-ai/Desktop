@@ -1,38 +1,35 @@
 diff --git a/include/llama.h b/include/llama.h
+index ad6da2f..5a96a5a 100644
 --- a/include/llama.h
 +++ b/include/llama.h
-@@ -604,7 +604,10 @@
-     LLAMA_API int32_t llama_model_n_layer      (const struct llama_model * model);
-     LLAMA_API int32_t llama_model_n_layer_nextn(const struct llama_model * model);
+@@ -614,6 +614,9 @@ extern "C" {
+     LLAMA_API int32_t llama_model_n_embd_out   (const struct llama_model * model);
+     // row width of the NextN/MTP hidden state, see llama_get_embeddings_nextn()
+     LLAMA_API int32_t llama_model_n_embd_nextn (const struct llama_model * model);
 +    LLAMA_API int32_t llama_model_n_expert     (const struct llama_model * model);
 +    LLAMA_API bool llama_model_is_causal       (const struct llama_model * model);
 +    LLAMA_API enum llama_pooling_type llama_model_pooling_type(const struct llama_model * model);
-     LLAMA_API int32_t llama_model_n_head       (const struct llama_model * model);
-     LLAMA_API int32_t llama_model_n_head_kv    (const struct llama_model * model);
-     LLAMA_API int32_t llama_model_n_swa        (const struct llama_model * model);
- 
-     // Get the model's RoPE frequency scaling factor
+     LLAMA_API int32_t llama_model_n_layer      (const struct llama_model * model);
+     LLAMA_API int32_t llama_model_n_layer_nextn(const struct llama_model * model);
+     LLAMA_API int32_t llama_model_n_layer_swa  (const struct llama_model * model);
 diff --git a/src/llama-ext.h b/src/llama-ext.h
+index 112d061..1d43130 100644
 --- a/src/llama-ext.h
 +++ b/src/llama-ext.h
-@@ -109,9 +109,8 @@
+@@ -134,7 +134,6 @@ struct llama_device_memory_data {
  // TODO: convert to C-style data structure
  using llama_memory_breakdown = std::map<ggml_backend_buffer_type_t, llama_memory_breakdown_data>;
  
 -LLAMA_API int32_t llama_model_n_expert (const struct llama_model * model);
  LLAMA_API int32_t llama_model_n_devices(const struct llama_model * model);
  
- LLAMA_API ggml_backend_dev_t llama_model_get_device(const struct llama_model * model, int i);
- 
- LLAMA_API llama_memory_breakdown llama_get_memory_breakdown(const struct llama_context * ctx);
+ // bytes of the host tensors that are read on demand from the mapped file (--lazy-mode), whatever the load mode
 diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index ceeb7f2..1322a42 100644
 --- a/src/llama-model.cpp
 +++ b/src/llama-model.cpp
-@@ -3939,9 +3939,17 @@
- }
- 
- int32_t llama_model_n_expert(const struct llama_model * model) {
-     return model->hparams.n_expert;
+@@ -3812,6 +3812,14 @@ size_t llama_model_lazy_size(const struct llama_model * model) {
+     return model->lazy_size();
  }
  
 +bool llama_model_is_causal(const struct llama_model * model) {
@@ -46,3 +43,33 @@ diff --git a/src/llama-model.cpp b/src/llama-model.cpp
  int32_t llama_model_n_devices(const struct llama_model * model) {
      return (int32_t)model->devices.size();
  }
+diff --git a/tools/mtmd/mtmd.cpp b/tools/mtmd/mtmd.cpp
+index 29ab39e..4b66960 100644
+--- a/tools/mtmd/mtmd.cpp
++++ b/tools/mtmd/mtmd.cpp
+@@ -5850,2 +5850,8 @@ mtmd_memory_usage mtmd_get_memory_usage(const char * mmproj_fname,
+                                         struct mtmd_context_params ctx_params) {
++    return mtmd_get_memory_usage_for_model(mmproj_fname, ctx_params, nullptr);
++}
++
++mtmd_memory_usage mtmd_get_memory_usage_for_model(const char * mmproj_fname,
++                                                   struct mtmd_context_params ctx_params,
++                                                   const llama_model * text_model) {
+     mtmd::context_ptr ctx;
+@@ -5858,3 +5864,3 @@ mtmd_memory_usage mtmd_get_memory_usage(const char * mmproj_fname,
+         mtmd_log_set(stub_log_callback, nullptr); // suppress logging
+-        ctx.reset(new mtmd_context(mmproj_fname, nullptr, ctx_params, true));
++        ctx.reset(new mtmd_context(mmproj_fname, text_model, ctx_params, true));
+         mtmd_log_set(saved_log_callback, saved_log_user_data); // restore log callback
+diff --git a/tools/mtmd/mtmd.h b/tools/mtmd/mtmd.h
+index 52c6945..8a69ad2 100644
+--- a/tools/mtmd/mtmd.h
++++ b/tools/mtmd/mtmd.h
+@@ -649,2 +649,7 @@ struct mtmd_memory_usage {
+ };
++// Optional no-allocation pair check; the original two-argument API remains intact.
++MTMD_API struct mtmd_memory_usage mtmd_get_memory_usage_for_model(
++    const char * mmproj_fname,
++    struct mtmd_context_params ctx_params,
++    const struct llama_model * text_model);
+ MTMD_API struct mtmd_memory_usage mtmd_get_memory_usage(

@@ -26,13 +26,13 @@ function canonicalJson(path) {
 function validateManifest(manifest, component, id) {
   if (!keysAre(manifest, ["schema", "component", "artifactId", "recipeIdentity", "recipeKey", "identity", "archive", "files"]) || manifest.schema !== "mira-vendor-artifact-v1" || manifest.component !== component || manifest.artifactId !== id) invalid();
   const recipe = manifest.recipeIdentity;
-  const llamaKeys = ["v", "component", "llamaPin", "publicModelFactsPatchSha256", "factsHelperSourceSha256", "factsHelperCmakeSha256", "canonicalBuilderSha256", "platform", "arch", "backend", "cxxVersionDigest", "cmakeVersionDigest", "buildToolVersionDigest", "cudaVersionDigest", "cudaArchitectures", "packagerSha256", "stockUiInputDigest", "runtimeLibraries"];
+  const llamaKeys = ["v", "component", "llamaPin", "publicModelFactsPatchSha256", "factsHelperSourceSha256", "factsHelperCmakeSha256", "canonicalBuilderSha256", "platform", "arch", "backend", "cxxVersionDigest", "cmakeVersionDigest", "buildToolVersionDigest", "cudaVersionDigest", "cudaArchitectures", "packagerSha256", "stockUiInputDigest", "runtimeLibraries", "projectorHelperSha256"];
   const piKeys = ["v", "component", "packageJsonSha256", "packageLockSha256", "piVersion", "canonicalMaterializerSha256", "platform", "arch", "nodeVersion", "npmVersion"];
   const downloaderKeys = ["v", "component", "llamaPin", "platform", "arch", "buildRecipeSha256", "buildDriverSha256", "packagerSha256", "uiInputDigest", "opensslArchiveSha256", "licenseInputDigest", "systemLibraries"];
   if (!keysAre(recipe, component === COMPONENTS.llama ? llamaKeys : component === COMPONENTS.downloader ? downloaderKeys : piKeys) || recipe.v !== 1 || recipe.component !== component || recipe.platform !== "linux" || recipe.arch !== "x86_64") invalid();
   for (const [key, value] of Object.entries(recipe)) if (/Sha256$|Digest$/.test(key) && !HEX.test(value)) invalid();
   if (component === COMPONENTS.llama) {
-    if (recipe.llamaPin !== "1579b02545274244eb159d204218d8dfab37baf0" || recipe.backend !== "cuda" || !Array.isArray(recipe.cudaArchitectures) || !recipe.cudaArchitectures.length || recipe.cudaArchitectures.some((x) => typeof x !== "string") || !Array.isArray(recipe.runtimeLibraries)) invalid();
+    if (recipe.llamaPin !== "3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41" || recipe.backend !== "cuda" || !Array.isArray(recipe.cudaArchitectures) || !recipe.cudaArchitectures.length || recipe.cudaArchitectures.some((x) => typeof x !== "string") || !Array.isArray(recipe.runtimeLibraries)) invalid();
     const libraries = [["lib/libcudart.so.12", "12.9.79"], ["lib/libcublas.so.12", "12.9.1.4"], ["lib/libcublasLt.so.12", "12.9.1.4"], ["lib/libnccl.so.2", "2.27.6"]];
     if (recipe.runtimeLibraries.length !== libraries.length) invalid();
     for (const [index, library] of recipe.runtimeLibraries.entries()) if (!keysAre(library, ["path", "version", "sha256"]) || library.path !== libraries[index][0] || library.version !== libraries[index][1] || !HEX.test(library.sha256)) invalid();
@@ -42,7 +42,7 @@ function validateManifest(manifest, component, id) {
     if (recipe.systemLibraries.length !== expected.length) invalid();
     for (const [index, library] of recipe.systemLibraries.entries()) if (!keysAre(library, ["soname", "package", "version"]) || JSON.stringify([library.soname, library.package, library.version]) !== JSON.stringify(expected[index])) invalid();
     for (const key of downloaderKeys.filter((key) => /Sha256$|Digest$/.test(key))) if (typeof recipe[key] !== "string" || !HEX.test(recipe[key])) invalid();
-  } else if (recipe.piVersion !== "1.10.0" || recipe.nodeVersion !== "v22.24.0" || recipe.npmVersion !== "10.9.9") invalid();
+  } else if (recipe.piVersion !== "1.11.0" || recipe.nodeVersion !== "v22.24.0" || recipe.npmVersion !== "10.9.9") invalid();
   const files = manifest.files;
   if (!Array.isArray(files) || !files.length) invalid();
   const names = new Set(), folded = new Map(); let previous = "";

@@ -16,7 +16,7 @@ import { qualifyStoredSelection, recheckStoredSelectionCurrent, stableRecoveryDe
 import { assertRouterIdentityOwnership, assertCandidateCatalogue, stageCandidatePreset, stageEmptyPreset, reloadCandidate, observeOwnedModels, observePhysicalOwned, ensureOwnedUnloaded, ensureOwnedLoaded } from "./selection-router.mjs";
 import { recoverAdmission, recoverSelection, prepareSupersession } from "./selection-recovery.mjs";
 import { readCycleADevices } from "./gpu-facts.mjs";
-import { exactCurrentSelection, readCurrentExecutionBasis, validateCurrentExecution } from "./selection-execution.mjs";
+import { loadedProjector, exactCurrentSelection, readCurrentExecutionBasis, validateCurrentExecution } from "./selection-execution.mjs";
 import { resolveForwardExecution } from "./selection-forward-execution.mjs";
 import { createSelectionUse } from "./selection-use.mjs";
 import { createRememberedModels } from "./remembered-models.mjs";
@@ -201,7 +201,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
     check, readState, publishJournal, clearJournal,
     qualify: (selection, raw) => qualify(selection, raw, operation),
     recheck: (selection, raw, stage, qualification) => recheck(selection, raw, stage, qualification, operation),
-    aliases, snapshotFromPrevious: selectionSnapshotFromPrevious,
+    aliases, signal: operation.controller.signal, snapshotFromPrevious: selectionSnapshotFromPrevious,
     assertConfig: async () => { await capacity.assertConfig({ token: operation.token, signal: operation.controller.signal }); check(operation); },
     candidateHandle: (candidate) => handleFor(candidate),
     sameBasisCandidate,
@@ -291,7 +291,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
         check(operation);
       } else { await observeOwnedModels({ router, owned: [], signal: operation.controller.signal }); check(operation); }
       await publishPhase(operation, "PREVIOUS_UNLOADED"); model = { ...model, message: ui("model.preparing") };
-      const fitted = await during(operation, "FITTING", () => fitCycleBSelection({ facts: operation.facts, profile: operation.profile, devices: operation.devices, selectedDeviceIds: operation.lease.selectedDeviceIds, runFit, runFacts, payloadPid, intent: { basis: "CP", context: operation.context, stored: false, reuseFit: operation.reuseFit }, capacity, token: operation.token, signal: operation.controller.signal })); check(operation);
+      const fitted = await during(operation, "FITTING", () => fitCycleBSelection({ facts: operation.facts, profile: operation.profile, devices: operation.devices, selectedDeviceIds: operation.lease.selectedDeviceIds, runFit, runFacts, payloadPid, intent: { basis: "CP", context: operation.context, stored: false, expectedProjector: operation.lease.expectedProjector, reuseFit: operation.reuseFit }, capacity, token: operation.token, signal: operation.controller.signal })); check(operation);
       const qualified = { v: 1, file: operation.facts.canonicalFile, fileFactDigest: fileFactDigest(operation.facts), profile: operation.profile, context: fitted.context, devices: [...operation.lease.selectedDeviceIds], fitOutputDigest: fitted.fitOutputDigest, artifactIdentity: artifacts.llama.artifactId };
       const execution = operation.execution ?? await resolveForwardExecution({ operation, fitted, artifacts, payloadPid, resolveQualification: executionQualification, check });
       const selection = await buildFittedSelection({ qualified, execution, fitArgs: fitted.fitArgs, artifacts, operation, rememberedModels });
@@ -305,7 +305,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
       const preexistingRows = (await observePhysical([candidate, ...(operation.previousReady ? [operation.previousReady.candidate] : [])])).rows; check(operation);
       assertRouterIdentityOwnership({ candidate, rows: preexistingRows, selection: operation.journal.previous.selection, journal: operation.journal });
       operation.candidate = candidate; await publishPhase(operation, "CANDIDATE_FIT_COMPLETE", { candidate: selection });
-      operation.handle = await aliases.prepare({ transactionId: operation.transactionId, facts: operation.facts }); check(operation);
+      operation.handle = await aliases.prepare({ signal: operation.controller.signal, transactionId: operation.transactionId, facts: operation.facts, expectedProjector: fitted.qualification?.snapshot?.projector?.file ?? null }); check(operation);
       try { await capacity.assertConfig({ token: operation.token, signal: operation.controller.signal }); operation.preset = await stageCandidatePreset({ dataRoot, candidate, aliasHandle: operation.handle, signal: operation.controller.signal }); effects.presetReplaced = true; effects.presetVerified = true; }
       catch (error) { effects.presetReplaced = Boolean(error.presetReplaced || error.atomicFileEffects?.renamed); effects.presetVerified = false; throw error; }
       await publishPhase(operation, "CANDIDATE_PRESET_STAGED");
@@ -386,7 +386,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
       if (!leasedProfile || !Number.isSafeInteger(leasedProfile.context) || leasedProfile.context <= 0 || leasedProfile.context % 256 !== 0) return rejection(409, "PHASE3_CYCLE_B_SELECTION_STALE");
       operation.lease = selectedLease; operation.profile = leasedProfile.id.startsWith("fixed-") ? "everyday" : leasedProfile.id; operation.context = leasedProfile.context;
       const abort = () => operation.controller.abort(metadata.signal?.reason); if (metadata.signal?.aborted) abort(); else metadata.signal?.addEventListener("abort", abort, { once: true }); detach = () => metadata.signal?.removeEventListener("abort", abort);
-      let evidence = await assertCycleBFitInputsCurrent({ facts: selectedLease.facts, profile: operation.profile, devices: selectedLease.devices, selectedDeviceIds: selectedLease.selectedDeviceIds, runFacts, payloadPid, intent: { basis: "CP", context: operation.context }, capacity, token: operation.token, stage: "IDENTITY", signal: operation.controller.signal }); check(operation);
+      let evidence = await assertCycleBFitInputsCurrent({ facts: selectedLease.facts, profile: operation.profile, devices: selectedLease.devices, selectedDeviceIds: selectedLease.selectedDeviceIds, runFacts, payloadPid, intent: { basis: "CP", context: operation.context, expectedProjector: selectedLease.expectedProjector }, capacity, token: operation.token, stage: "IDENTITY", signal: operation.controller.signal }); check(operation);
       operation.executionIntent = captureExecutionIntent ? captureExecutionIntent(targetKeyFor(fileFactDigest(evidence.facts))) : null;
       operation.executionIntent?.assertCurrent?.();
       let state = await readState(); check(operation); let superseding = false;
@@ -404,7 +404,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
       }
       // With a journal, recovery owns the router state. Preflight uses the
       // capacity actually available until prepareSupersession reconciles it.
-      const preflight = await capacity.qualifyExact({ reuseFit: selectedLease.reuseFit, facts: evidence.facts, devices: evidence.devices, selectedDeviceIds: selectedLease.selectedDeviceIds, context: operation.context, stored: false, token: operation.token, signal: operation.controller.signal });
+      const preflight = await capacity.qualifyExact({ expectedProjector: selectedLease.expectedProjector, reuseFit: selectedLease.reuseFit, facts: evidence.facts, devices: evidence.devices, selectedDeviceIds: selectedLease.selectedDeviceIds, context: operation.context, stored: false, token: operation.token, signal: operation.controller.signal });
       operation.qualification = preflight.qualification; operation.reuseFit = preflight.reuseFit;
       checkLease();
       if (state.journalSnapshot.kind !== "absent") {
@@ -513,7 +513,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
         check(operation);
         if (JSON.stringify(stableRecoveryDevices(devices)) !== JSON.stringify(readyCandidate.candidate.recovery.devices)) fail("MIRAGE_STALE");
         if (readyCandidate.candidate.v < 2 || !readyCandidate.facts || readyCandidate.candidate.devices.some(id => !devices.some(device => device.id === id))) fail("MIRAGE_EXECUTION_INTENT_INVALID");
-        operation.lease = { selectedDeviceIds: [...readyCandidate.candidate.devices] }; operation.reconfigureFit = operation.reuseFit = readyCandidate.reuseFit;
+        operation.lease = { selectedDeviceIds: [...readyCandidate.candidate.devices], expectedProjector: loadedProjector(readyCandidate.handle) }; operation.reconfigureFit = operation.reuseFit = readyCandidate.reuseFit;
         operation.profile = readyCandidate.candidate.profile; operation.context = readyCandidate.candidate.context;
         operation.facts = readyCandidate.facts; operation.devices = devices; operation.previousReady = readyCandidate;
         const evidence = { facts: operation.facts, devices: operation.devices };
@@ -569,7 +569,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
   }, assertCurrent: captured => { if (retiring || ready !== captured.ready || active || admission || targetKeyFor(captured.candidate.fileFactDigest) !== captured.targetKey || captured.candidate.qualifiedSelectionDigest !== captured.selectionDigest || targetGeneration !== captured.expectedGeneration) fail("MIRA_EXECUTION_QUALIFICATION_UNAVAILABLE"); }, payloadPid, signal: controller.signal, artifacts });
 
   const use = createSelectionUse({ view: () => ({ retiring, blocked, active, admission, ready, model, qualificationGate, targetGeneration }), exactPi, getPi, capacity, visibleModel, setBlocked });
-  function issueLease({ reuseFit, facts, devices, selectedDeviceIds, topology, ownedMemory, profiles, basis = "CP" }) { if (retiring) fail("PHASE3_CYCLE_C_RETIRED"); lease = { reuseFit, token: randomBytes(32).toString("base64url"), facts, devices, selectedDeviceIds: [...selectedDeviceIds], topology, ownedMemory, basis, profiles: profiles.map(({ id, context, available }) => Object.freeze({ id, context, available: available === true })), uiRevision: revision(), consumed: false }; return { selectionLease: lease.token, incarnationId, uiRevision: lease.uiRevision }; }
+  function issueLease({ expectedProjector, reuseFit, facts, devices, selectedDeviceIds, topology, ownedMemory, profiles, basis = "CP" }) { if (retiring) fail("PHASE3_CYCLE_C_RETIRED"); lease = { expectedProjector, reuseFit, token: randomBytes(32).toString("base64url"), facts, devices, selectedDeviceIds: [...selectedDeviceIds], topology, ownedMemory, basis, profiles: profiles.map(({ id, context, available }) => Object.freeze({ id, context, available: available === true })), uiRevision: revision(), consumed: false }; return { selectionLease: lease.token, incarnationId, uiRevision: lease.uiRevision }; }
   return {
     get failure() { return failure; }, get phase() { return phase; }, get effects() { return Object.freeze({ ...effects }); },
     canBindExecutionIntent() { return !retiring && !admission && !active; },

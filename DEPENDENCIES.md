@@ -4,8 +4,8 @@ Use this page for the dependencies **selected by this source revision**. It inde
 
 | Component | Selected version or revision | Where to verify it |
 | --- | --- | --- |
-| Pi agent and provider SDK | 1.10.0 | [Direct dependencies and family overrides](package.json), [exact npm tree](package-lock.json), selected Pi artifact |
-| llama.cpp inference and model router | v1.1.1, commit `1579b025` | [Source gitlink](third_party/llama.cpp), selected llama artifact |
+| Pi agent and provider SDK | 1.11.0 | [Direct dependencies and family overrides](package.json), [exact npm tree](package-lock.json), selected Pi artifact |
+| llama.cpp inference and model router | v1.2.0-dev, commit `3432cc9a` (b13583) | [Source gitlink](third_party/llama.cpp), selected llama artifact |
 | llama model downloader | commit `cd959bae` (0.9.0) | Selected downloader artifact; **not** the inference engine |
 | Frozen stock chat interface | commit `c1d0e7a0` (0.3.0 donor) | [Frozen presentation and source artifact ID](config/frozen-ui-presentation.json); independent of the running engine |
 | Node.js, shipped | 22.24.0 | [Component inventory](legal/third-party-inventory.json); the engines range in package.json is not the shipped version. Both selected Pi and documents payloads use Node 22.24.0 and npm 10.9.9 |

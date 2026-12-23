@@ -47,6 +47,6 @@ export class RouterClient {
   async models(options) { const value = await this.json("/models", options); if (!value || typeof value !== "object" || !Array.isArray(value.data)) throw new Error("MALFORMED_ROUTER_MODELS"); return value.data; }
   async reloadModels(options) { await this.prepareLibrary?.(); const value = await this.json("/models?reload=1", options); if (!value || typeof value !== "object" || !Array.isArray(value.data)) throw new Error("MALFORMED_ROUTER_MODELS"); return value.data; }
   async load(model, options = {}) { return this.json("/models/load", { ...options, method: "POST", headers: { ...options.headers, "content-type": "application/json" }, body: JSON.stringify(model) }); }
-  async unload(model, options = {}) { return this.json("/models/unload", { ...options, method: "POST", headers: { ...options.headers, "content-type": "application/json" }, body: JSON.stringify(model) }); }
+  async unload(model, options = {}) { return this.json("/models/unload?wait=1", { ...options, method: "POST", headers: { ...options.headers, "content-type": "application/json" }, body: JSON.stringify(model) }); }
 }
 import { request as httpRequest } from "node:http";

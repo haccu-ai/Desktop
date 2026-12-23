@@ -14,8 +14,8 @@ import { styleActionButton } from "./control-button.js";
 import { pageReader } from "./reader-paging.js";
 import { showProperties } from "./reader-properties.js";
 import { evidenceHits, shareRows } from "./reader-matches.js";
-import { buildEvidenceFooter } from "./reader-footer.js";
-import { decoratePassage, documentAnnotations, openNote } from "./reader-turns.js";
+import { buildReaderFooter } from "./reader-footer.js";
+import { copyButton, decoratePassage, documentAnnotations, openNote } from "./reader-turns.js";
 
 export { peekEvidence } from "./reader-evidence.js";
 export { openReportPreview, openArchivedReport } from "./reader-preview.js";
@@ -23,7 +23,7 @@ export { openReportPreview, openArchivedReport } from "./reader-preview.js";
 function mountAnnotationPair(item, slot) {
   const editor = document.createElement("div");
   editor.dataset.readerEditor = "";
-  slot.replaceChildren(annotationPair(item,editor), ...slot.querySelectorAll(":scope > [data-pane-toggle],:scope > .local-ui-reader-open-link"));
+  slot.replaceChildren(annotationPair(item,editor), ...slot.querySelectorAll(":scope > [data-pane-toggle]"));
   slot.parentElement.querySelector(":scope > [data-reader-editor]")?.remove();
   slot.parentElement.append(editor);
 }
@@ -55,14 +55,14 @@ export function mountReaderPane(deps = {}) {
   const openLink = styleActionButton(buildButton("Open"),"text");
   openLink.hidden = true;
   openLink.classList.add("local-ui-reader-open-link");
-  annotationSlot.append(openLink);
+
   toolbar.append(status);
   const scroll = document.createElement("div");
   scroll.className = "mira-page__scroll local-ui-reader-body";
   const footer = document.createElement("div");
   footer.className = "mira-page__footer mira-stack mira-stack--flow local-ui-reader-footer";
   footer.hidden = true;
-  shell.append(toolbar, header, scroll, footer);
+  shell.append(toolbar, header, openLink, scroll, footer);
   host.append(shell);
   document.body.append(host);
 
@@ -109,7 +109,6 @@ export function mountReaderPane(deps = {}) {
     host.classList.remove("local-ui-reader-pane--evidence");
     header.querySelector(".local-ui-reader-actions")?.remove();
     scroll.replaceChildren();
-    footer.classList.remove("local-ui-reader-footer--evidence");
     footer.hidden = true; footer.replaceChildren();
     openLink.hidden = true; openLink.textContent = "Open"; openLink.removeAttribute("aria-label"); openLink.onclick=null;
     toolbar.hidden = false;
@@ -151,7 +150,7 @@ export function mountReaderPane(deps = {}) {
       openLink.hidden = false;
       openLink.dataset.localUiTooltip = "Open thread in the main pane and continue the conversation";
       openLink.setAttribute("aria-label", "Open " + (record.name || ""));
-      openLink.onclick = () => onOpen();
+      openLink.onclick = () => { session.dispose(); onOpen(); };
     }
     if (typeof readThreadSnapshot !== "function") {
       scroll.textContent = "This thread could not be loaded here.";
@@ -174,16 +173,17 @@ export function mountReaderPane(deps = {}) {
     const hits = evidence ? evidenceHits(passages,evidence.matches,headingId) : [];
     const hitIds = new Set(hits.map(h => h.id));
     const target = options.passageId || hits.find(h => !h.heading)?.id;
-    const build = evidence && typeof onBuildReport !== "function" ? null : buildButton("Build report…", { type: null, variant: "action" });
-    const count = document.createElement("span");
-    count.className = "local-ui-reader-selected-count text-muted-foreground";
-    let share = null, nav = null, pager = null;
-    function syncFooter() {
-      count.textContent = "(" + selected.size + " selected)";
-      if (build) build.disabled = !selected.size;
-      if (share) share.disabled = !selected.size;
-    }
-    if (build) build.onclick = () => onBuildReport(passages.filter(p=>selected.has(p.id)), record, { projectId, scope, title:reportTitle, branch:everything.at(-1).id });
+    let pager = null;
+    const context = {projectId, scope, title:reportTitle, branch:everything.at(-1).id};
+    const {nav, sync} = buildReaderFooter(footer, {
+      passages, selected, scroll, hits, terms:evidence?.terms || [],
+      syncPicks: () => { if (selected.size) readerPicks.set(key,selected); else readerPicks.delete(key); },
+      build:onBuildReport && (rows=>onBuildReport(rows,record,context)),
+      share:evidence ? evidence.shareItems && (()=>evidence.shareItems(shareRows(passages,selected)))
+        : onBuildReport && (rows=>onBuildReport(rows,record,{...context,share:true,signal:state.controller.signal})),
+      go:index => arrive(Math.min(hits.length-1,Math.max(0,index)))
+    });
+    footer.hidden = false;
     function arrive(index) {
       const hit = hits[index];
       if (!hit) return;
@@ -194,36 +194,32 @@ export function mountReaderPane(deps = {}) {
       node.dataset.readerCurrent = "true";
       if (hit.note) openNote(node);
     }
-    if (evidence) {
-      ({share, nav} = buildEvidenceFooter(footer,{count,build,shareItems:evidence.shareItems,hits,terms:evidence.terms,
-        rows:() => shareRows(passages,selected),go:index => arrive(Math.min(hits.length-1,Math.max(0,index)))}));
-    } else footer.append(count, build);
-    footer.hidden = false;
-    syncFooter();
     // Use the same vendor bubble and Markdown components as live chat, without
     // its edit, branch, model-switch or regeneration action handlers.
     function renderPassage(passage, signal) {
       const article = document.createElement("article");
       article.className = "mira-page__reading-passage mira-stack local-ui-reader-passage";
       if (passage.role === "user") article.classList.add("mira-page__reading-passage--prompt");
-      const who = document.createElement("span");
-      who.className = "text-muted-foreground";
-      who.textContent = evidence && passage.speaker === "Assistant" ? "Agent" : passage.speaker;
-      article.append(who);
+      if (passage.speaker !== "Assistant") {
+        const who = document.createElement("span");
+        who.className = "text-muted-foreground";
+        who.textContent = passage.speaker;
+        article.append(who);
+      }
       const unmount=globalThis.__miraReader.mount(article,passage.text,passage.role === "user");
       signal.addEventListener("abort",()=>unmount(),{once:true});
       article.querySelector(".chat-message-user-bubble")?.classList.add("mira-page__reading-bubble");
       const annotations = document.createElement("div");
-      annotations.className = "mira-stack mira-stack--flow mira-page__reading-tools local-ui-reader-tools";
-      const pick = buildExportChoice("Add " + passage.speaker + "'s passage to report", (event) => {
+      annotations.className = "mira-annotation__pair mira-page__reading-tools local-ui-reader-tools";
+      const pick = buildExportChoice(passage.role === "user" || passage.speaker === "Assistant" ? "Add to report" : "Add " + passage.speaker + "'s passage to report", (event) => {
         if (event.target.checked) selected.set(passage.id,passage.text); else selected.delete(passage.id);
-        if (selected.size) readerPicks.set(key,selected); else readerPicks.delete(key);
-        syncFooter();
+        sync();
       }, "Add to report",{transcript:false});
       pick.querySelector("input").checked = selected.has(passage.id);
       article.append(annotations);
       article.dataset.readerPassage = passage.id;
       mountAnnotationPair(passage, annotations);
+      annotations.prepend(copyButton(passage));
       annotations.append(pick);
       if (evidence) decoratePassage(article,passage,{hit:hitIds.has(passage.id),terms:evidence.terms,signal});
       return article;
@@ -276,7 +272,7 @@ export function mountReaderPane(deps = {}) {
   }
 
   function clearHeadingAnnotations() {
-    annotationSlot.replaceChildren(openLink);
+    annotationSlot.replaceChildren();
     header.querySelector(":scope > [data-reader-editor]")?.remove();
   }
 

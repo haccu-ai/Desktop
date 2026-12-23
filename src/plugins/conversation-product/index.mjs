@@ -19,7 +19,7 @@ export const descriptor = Object.freeze({
   provides_capabilities: ["multi-persona-conversation-submission", "Pi-facing-prompt-assembly", "conversation-reasoning-preferences", "session-and-continuity-coordination", "specialist-parent-context", "project-run-and-invalidation", "backup-part"],
   requires_capabilities: ["pi-agent-session", "provider-profile-use", "local-target-use", "miracle-context-policy", "projects-rag-context", "host-shield-access", "mirabile-specialist", "mirage-acceleration", "stream-continuity", "import-recovery-status"],
   required_pi_api: ["AgentSession public session and compaction operations", "Pi ModelRuntime model selection and public stream API", "ExtensionAPI.on and registerTool for the admitted inventory"],
-  required_vendor_refs: ["Pi 1.10.0@23b38e60d3506a7fefc2b31db65e680f4d7a8350", "llama.cpp 1.1.1@1579b02545274244eb159d204218d8dfab37baf0"],
+  required_vendor_refs: ["Pi 1.11.0@968e93846beaa5c881d32ed95dd8b7be072e323f", "llama.cpp b13583@3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41"],
   allowed_mira_shims: [],
   owned_side_effect_families: ["conversation-admission", "user-turn-projection", "reasoning-preference-write", "session-binding-and-stream-receipts"],
   durable_state_owner: "conversation-product owns product projection/reasoning intent; Pi owns canonical transcript/tree",

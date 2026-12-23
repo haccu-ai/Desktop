@@ -11194,5 +11194,209 @@
         "611c814ab913357654bb827a72006882edc4ab198635358ccf881c874a9d6b6c"
       ]
     }
+  },
+  "backupTreeSpacing704": {
+    "files": {
+      "src/ui-styles/38-review-layout.css": [
+        "fcacf63ee56bbf00ba367e6ca389b8494a0dd3d7c8b5ae5f583908b7b441254f",
+        "53702d23838d01da9ad126a45786f2d6f0a386e7ed0d6cbc871f33069e50be29"
+      ],
+      "src/ui/mira-css.generated.js": [
+        "408967ac05e4e86f8a2f4cac7a924a2036ca430de9e3690298945f068d43f584",
+        "44ca7cc716915799c39a1b9e684b1a5b51b87e7104d2e8bca55a3a22b71f4136"
+      ]
+    }
+  },
+  "stockSettingsInput707": {
+    "files": {
+      "src/ui/settings-shell.js": [
+        "9d8fdd860bee23a8d0e7a4277c10b01fa1e4b7bcdf41df666c1da0a894d5f03d",
+        "e796b75a9aec3a84c641f6fcd5113bdb81ffbce920ccd2f1bbc2825017b99473"
+      ]
+    }
+  },
+  "nativeDropdown712": {
+    "files": {
+      "src/ui/control-dropdown.js": [
+        "dd73e8d6eb1c7ec03725ef729ebd11b4656a5da4123c03880eca9d7e04edec97",
+        "db42b852ef069e18759f03328bdf2778a1c194d83acaf7e247d93da972d35119"
+      ]
+    }
+  },
+  "compatibleProviderRecovery716": {
+    "files": {
+      "src/ui/endpoint-editor.js": [
+        "bed14f65ff6aded78cc15f14bdbb20c71d19e8be20bc2b31749a867679fa9f45",
+        "38fe8f46797ed55e5aebf0130dff2805dbfd88ddd6cd41ee3108553cd088fe3c"
+      ],
+      "src/ui-styles/24-tooltip.css": [
+        "a9f5d720cd574595017902439df92818bd6df3f3186ab3aab6de49f772b28bca",
+        "513c7dd73e3daaccfad3d4f991e05e30c1dc83d59b8d37c89205d2d56da0670b"
+      ],
+      "src/ui/mira-css.generated.js": [
+        "44ca7cc716915799c39a1b9e684b1a5b51b87e7104d2e8bca55a3a22b71f4136",
+        "ab43be714d4416a33adc09e3340cd2c3228b0622ad8c20ccac7cebe20a069d7f"
+      ],
+      "src/ui/model-settings.js": [
+        "ba38918884b6d4edd9e7692c053ea722285dc637a54c2f1fdbb2dda0c7ac2c0d",
+        "645fc5def88f6823612d95132cd39e1b17055a6e4402b1ea66e8ddac5eeb8e07"
+      ]
+    }
+  },
+  "newItemFields724AndThreadChoices725": {
+    "files": {
+      "config/ui-text.json": [
+        "403ef302e5092c03617ea553e868f6988720bd340ae52924c9b1556ea300fb32",
+        "48e0279eb76b8c4eb12ffbb21e6ca69b487d3a2c1254b391d1759bc4d8e8c02c"
+      ],
+      "src/ui-styles/15-field.css": [
+        "6f9897e8e60ebbbaaba4de7b2fe30bbcfda45736b68dd56d28b4bab717b72004",
+        "de66e7c527da2ac9c1bac23cd909ceaefc90da94135d4225b13e38a2ae0b5e24"
+      ],
+      "src/ui/control-field.js": [
+        "2c2ffa83723fd1bf8c4962b6fd30cf9b5bca9e8b501860a6844de9ee8d436c08",
+        "d0b4053e9233f0de9174a1f71036c2f64847ec5164a75bf75cff2de6cdb7ce70"
+      ],
+      "src/ui/control-form.js": [
+        "b10bfb279466cad60da74615404f2ee2b89517335f096c5db3c551500dfd61f9",
+        "1ea5b370726c32333ebc170f23342d2cf4ff727e0648f2f0fd3618141082cb4f"
+      ],
+      "src/ui/knowledge.js": [
+        "1cc8a58577bb8960918fc96548e46374303a13caf45537c23312b81beb946b14",
+        "27fca761d1ec5be76e4b3b44610d367ebffe2ee284c8c27592596b5e9032a5cc"
+      ],
+      "src/ui/mira-css.generated.js": [
+        "ab43be714d4416a33adc09e3340cd2c3228b0622ad8c20ccac7cebe20a069d7f",
+        "f1969ba01bd2f3f555065f67845df3df520f483d4097fab5528f77ad996c2b8b"
+      ],
+      "src/ui/persona-description.js": [
+        "068a3ef9a836c90eaae09c9a0bf7f1e91b401b05478dda6b8ba7a4f15c0f6aba",
+        "a2c92f56431dcc4049811357117a3e37500689d998f5ee89f4084e49bd70e047"
+      ],
+      "src/ui/personas.js": [
+        "93a025fcf2f577dad685a6f74db85cf36d1c1544e52d29278e7cac2953551ae9",
+        "01aa531cc27948f30b5648bca57dfe27836ccc8cacf52f6352ebacc7b292e69b"
+      ],
+      "src/ui/project-editor.js": [
+        "2da945d3764045d118a785c3783ca4985ca651e11b960686cc7c5b97f3af92fa",
+        "52ec8bc95f3dcd18e6b3f9cda81545c1119b816e072503c8b7a29eb057d0ee42"
+      ],
+      "src/ui/project-thread-list.js": [
+        "7df164824405417282202d7c087d687b2f31c4e4ffe1bb9709aa97c4f9cbfedf",
+        "d1e934ad9ffbc809e50fd7b3fd1e847fc33f41b0e2229c584a81672bf5d78452"
+      ]
+    }
+  },
+  "readerVendorAndSidebar726To729": {
+    "files": {
+      "config/product.json": [
+        "611c814ab913357654bb827a72006882edc4ab198635358ccf881c874a9d6b6c",
+        "7ed8e2666725df49e66fe2e2c335ab8e54efb45fff7a581fd1220a6af72b56b7"
+      ],
+      "src/ui-styles/10-base-03a-action-menu.css": [
+        "154c03b1f9e637563065a8b7857fb482a7b08e31bef2738d0d89bca4bbffa1e7",
+        "2ea5766342d0b932515ba8ffe1c08e9bfd6f5c954a82c7b4755b41fc77b34776"
+      ],
+      "src/ui-styles/37-reader.css": [
+        "a8cf47931bd8221e111daadd6f313f3407b9bb525d3c23e3759eef0575bdda1f",
+        "4075c626d23223682ce6eefb849c9c26add1c3dd259ceb4bae0a9dc45b6865fa"
+      ],
+      "src/ui-styles/38-reader-evidence.css": [
+        "f0af0d23a04923403710c7b74b0cc03afd2908b19f302adcbab4bf0b784fa7d4",
+        "575b5fc011e2ac7de30328cad06f31a9329497774cd59cf8f168a1d0794cf506"
+      ],
+      "src/ui/export-controls.js": [
+        "adbb3ae26cecde637c81e9eed658e7c1e71122462c59260977750f595073df67",
+        "68e691407e87379ccba41a845392f451cb39ae8da31f153af54b628418fca42d"
+      ],
+      "src/ui/exports.js": [
+        "1bce4d21aea0ceecc8ffe871b8d103f4696b2f986d24742b85d340f7adca4f50",
+        "70c6616a10dd659772150030659bbaffce4719831e0c90f34caa9a64400441af"
+      ],
+      "src/ui/main.js": [
+        "7488a30fadddeffb97df13909088b994378597e003a5bef9bea63078475d18ab",
+        "37551a66de1683dabe56cc455b6ccb87ffc33b4449f77f87a0a02dd0668fd6b8"
+      ],
+      "src/ui/mira-css.generated.js": [
+        "f1969ba01bd2f3f555065f67845df3df520f483d4097fab5528f77ad996c2b8b",
+        "d58d6def4b5ca315b0e14a31edb826fcbb6ccdf0b8ca493321427f670895da10"
+      ],
+      "src/ui/pane-theme.js": [
+        "664ab35ce7f05d21c0f8bf08f1f9fe7d04bb546d7b4bd677b0b8834701876b1e",
+        "56998629049280c11e9971dd1b6a2ef0f351bdf7ecb77ced947498b1430942ad"
+      ],
+      "src/ui/preferences.js": [
+        "2306947fbbe8d021e3620428a02fa5cbe8be487bba7702fe94b854ceb84bae69",
+        "57951d669b552a990d71e565f13c3e73a9a90fbde507af9a1cb8a4abcba26032"
+      ],
+      "src/ui/project-review-data.js": [
+        "b61649411aa26c7c0dbc540a5317a9137c10d650f79a5b35a6f6b3e836146c4f",
+        "5e3aa3811845db6522860033adacd7394ea95bda1169e5999cc069ae53bb7f66"
+      ],
+      "src/ui/reader-footer.js": [
+        "1a5fd3e9ca140fc1840d221930d71e98dee2e924ec55698a90f8020598cb7157",
+        "a2b91a0d911bcd8249c763421668fb6f38facee25c4525b1f2498280248a1f47"
+      ],
+      "src/ui/reader-pane.js": [
+        "49928e8f8b433ac86ada4ac19b1d42107ee0558f5a6cd25835a84d461f18ed32",
+        "c6a426be49ed1589eab26aaa5182b592e7eaf0a1a2b3bb73ad96d1524b81a575"
+      ],
+      "src/ui/reader-turns.js": [
+        "5decdadf0851a97b52fbf460ce8d3e0d570e94c6732eadcafb6fdfa3342d5991",
+        "f96195dce8111fe73a7878cdb3bd1c7d3aed1bb004ded708fcf49a5053d14627"
+      ],
+      "src/ui/report-builder.js": [
+        "86860195c9dbab76235405ba8c21ec051b23230d409b3695f182c4a5bf73c82c",
+        "e4efa1a9cc4c6ea19bfafd4673c7273a933b181428951ce45695213f3cd85ead"
+      ],
+      "src/ui/report-context.js": [
+        "f91b8b5d643c53e4f71064773f35ef2b6262ad3e99986fafd5f84522a802113f",
+        "efc2c9129148af8b3298ef662a6a6b2161f6a9d3b8f21221ac16026a38912b51"
+      ],
+      "src/ui/saved-workspace.js": [
+        "0c1cc3e7b7d008b03866c30bace33c152b09a7d837dabe1d48df489ba83ce3f4",
+        "960ed0c986dbe826ee65739bf5713828b07ca2166334904e11f0cade3b4a1eea"
+      ],
+      "src/ui/workspace-reports.js": [
+        "eaa6aae1fa6d14a75ebe00929ee82fa82a72d9522e9d41e8f8270d8f84780ace",
+        "78a5f48bd15d01cf84768691dd6f82674e6adbcc139e46908accc4d89d2c7fb4"
+      ]
+    }
+  },
+  "googleAccountReturn730": {
+    "files": {
+      "src/ui/google-search-setup.js": [
+        "61f4e6be50292df2dc31e226285377ea491f0309c2cedac42de8fd88090634bf",
+        "9ecf3e7d1ccb9a80a59ac08ccc5cdaddbc24b5188cde33c98b15071d6dad29dc"
+      ],
+      "src/ui/dialogs.js": [
+        "27be464c3f540a58ac8d4c2bfc6a42e0a48d7f7ac78d3ea1b9f5d7b770c6960a",
+        "80c3a47cc3be6361ac9f716d13013f0738661274538c9864c77c1a95da6269aa"
+      ]
+    }
+  },
+  "googleSearchIsolation731": {
+    "files": {
+      "config/ui-text.json": [
+        "48e0279eb76b8c4eb12ffbb21e6ca69b487d3a2c1254b391d1759bc4d8e8c02c",
+        "6d61884e870c3a93ba7a0701f5fb0c6261bb965c626ccbb0763e223edccca7ca"
+      ],
+      "src/ui/google-search-setup.js": [
+        "9ecf3e7d1ccb9a80a59ac08ccc5cdaddbc24b5188cde33c98b15071d6dad29dc",
+        "51862136119fde03885f397ec48f50d1f22bf90a79ab1cb615a92a446968ed5f"
+      ],
+      "src/ui/dialogs.js": [
+        "80c3a47cc3be6361ac9f716d13013f0738661274538c9864c77c1a95da6269aa",
+        "0bdcc977d255b360a79d32aedf1e40089f560a2f2d04f1c2db5f1eaf26474cc0"
+      ]
+    }
+  },
+  "googleSearchHandoff731": {
+    "files": {
+      "src/ui/google-search-setup.js": [
+        "51862136119fde03885f397ec48f50d1f22bf90a79ab1cb615a92a446968ed5f",
+        "6f6d6b631fc4ebce30b46ad371eb0a345024e08d735b6e941eb9fbfecdd97671"
+      ]
+    }
   }
 }
