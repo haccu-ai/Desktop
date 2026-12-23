@@ -16,6 +16,9 @@ export const compactionSettings = (record, target, deps, pressure = false) => {
   // cross-plugin import.
   const Qc = deps.contextPolicy.semanticOutputFloor({ kind: targetKindFor(target), model: target.model, reasoningLevel: record.requestedLevel, qualifiedNumeric: target.qualified === true });
   const native = record.session?.nativeContextSettings;
+  if (record.preferences.automatic && native?.compaction.enabled === false) {
+    return { S: native.compaction.reserveTokens, Qc, compactionFit: false, overrides: native };
+  }
   // A reserve larger than the remaining local window can trigger Pi before
   // even one turn is releasable. Use the existing small-window policy there.
   const smallLocal = target.kind === "local" && native?.compaction.enabled &&
@@ -24,7 +27,7 @@ export const compactionSettings = (record, target, deps, pressure = false) => {
     const S = native.compaction.reserveTokens;
     // Pressure keeps Pi's native settings but caps the retained tail at H, as the explicit limits do.
     const overrides = pressure ? { ...native, compaction: { ...native.compaction, keepRecentTokens: Math.min(native.compaction.keepRecentTokens, record.preferences.H) } } : native;
-    return { S, compactionFit: native.compaction.enabled && S >= 2 * Qc && target.model.maxTokens >= Qc, overrides };
+    return { S, Qc, compactionFit: native.compaction.enabled && S >= 2 * Qc && target.model.maxTokens >= Qc, overrides };
   }
   // Explicit product limits, or a local context too small for the vendor reserve.
   return deps.contextPolicy.compaction({ preferences: Object.freeze({ C: record.preferences.C, H: record.preferences.H, M: record.preferences.M, automatic: record.preferences.automatic }), Qc, modelMaxTokens: target.model.maxTokens, pressure });
@@ -48,23 +51,28 @@ const incomingMessages = (aggregate, record, includeSystem) => {
 // tokens:null), the incoming-only exact count or conservative estimate,
 // the real compaction overrides and fit, at most one public compact.
 export async function runPreflight(aggregate, record, target, deps) {
-  const hasCompactableHistory = record.manager.getBranch().some((entry) => entry.type === "message");
+  const auto = record.preferences.automatic && record.preferences.C === target.model.contextWindow;
+  const hostedAuto = auto && target.kind === "hosted";
+  const hasCompactableHistory = !hostedAuto && record.manager.getBranch().some((entry) => entry.type === "message");
   const compaction = compactionSettings(record, target, deps);
   record.session.applyContextOverrides(compaction.overrides);
-  if (target.kind === "hosted" && record.preferences.automatic && record.preferences.C === target.model.contextWindow) {
-    // No tighter MIRA window: let Pi estimate this turn including its new
-    // messages. Operation identity and final wire admission still apply.
+  if (hostedAuto) {
     return { decision: "final_gate_required" };
   }
   const guided = standingText(aggregate.projectAccess?.contributions ?? []);
   const usage = record.session.getContextUsage();
+  if (auto && hasCompactableHistory && usage.tokens === null) return { decision: "final_gate_required", finalGateRequired: true };
+  // Pi owns its summary threshold (S). Only ask it to make room ahead
+  // of an incoming local turn for the product headroom and reply floor.
+  // preflight's strict inequality already reserves one output token.
+  const H = auto ? Math.min(record.preferences.C - 1, record.preferences.H + compaction.Qc - 1) : compaction.S;
   // Pi usage already includes the prior system/tools payload. Count only
   // the new user contribution when that usage is known; the first turn
   // includes its system prompt. Unknown usage still reaches the exact gate.
   const messages = incomingMessages(aggregate, record, !hasCompactableHistory);
   const tokens = target.kind === "local" ? await record.route.use.countPayload({ model: record.route.use.model.id, messages }, { signal: aggregate.signal })
     : messages.reduce((total, message) => total + (estimateTokens(message) ?? 0), 0);
-  const preflight = (current, attempted, added = 0) => deps.contextPolicy.preflight({ C: record.preferences.C, H: compaction.S, currentUsage: { tokens: current.tokens, historyEmpty: !hasCompactableHistory }, incoming: { kind: target.kind === "local" ? "local_exact" : "hosted_estimate", tokens: tokens + added }, hasCompactableHistory, compactionFit: compaction.compactionFit, compactionAttempted: attempted });
+  const preflight = (current, attempted, added = 0) => deps.contextPolicy.preflight({ C: record.preferences.C, H, currentUsage: { tokens: current.tokens, historyEmpty: !hasCompactableHistory }, incoming: { kind: target.kind === "local" ? "local_exact" : "hosted_estimate", tokens: tokens + added }, hasCompactableHistory, compactionFit: compaction.compactionFit, compactionAttempted: attempted });
   const today = preflight(usage, false);
   // Standing text is counted once more than Pi's last usage, only to decide whether to start.
   const added = guided && hasCompactableHistory ? estimateTokens({ role: "user", content: [{ type: "text", text: guided }] }) ?? 0 : 0;
