@@ -2,7 +2,9 @@
 const limit = (...values) => values.find(n => Number.isSafeInteger(n) && n > 0) || 0;
 export function catalogueDetails(model) {
   const modes = model.architecture?.input_modalities ?? model.input_modalities ?? model.input;
-  return { id: model.id, contextWindow: limit(model.context_length, model.context_window, model.max_model_len),
+  return { id: model.id, contextWindow: limit(model.context_length, model.context_window, model.max_model_len,
+    // llama.cpp advertises the active slot here, not the training ceiling.
+    model.owned_by === "llamacpp" ? model.meta?.n_ctx : undefined),
     maxTokens: limit(model.top_provider?.max_completion_tokens, model.max_output_tokens, model.max_completion_tokens),
     input: Array.isArray(modes) ? (modes.includes("image") ? ["text", "image"] : ["text"]) : undefined,
     reasoning: typeof model.reasoning === "boolean" ? model.reasoning :

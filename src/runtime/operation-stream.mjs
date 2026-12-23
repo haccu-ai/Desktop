@@ -47,6 +47,14 @@ export function installOperationStream({ session, operationAccess, requestContex
     if (inherited && !["semantic", "native_summary", "miracle_augmentation"].includes(inherited.kind)) throw failure("MIRA_REQUEST_OPERATION_MISMATCH");
     const kind = inherited?.kind === "miracle_augmentation" ? "miracle_augmentation" :
       nativeCompactionActive || operation.kind === "branch_summary" ? "native_summary" : "semantic";
+    // Wrapping Pi's stream hides its runtime-auth marker. Pi then passes
+    // pre-resolved summary credentials as explicit overrides, losing the
+    // stored login's destination binding. Let the SDK runtime resolve them
+    // on dispatch as on a normal turn (Pi #11520); never forward stale auth.
+    if (kind === "native_summary") {
+      const { apiKey, headers, env, ...requestOptions } = options;
+      options = requestOptions;
+    }
     // Pi, budget admission and any warm replay must see the same sampling context.
     if (kind === "semantic") context = projectRecallForSampling(operation.model, context);
     const signals = [operation.signal, controller.signal];
