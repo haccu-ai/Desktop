@@ -83,7 +83,7 @@ Open **Settings → MCP Servers** to manage tool servers.
 
 HACCU Desktop uses its own search window on Windows and Linux. On Windows, the app and search use separate Chromium profiles inside WSL. If you used Edge for search before the update, sign in again for search if needed. It remembers your Google sign-in in its search profile and returns result titles and links to the chat.
 
-Ordinary web searches and public page reads run without a HACCU Desktop permission prompt at any shield level. To ask first, untick **Always allow** for the relevant web tool in **Settings → Tools**. To use your Google account, choose **File → Google sign-in for search…** or use **Settings → General**. Sign in on Google’s page and leave the window open. HACCU closes it automatically and continues any waiting search. Google may still request verification.
+Ordinary web searches and public page reads run without a HACCU Desktop permission prompt at any shield level. To ask first, untick **Always allow** for the relevant web tool in **Settings → Tools**. To use your Google account, choose **File → Google sign-in for search…** or use **Settings → General**. HACCU closes the window automatically after authentication has been detected and continues any waiting search. Google may still request verification.
 
 If Google asks for verification, complete it in the browser. The answer continues in the original chat. Conference participants share the connection and matching search results for that turn. A verification opens on the page that requested it. Completing it lets that search continue.
 
