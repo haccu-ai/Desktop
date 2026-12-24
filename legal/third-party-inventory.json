@@ -3,13 +3,13 @@
   "generatedAt": "2026-12-17T00:00:00.000Z",
   "scope": "source-application",
   "generatedFrom": {
-    "catalogueSha256": "e150c759692c731e594e9dcf6d1f47a750ce410e1e6627b9a8145df6f6d2bda2",
-    "productConfigSha256": "831724e07e7ac0fd567f28da79aef93dc9a0c29f20e71a4b4f2bb46870677b3a",
+    "catalogueSha256": "398cc9767d0a941a005c5dad9b3136886372cf63ba7a931693f137f0525f5da9",
+    "productConfigSha256": "3229f6bdc78aa09c914fdc642d3dbaf03c94c75468af68ca9f9d34060c4fb99c",
     "legalInputModuleSha256": "c7371e80fd6f0ae03f4a7ede56e60a9b57c95e7b2d8e2345a80ae6990b1429e2",
     "legalComponentsSha256": "9f332be9ed369bfafb3a04f4f815cd38b2277f9eafd0a08d470c49c95dc1748d",
     "noticeGeneratorSha256": "fb0ed45103dcdaace5e9f6836200a6b3b3f524b48dce34ffb61799c748945dea"
   },
-  "noticesSha256": "e9f967b75491638b606dd23305022eb82ad1398c30888c89256eb0e1fb088a57",
+  "noticesSha256": "9b966ef056646a1a9e9c2250219f3909ad6b7519e048a0376b96066cb27ca7c4",
   "summary": {
     "components": 380,
     "declarationOnly": 8,
@@ -134,8 +134,8 @@
     },
     {
       "id": "llama",
-      "path": "vendor/manifests/llama-runtime-linux-x86_64-cuda/a4c36b566f661618bb382a738a16baee4b2ec16cccd5629b4f66d8d0cce222cf.json",
-      "sha256": "89b816e33b928d9d9a0f71ccd720ed0b54b26d9b58bdb2ccac0c015b7a6f05ba"
+      "path": "vendor/manifests/llama-runtime-linux-x86_64-cuda/4da1883c95d7d3397ccca4395fb1794df50702361dfb3864e42d4045d33243d2.json",
+      "sha256": "d819ee5786e91d3393b3b5af0529cfe3b5de1941507ca1fae982226d0679e11d"
     },
     {
       "id": "downloader",
@@ -5521,10 +5521,10 @@
       "id": "llama:payload",
       "family": "llama",
       "name": "llama-runtime-linux-x86_64-cuda",
-      "version": "a4c36b566f661618bb382a738a16baee4b2ec16cccd5629b4f66d8d0cce222cf",
+      "version": "4da1883c95d7d3397ccca4395fb1794df50702361dfb3864e42d4045d33243d2",
       "scope": "bundled",
       "location": "payload",
-      "license": "MIT AND BSD-3-Clause AND LicenseRef-NVIDIA-CUDA",
+      "license": "MIT AND BSD-3-Clause AND LicenseRef-NVIDIA-CUDA AND Apache-2.0 AND LicenseRef-Vulkan-Shader-Notices AND LicenseRef-Mesa-Notices",
       "metadata": {
         "binding": "llama",
         "path": "bin/llama-server",
@@ -5546,6 +5546,31 @@
           "binding": "llama",
           "path": "licenses/llama.cpp-LICENSE",
           "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+        },
+        {
+          "binding": "llama",
+          "path": "licenses/shaderc-NOTICES.txt",
+          "sha256": "e9a7d2fee1d097a08b64f3fc6661205e3d467bd022175fe6fc0f718d8fa73a18"
+        },
+        {
+          "binding": "llama",
+          "path": "licenses/glslang-NOTICES.txt",
+          "sha256": "2f82ef53a1ea8353a6819a971b436231f1e5531c3d12eb1d3ba2961498a444b6"
+        },
+        {
+          "binding": "llama",
+          "path": "licenses/spirv-tools-NOTICES.txt",
+          "sha256": "d7269d93243fc6fcac5ac894aab01008c9861d0bbcea75ccb7d00d5ffe825083"
+        },
+        {
+          "binding": "llama",
+          "path": "licenses/spirv-headers-NOTICES.txt",
+          "sha256": "9b5b8cc26825bfcd5cca4ac1e725fcb90ccb2ca3ebf1c76ad43f25171f3aa8c2"
+        },
+        {
+          "binding": "llama",
+          "path": "licenses/mesa-NOTICES.txt",
+          "sha256": "67ca0312907e6507eba227c67a6e3f3bb709d6d7516fd41f610436e4a8f5bb81"
         }
       ]
     },

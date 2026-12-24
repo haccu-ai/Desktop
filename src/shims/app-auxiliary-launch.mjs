@@ -13,6 +13,7 @@ import { createAuxiliaryMarkerOps } from "./auxiliary-markers.mjs";
 import { createAuxiliarySupervisorAdapter } from "./auxiliary-supervisor.mjs";
 
 export function configureAuxiliary({
+  vendorContext,
   dataRoot,
   supervisor,
   llamaArtifact,
@@ -31,6 +32,7 @@ export function configureAuxiliary({
   const fallback =
     artifact(llamaArtifact) && artifact(ffmpegArtifact)
       ? createAuxiliarySupervisorAdapter({
+          vendorContext,
           dataRoot,
           supervisorExecutable: supervisor,
           llamaArtifact,

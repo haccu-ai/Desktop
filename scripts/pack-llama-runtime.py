@@ -37,15 +37,36 @@ def payload_inputs(baseline):
                 yield dict(path=f'bin/libggml-cpu-{variant}.so', mode=row['mode'])
         elif row['path'] == 'lib/libggml-cuda.so.1':
             yield dict(path='bin/libggml-cuda.so', mode=row['mode'])
+            yield dict(path='bin/libggml-vulkan.so', mode=row['mode'])
         else:
             yield row
+
+
+SHADERS = ROOT / 'third_party/llama.cpp/ggml/src/ggml-vulkan/cmake/shaderc/sources.json'
+
+
+def graphics_assets(build):
+    bridge = build / "wsl-vulkan"
+    for name in ["lib/libvulkan_dzn.so", "lib/dzn.json", "licenses/mesa-NOTICES.txt"]:
+        yield name, (bridge / Path(name).name).read_bytes()
+
+    # The upstream Vulkan module links Shaderc and its pinned dependencies.
+    for name, pin in json.loads(SHADERS.read_bytes()).items():
+        source = build / 'vk-shaderc/_deps' / (name + '-src')
+        licenses = [source / ('LICENSE.txt' if name == 'glslang' else 'LICENSE')]
+        licenses.extend(sorted((source / 'LICENSES').glob('*.txt')))
+        text = [name + ' ' + pin['url'], 'Source SHA-256: ' + pin['sha256']]
+        for path in licenses:
+            text.extend([str(path.relative_to(source)), path.read_text(encoding='utf-8')])
+        yield 'licenses/' + name + '-NOTICES.txt', '\n'.join(text).encode()
 
 
 def produce(build, donor, output):
     baseline = json.loads((ROOT / 'vendor/manifests' / COMPONENT / (DONOR + '.json')).read_bytes())
     recipe = baseline['recipeIdentity'].copy()
     runtime_libs = {row['path'] for row in recipe['runtimeLibraries']}
-    recipe.update(llamaPin=PIN, canonicalBuilderSha256=digest(ROOT / 'scripts/build-llama-runtime.sh'),
+    recipe.update(backend="cuda+vulkan", shaderSourcesSha256=digest(SHADERS),
+                  wslVulkanBuilderSha256=digest(ROOT / 'scripts/build-wsl-vulkan.sh'), llamaPin=PIN, canonicalBuilderSha256=digest(ROOT / 'scripts/build-llama-runtime.sh'),
                   publicModelFactsPatchSha256=digest(ROOT / 'scripts/phase3-cycle-a-llama-public-model-facts.patch'),
                   factsHelperSourceSha256=digest(ROOT / 'native/phase3-cycle-a/mira-cycle-a-facts.cpp'),
                   factsHelperCmakeSha256=digest(ROOT / 'native/phase3-cycle-a/CMakeLists.txt'),
@@ -76,6 +97,13 @@ def produce(build, donor, output):
             shutil.copyfile(source, target)
             target.chmod(old['mode'])
             files.append(dict(path=name, mode=old['mode'], bytes=target.stat().st_size, sha256=digest(target)))
+        for name, notice in graphics_assets(build):
+            if name.startswith('licenses/'):
+                notice = b'\n'.join(line.rstrip() for line in notice.split(b'\n'))
+            target = stage / name
+            target.write_bytes(notice)
+            target.chmod(0o644)
+            files.append(dict(path=name, mode=0o644, bytes=len(notice), sha256=digest(target)))
         files.sort(key=lambda row: row['path'])
         archive = Path(scratch) / 'archive.tar.gz'
         subprocess.run(['tar', '--sort=name', '--mtime=@0', '--owner=0', '--group=0',

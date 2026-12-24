@@ -77,7 +77,7 @@ export async function readCapacityResources({ facts, devices, selectedDeviceIds,
   // same immutable budget; otherwise every GPU estimate is rejected.
   const gpus = new Map();
   for (const device of selected) {
-    const budget = Object.freeze({ budget: device.freeBytes });
+    const budget = Object.freeze({ budget: device.freeBytes, shared: device.type === 2 });
     gpus.set(device.id, budget); gpus.set(device.name, budget);
   }
   const budgets = Object.freeze({ host: Math.max(0, availableRam.freeBytes - hostReserve - topologyAllowance), gpus, ram: Object.freeze({ ...availableRam, reserve: hostReserve, topologyAllowance }) });

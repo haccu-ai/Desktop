@@ -16,7 +16,7 @@ export function verifyDriverlessLaunch(app, llama) {
   for (const file of [...native.map(path => join(app, path)), '/usr/bin/env', join(app, 'node/bin/node'), join(app, 'build/phase2-supervisor/bin/mira-process-supervisor'),
     ...['llama-server', 'llama-fit-params', 'mira-cycle-a-facts', 'libggml-cpu-x64.so'].map(name => join(bin, name))]) {
     const deps = execFileSync('/usr/bin/ldd', [file], { cwd: bin, env, encoding: 'utf8' });
-    if (/not found|libcuda\.so|libggml-cuda|libnvidia/.test(deps)) throw Error('MIRA_DRIVERLESS_DEPENDENCY_INVALID');
+    if (/not found|libcuda\.so|libggml-(?:cuda|vulkan)|libvulkan|libnvidia/.test(deps)) throw Error('MIRA_DRIVERLESS_DEPENDENCY_INVALID');
     for (const [, path] of deps.matchAll(/^\s*(?:\S+ => )?(\/(?:usr\/)?lib(?:64)?\/\S+)\s+\(/gm)) libs.add(path);
   }
   execFileSync('/usr/bin/bwrap', [
@@ -30,7 +30,7 @@ export function verifyDriverlessLaunch(app, llama) {
       import { createInterface } from 'node:readline';
       import { existsSync } from 'node:fs';
       const bin = ${JSON.stringify(join(packageRoot, payload, 'bin'))};
-      if (!existsSync(bin + '/libggml-cuda.so')) throw Error('MIRA_ACCELERATOR_MODULE_MISSING');
+      if (!['cuda','vulkan'].every(name => existsSync(bin + '/libggml-' + name + '.so'))) throw Error('MIRA_ACCELERATOR_MODULE_MISSING');
       const app = spawn(process.execPath, ['src/launcher.mjs', '--no-browser'], {stdio:['ignore','pipe','inherit']});
       let ready = false;
       app.on('exit', code => { if (!ready || code !== 0) process.exitCode = 1; });

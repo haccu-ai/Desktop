@@ -11484,5 +11484,6 @@
     }
   },
   "windowsDependencyProgress748": {"files":{"config/ui-text.json":["dafc4e3f67909b6412deb75e781e4f9bc631ec6ef9473f9471c7b24faef6c073", "2a8f81110aef2c6e60d52227bd2205d6e6b44bc33dc74d24d8e0f9c156616599"]}},
-  "release81": {"files": {"config/product.json": ["228b881e26d430d5ec0c76982df7ad0355bed0e3808e0a8ff6cb6f2770c23901", "831724e07e7ac0fd567f28da79aef93dc9a0c29f20e71a4b4f2bb46870677b3a"]}}
+  "release81": {"files": {"config/product.json": ["228b881e26d430d5ec0c76982df7ad0355bed0e3808e0a8ff6cb6f2770c23901", "831724e07e7ac0fd567f28da79aef93dc9a0c29f20e71a4b4f2bb46870677b3a"]}},
+  "release82": {"files": {"config/product.json": ["831724e07e7ac0fd567f28da79aef93dc9a0c29f20e71a4b4f2bb46870677b3a", "3229f6bdc78aa09c914fdc642d3dbaf03c94c75468af68ca9f9d34060c4fb99c"]}}
 }

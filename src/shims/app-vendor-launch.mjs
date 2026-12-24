@@ -11,14 +11,8 @@ import { connect, createServer } from "node:net";
 import { atomicReplaceFile } from "../lib/atomic-file.mjs";
 import { observeLlamaListeningPort } from "./llama-listening-port.mjs";
 
-export function canonicalVendorLaunchContext(executable, baseEnv = process.env) {
-  const env = { ...baseEnv };
-  delete env.LD_LIBRARY_PATH;
-  delete env.LD_PRELOAD;
-  delete env.LD_AUDIT;
-  delete env.GGML_BACKEND_PATH;
-  return { cwd: dirname(executable), env };
-}
+import { canonicalVendorLaunchContext } from "./vendor-environment.mjs";
+export { canonicalVendorLaunchContext };
 
 // F0-15 — mechanical typed projection of one AppProcess incarnation's owned
 // writer state for the composition caller's Pi versioned-store admission.
@@ -34,8 +28,8 @@ export function incarnationQuiescenceEvidence(state) {
   });
 }
 
-export function captureLaunchEnvironment(executable) {
-  const context = canonicalVendorLaunchContext(executable);
+export function captureLaunchEnvironment(executable, contextFor = canonicalVendorLaunchContext) {
+  const context = contextFor(executable);
   const env = Object.freeze(
     Object.fromEntries(Object.entries(context.env).filter(([key]) => !/^LLAMA_/i.test(key))),
   );
@@ -203,7 +197,7 @@ export async function acquireVendor({
     const now = state();
     if (now.llamaPort !== 0 && (await probe(now.llamaPort, now.parentSignal)))
       throw new Error("LLAMA_PORT_OCCUPIED_AMBIGUOUS");
-    acquisitionCompleted();
+    await acquisitionCompleted();
   } catch (error) {
     await releaseIncarnation({ clean: true });
     throw error;

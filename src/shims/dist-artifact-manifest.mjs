@@ -26,13 +26,13 @@ function canonicalJson(path) {
 function validateManifest(manifest, component, id) {
   if (!keysAre(manifest, ["schema", "component", "artifactId", "recipeIdentity", "recipeKey", "identity", "archive", "files"]) || manifest.schema !== "mira-vendor-artifact-v1" || manifest.component !== component || manifest.artifactId !== id) invalid();
   const recipe = manifest.recipeIdentity;
-  const llamaKeys = ["v", "component", "llamaPin", "publicModelFactsPatchSha256", "factsHelperSourceSha256", "factsHelperCmakeSha256", "canonicalBuilderSha256", "platform", "arch", "backend", "cxxVersionDigest", "cmakeVersionDigest", "buildToolVersionDigest", "cudaVersionDigest", "cudaArchitectures", "packagerSha256", "stockUiInputDigest", "runtimeLibraries", "projectorHelperSha256"];
+  const llamaKeys = ["v", "component", "llamaPin", "publicModelFactsPatchSha256", "factsHelperSourceSha256", "factsHelperCmakeSha256", "canonicalBuilderSha256", "platform", "arch", "backend", "cxxVersionDigest", "cmakeVersionDigest", "buildToolVersionDigest", "cudaVersionDigest", "cudaArchitectures", "packagerSha256", "stockUiInputDigest", "runtimeLibraries", "shaderSourcesSha256", "wslVulkanBuilderSha256", "projectorHelperSha256"];
   const piKeys = ["v", "component", "packageJsonSha256", "packageLockSha256", "piVersion", "canonicalMaterializerSha256", "platform", "arch", "nodeVersion", "npmVersion"];
   const downloaderKeys = ["v", "component", "llamaPin", "platform", "arch", "buildRecipeSha256", "buildDriverSha256", "packagerSha256", "uiInputDigest", "opensslArchiveSha256", "licenseInputDigest", "systemLibraries"];
   if (!keysAre(recipe, component === COMPONENTS.llama ? llamaKeys : component === COMPONENTS.downloader ? downloaderKeys : piKeys) || recipe.v !== 1 || recipe.component !== component || recipe.platform !== "linux" || recipe.arch !== "x86_64") invalid();
   for (const [key, value] of Object.entries(recipe)) if (/Sha256$|Digest$/.test(key) && !HEX.test(value)) invalid();
   if (component === COMPONENTS.llama) {
-    if (recipe.llamaPin !== "3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41" || recipe.backend !== "cuda" || !Array.isArray(recipe.cudaArchitectures) || !recipe.cudaArchitectures.length || recipe.cudaArchitectures.some((x) => typeof x !== "string") || !Array.isArray(recipe.runtimeLibraries)) invalid();
+    if (recipe.llamaPin !== "3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41" || recipe.backend !== "cuda+vulkan" || !Array.isArray(recipe.cudaArchitectures) || !recipe.cudaArchitectures.length || recipe.cudaArchitectures.some((x) => typeof x !== "string") || !Array.isArray(recipe.runtimeLibraries)) invalid();
     const libraries = [["lib/libcudart.so.12", "12.9.79"], ["lib/libcublas.so.12", "12.9.1.4"], ["lib/libcublasLt.so.12", "12.9.1.4"], ["lib/libnccl.so.2", "2.27.6"]];
     if (recipe.runtimeLibraries.length !== libraries.length) invalid();
     for (const [index, library] of recipe.runtimeLibraries.entries()) if (!keysAre(library, ["path", "version", "sha256"]) || library.path !== libraries[index][0] || library.version !== libraries[index][1] || !HEX.test(library.sha256)) invalid();
@@ -57,6 +57,7 @@ function validateManifest(manifest, component, id) {
     }
   }
   for (const name of names) { let parent = dirname(name); while (parent !== ".") { if (names.has(parent)) invalid(); parent = dirname(parent); } }
+  if (component === COMPONENTS.llama && !["bin/libggml-cuda.so", "bin/libggml-vulkan.so", "lib/libvulkan_dzn.so", "lib/dzn.json", "licenses/mesa-NOTICES.txt", "bin/libggml-cpu-x64.so"].every(name => names.has(name))) invalid();
   if (component === COMPONENTS.llama) for (const library of recipe.runtimeLibraries) if (!files.some((file) => file.path === library.path && file.sha256 === library.sha256)) invalid();
   const archive = manifest.archive;
   if (!keysAre(archive, ["releaseTag", "assetName", "sha256", "bytes"]) || !HEX.test(archive.sha256) || !Number.isSafeInteger(archive.bytes) || archive.bytes <= 0 || archive.releaseTag !== `mira-vendor-v1-${component}-${id}` || archive.assetName !== `${component}-${id}.tar.gz`) invalid();

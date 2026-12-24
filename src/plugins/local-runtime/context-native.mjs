@@ -81,5 +81,15 @@ export function parseNativeMemoryEstimate(raw, names) {
 
 export function fitsBudgets(rows, budgets) {
   if (!Array.isArray(rows) || !budgets) invalid("PHASE3_CYCLE_B_MEMORY_ESTIMATE_INVALID");
-  return rows.every((row) => row.name === "Host" ? row.upperBytes <= budgets.host : row.upperBytes <= budgets.gpus.get(row.name)?.budget);
+  // ggml reports integrated GPU allocations separately, but they consume host RAM.
+  let host = 0;
+  for (const row of rows) {
+    if (row.name === "Host") host += row.upperBytes;
+    else {
+      const gpu = budgets.gpus.get(row.name);
+      if (!gpu || !(row.upperBytes <= gpu.budget)) return false;
+      if (gpu.shared) host += row.upperBytes;
+    }
+  }
+  return host <= budgets.host;
 }

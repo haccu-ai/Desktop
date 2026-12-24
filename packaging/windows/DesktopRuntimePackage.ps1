@@ -245,7 +245,10 @@ printf '%s\n' "$stage"
         return [pscustomobject]@{ status='fail'; failure_code=$reason; detail='Ubuntu dependency preparation failed'; log_path=$InstallLogPath }
     }
     $install=Invoke-DesktopRuntimeWslCommand -Arguments $installArgs -CommandRunner $CommandRunner
-    if ($install.exit_code -eq 3 -and ((@($install.stderr) -contains 'MIRA_INCARNATION_LIVE') -or (@($install.stderr) -contains 'MIRA_CONTAINMENT_CLEANUP_DEBT'))) {
+    $retirementFailure = $null
+    if ($install.exit_code -eq 3 -and ((@($install.stderr) -contains 'MIRA_INCARNATION_LIVE') -or
+        (@($install.stderr) -contains 'MIRA_CONTAINMENT_CLEANUP_DEBT') -or
+        (@($install.stderr) -contains 'MIRA_MAINTENANCE_DISCOVERY_RETAINED'))) {
         $profile = Join-Path (Split-Path -Parent $StatePath) 'edge-profile'
         $visible = Test-DesktopRuntimeWindowPresent $profile
         if (-not $visible) {
@@ -256,7 +259,8 @@ printf '%s\n' "$stage"
             if ($retired.exit_code -eq 0) {
                 $install=Invoke-DesktopRuntimeWslCommand -Arguments $installArgs -CommandRunner $CommandRunner
             } else {
-                $install = $retired
+                # The joined installer still owns cleanup. Report the helper failure afterwards.
+                $retirementFailure = $retired
             }
         }
     }
@@ -264,6 +268,7 @@ printf '%s\n' "$stage"
         $clean=Invoke-DesktopRuntimeWslCommand -Arguments @('-d',$configuration.distroId,'-u','root','--','rm','-rf','--',$stage) -CommandRunner $CommandRunner
         if ($clean.exit_code -ne 0) { throw 'windows_maintenance_stage_cleanup_failed: Owned installer stage retained' }
     }
+    if ($null -ne $retirementFailure) { $install = $retirementFailure }
     $logParent = Split-Path -Parent $InstallLogPath
     if (-not [string]::IsNullOrWhiteSpace($logParent)) { New-Item -ItemType Directory -Path $logParent -Force | Out-Null }
     $logText = ((@($write.stdout) + @($write.stderr) + @($install.stdout) + @($install.stderr)) -join "`n") + "`n"

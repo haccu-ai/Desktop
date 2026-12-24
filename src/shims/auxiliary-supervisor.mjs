@@ -1,3 +1,4 @@
+import { canonicalVendorLaunchContext } from "./vendor-environment.mjs";
 import { listeningAnnouncement } from "./llama-listening-port.mjs";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -170,14 +171,8 @@ const parseProtocol = (child) => {
 // Shared operation-local reader; process/marker ownership stays with its caller.
 export const readAuxiliarySupervisorProtocol = parseProtocol;
 
-const canonicalVendorLaunchContext = (executable) => {
-  const env = { ...process.env };
-  for (const key of ["LD_LIBRARY_PATH", "LD_PRELOAD", "LD_AUDIT", "GGML_BACKEND_PATH"])
-    delete env[key];
-  return { cwd: dirname(executable), env };
-};
-
 export function createAuxiliarySupervisorAdapter({
+  vendorContext = canonicalVendorLaunchContext,
   dataRoot,
   supervisorExecutable,
   llamaArtifact,
@@ -194,7 +189,7 @@ export function createAuxiliarySupervisorAdapter({
     )
       throw fail("MIRA_AUXILIARY_PROTOCOL_INVALID");
     const executable = payloadKind === "llama" ? llamaArtifact.path : ffmpegArtifact.path;
-    const context = canonicalVendorLaunchContext(executable);
+    const context = (payloadKind === "llama" ? vendorContext : canonicalVendorLaunchContext)(executable);
     const cleanEnv = Object.fromEntries(
       Object.entries(context.env).filter(([key]) => !/^LLAMA_/i.test(key)),
     );

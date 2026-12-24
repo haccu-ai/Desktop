@@ -28,10 +28,10 @@ HACCU Desktop first-party code is licensed under Apache 2.0; third-party compone
 
 For published builds, use the **Releases** section of the HACCU Desktop GitHub repository. Choose the installer for your system from the same release as its `SHA256SUMS`. The beta installers are unsigned. Compare the entire hash with the entry for your filename. If it differs, stop. Do not disable system protection to install the app.
 
-| System | 81b installer | Check from the download folder |
+| System | 82b installer | Check from the download folder |
 | --- | --- | --- |
-| Windows 11 x64 | `HACCUDesktop_0.1.2.81b_amd64.msi` | PowerShell: `Get-FileHash .\HACCUDesktop_0.1.2.81b_amd64.msi` |
-| Ubuntu 24.04 or Linux Mint 22 x86-64 | `HACCUDesktop_0.1.2.81b_amd64.deb` | Terminal: `sha256sum HACCUDesktop_0.1.2.81b_amd64.deb` |
+| Windows 11 x64 | `HACCUDesktop_0.1.2.82b_amd64.msi` | PowerShell: `Get-FileHash .\HACCUDesktop_0.1.2.82b_amd64.msi` |
+| Ubuntu 24.04 or Linux Mint 22 x86-64 | `HACCUDesktop_0.1.2.82b_amd64.deb` | Terminal: `sha256sum HACCUDesktop_0.1.2.82b_amd64.deb` |
 
 No model is bundled. You can use an existing GGUF file or connect a provider. Before updating, [back up your work](USER-MANUAL.md#backups-and-imports). There is no macOS installer in this beta.
 
@@ -39,7 +39,7 @@ No model is bundled. You can use an existing GGUF file or connect a provider. Be
 
 **Development source:** Pi **1.11.0** and llama.cpp **v1.2.0-dev** (b13583, [commit `3432cc9a`](https://github.com/ggml-org/llama.cpp/commit/3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41)).
 
-**Pinned in 81b:** Pi **1.11.0** (agent and provider SDK) and llama.cpp **v1.2.0-dev** (inference engine, [commit `3432cc9a`](https://github.com/ggml-org/llama.cpp/commit/3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41)). See the [dependency and vendor register](DEPENDENCIES.md) for other versions, lockfiles and platform inputs.
+**Pinned in 82b:** Pi **1.11.0** (agent and provider SDK) and llama.cpp **v1.2.0-dev** (inference engine, [commit `3432cc9a`](https://github.com/ggml-org/llama.cpp/commit/3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41)). See the [dependency and vendor register](DEPENDENCIES.md) for other versions, lockfiles and platform inputs.
 
 ## Linux
 
@@ -48,7 +48,7 @@ Target: x86-64 Ubuntu 24.04 or Linux Mint 22. The package carries Node and the v
 Open the DEB in your package manager, or run this command from the download folder:
 
 ```sh
-sudo apt install ./HACCUDesktop_0.1.2.81b_amd64.deb
+sudo apt install ./HACCUDesktop_0.1.2.82b_amd64.deb
 ```
 
 On a fresh install, HACCU tries to open automatically when it can identify your unlocked Linux desktop. If it does not open, use the applications menu or run `local-llm-desktop`. HACCU Desktop uses bundled Chromium for both the app and search. It does not change your default browser. For a browser you manage yourself, run `local-llm-desktop --no-browser` and open the displayed local URL; finish with File → Exit.
@@ -66,6 +66,10 @@ HACCU Desktop remembers the local browser address to preserve browser-stored his
 Open the MSI and follow setup. You need internet access, WSL graphics support (WSLg) and a computer capable of running WSL2 with virtualisation enabled. Setup may request administrator permission and a restart. After signing back in, setup resumes automatically. If it does not reappear, open HACCU Desktop from the Start menu to continue. HACCU Desktop runs in its own WSL2 distribution, using bundled Chromium for both the app and search.
 
 For an existing installation, review the update, repair or fresh-start choices carefully. Use the data-retaining option to keep your work. See [closing, updating and removing](USER-MANUAL.md#closing-updating-and-removing).
+
+## What changed in 82b
+
+HACCU can now use compatible Intel and AMD graphics through Vulkan for local models. NVIDIA acceleration is still available. If no usable graphics device is found, you can run models on the CPU or use a connected provider.
 
 ## What changed in 81b
 

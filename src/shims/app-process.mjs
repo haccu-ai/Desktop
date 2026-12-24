@@ -1,3 +1,4 @@
+import { qualifyGraphics } from "./vendor-environment.mjs";
 import { readCheckedFile } from "../lib/checked-read.mjs";
 import { lstat, open, unlink, realpath } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
@@ -23,6 +24,7 @@ import {
 import { pinMcpConfiguration, verifyMcpConfiguration } from "./app-mcp-identity.mjs";
 
 export class AppProcess {
+  #vendorContext = canonicalVendorLaunchContext;
   #configurationPin;
   constructor({
     dataRoot,
@@ -60,6 +62,7 @@ export class AppProcess {
       runCycleAChild: (command, args, options) => this.#runCycleAChild(command, args, options),
     });
     const configuredAuxiliary = configureAuxiliary({
+      vendorContext: executable => this.#vendorContext(executable),
       dataRoot: this.dataRoot,
       supervisor,
       llamaArtifact,
@@ -147,20 +150,14 @@ export class AppProcess {
     });
   }
   warmWindowsModel(target, signal) { return this.linuxDesktop.warmWindowsModel(target, signal); }
-  runCycleAModelFacts(args, { signal } = {}) {
-    return runCycleAModelFacts({
+  #vendorJob(args, { signal } = {}) {
+    return {
       repoRoot: this.repoRoot, binary: this.binary, args, signal,
-      runCycleAChild: (command, argv, options) => this.#runCycleAChild(command, argv, options),
-      context: canonicalVendorLaunchContext,
-    });
+      runCycleAChild: this.#runCycleAChild.bind(this), context: this.#vendorContext,
+    };
   }
-  runCycleBFit(args, { signal } = {}) {
-    return runCycleBFit({
-      binary: this.binary, args, signal,
-      runCycleAChild: (command, argv, options) => this.#runCycleAChild(command, argv, options),
-      context: canonicalVendorLaunchContext,
-    });
-  }
+  runCycleAModelFacts(args, options) { return runCycleAModelFacts(this.#vendorJob(args, options)); }
+  runCycleBFit(args, options) { return runCycleBFit(this.#vendorJob(args, options)); }
   runModelDownload(downloader, { url, outputPath, signal } = {}) {
     return runModelDownload({
       downloader, url, outputPath, signal,
@@ -235,7 +232,10 @@ export class AppProcess {
         this.markerPath = markerPath;
       },
       leaseOpened: (lease) => { this.lease = lease; },
-      acquisitionCompleted: () => { this.acquired = true; },
+      acquisitionCompleted: async () => {
+        this.#vendorContext = await qualifyGraphics(this.binary, this.#runCycleAChild.bind(this), this.signalController.signal);
+        this.acquired = true;
+      },
     });
   }
   legacyBytes() { return this.primaryMarkers.legacyBytes(); }
@@ -249,7 +249,7 @@ export class AppProcess {
     if (!this.acquired || this.spawnAttempted || this.dead || this.stopping)
       throw new Error("MIRA_MCP_LAUNCH_UNAVAILABLE");
     if (!this.launchEnvironment)
-      this.launchEnvironment = captureLaunchEnvironment(this.binary);
+      this.launchEnvironment = captureLaunchEnvironment(this.binary, this.#vendorContext);
     return this.launchEnvironment.keys;
   }
   async setMcpConfiguration(path) {

@@ -26,7 +26,7 @@ cmake -S "$DRIVER" -B "$BUILD" -G Ninja \
   -DCMAKE_CUDA_COMPILER=/usr/local/cuda-12.9/bin/nvcc \
   '-DCMAKE_CUDA_ARCHITECTURES=50-virtual;61-virtual;70-virtual;75-virtual;80-virtual;86-real;89-real;90-virtual;120a-real;121a-real' \
   -DBUILD_SHARED_LIBS=ON -DGGML_STATIC=OFF -DGGML_BACKEND_DL=ON \
-  -DGGML_CUDA=ON -DGGML_CUDA_NCCL=ON \
+  -DGGML_CUDA=ON -DGGML_CUDA_NCCL=ON -DGGML_VULKAN=ON \
   -DNCCL_LIBRARY=/usr/lib/x86_64-linux-gnu/libnccl.so \
   -DGGML_CUDA_COMPRESSION_MODE=size \
   -DGGML_NATIVE=OFF -DGGML_CPU=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_CCACHE=OFF \
@@ -39,3 +39,4 @@ cmake -S "$DRIVER" -B "$BUILD" -G Ninja \
   -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
   -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF
 cmake --build "$BUILD" --target llama-server llama-fit-params mira-cycle-a-facts --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
+bash "$root/scripts/build-wsl-vulkan.sh"

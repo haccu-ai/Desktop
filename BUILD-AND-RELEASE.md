@@ -45,14 +45,14 @@ For each changed build handed to testers, increment the beta iteration once.
 If the selected Pi or llama.cpp version changed since the previous build, also
 increment the third number in `config/product.json` once, even if both changed.
 Do not reset the build counter. For example, the upgrade from `v0.1.1.78b` uses
-`version: 0.1.2`, `displayVersion: v0.1.2.81b` and `config/legal.json` version
-`0.1.2-beta.81`. Rebuilding identical source keeps its revision.
+`version: 0.1.2`, `displayVersion: v0.1.2.82b` and `config/legal.json` version
+`0.1.2-beta.82`. Rebuilding identical source keeps its revision.
 
 Refresh the product UI hash pair and regenerate notices. Commit these changes
 with the release source, then build the requested installers from that exact
 commit. See #354 below. Use the display version without the initial `v` in
-delivery names, e.g. `HACCUDesktop_0.1.2.81b_amd64.deb` and
-`HACCUDesktop_0.1.2.81b_amd64.msi`. Read internal artifact names with
+delivery names, e.g. `HACCUDesktop_0.1.2.82b_amd64.deb` and
+`HACCUDesktop_0.1.2.82b_amd64.msi`. Read internal artifact names with
 `node scripts/product-metadata.mjs windowsArtifact` and
 `node scripts/product-metadata.mjs linuxArtifact`.
 
@@ -90,6 +90,7 @@ In disposable build storage, check out the selected llama gitlink and apply
 `scripts/phase3-cycle-a-llama-public-model-facts.patch` there. Leave the source
 submodule clean. The patch also exposes mtmd’s existing no-allocation check with text model metadata so incompatible vision files can be omitted before fitting. Run `scripts/build-llama-runtime.sh` in an isolated build environment with
 `SRC` pointing to the patched checkout and `BUILD` to its build directory.
+Use Vulkan development headers and a Vulkan shader compiler, plus Meson, Ninja, DirectX headers and the Mesa build prerequisites. Set `MESA_ARCHIVES` to a directory containing the two Ubuntu source archives pinned in `scripts/build-wsl-vulkan.sh`. This builds the private WSL driver without installing it on the host.
 Keep the build script’s dynamic backends and CPU variants enabled. Both package paths require bubblewrap to verify startup without a graphics driver.
 The HACCU Desktop facts helper and upstream server/fitter share this build. Do not build
 a replacement chat frontend. Then run `scripts/pack-llama-runtime.py BUILD DONOR OUTPUT`
@@ -143,8 +144,8 @@ For example, from its parent directory, using a new empty output directory:
 
 ```sh
 mkdir release-assets
-7z a -mx=0 -v1800m release-assets/HACCU-Sources-0.1.2.81b.7z HACCU-Sources
-7z x release-assets/HACCU-Sources-0.1.2.81b.7z.001 -oreadback
+7z a -mx=0 -v1800m release-assets/HACCU-Sources-0.1.2.82b.7z HACCU-Sources
+7z x release-assets/HACCU-Sources-0.1.2.82b.7z.001 -oreadback
 diff -qr HACCU-Sources readback/HACCU-Sources
 (cd readback/HACCU-Sources && sha256sum -c SHA256SUMS)
 ```
@@ -201,7 +202,7 @@ On actual Windows 11/WSL2: build the WiX MSI around the verified internal WSL DE
 Build the DEB and Windows wrapper from the same HACCU Desktop commit. For a launchable Windows test installer, run `node scripts/stage-linux-package.mjs` without `--candidate`, then run `bash packaging/windows/build-msi.sh`. This stages the wrapper inputs; it does not produce the MSI on Linux. Transfer the entire contents of `build/windows-wsl-input` to a fresh Windows directory. With WiX 3.14 installed, run the following in Windows PowerShell from that directory, using a new output path outside the inputs:
 
 ```powershell
-.\build.ps1 -InputDir $PWD.Path -BuildRoot "$env:USERPROFILE\HACCU-81b-output"
+.\build.ps1 -InputDir $PWD.Path -BuildRoot "$env:USERPROFILE\HACCU-82b-output"
 ```
 
 Verify the extracted MSI’s embedded LinuxPackageFile against the internal DEB hash, then rename the MSI for delivery. The installed runtime rejects candidate-only payloads. The Windows launcher supplies the installed Windows host path, which lets the shared app use the packaged WinForms dialog for local GGUF selection and translate the chosen drive path with WSL. Linux uses its existing chooser. Both pass the selection to the same model and GPU setup.

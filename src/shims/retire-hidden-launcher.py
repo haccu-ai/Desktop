@@ -98,6 +98,20 @@ def verify_quiet(uid, program, session=None):
                 continue
 
 
+def check_discovery(receipt):
+    # Only the exact receipt written by launcher.mjs. Never signal a PID
+    # or visit a URL obtained from this file; either may have been reused.
+    if receipt is None:
+        return
+    match = re.fullmatch(
+        rb'\{"pid":[1-9][0-9]*,"publicUrl":"http://127\.0\.0\.1:([1-9][0-9]{0,4})",'
+        rb'"progressUrl":"http://127\.0\.0\.1:\1","startedAt":"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z",'
+        rb'"incarnationId":"[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}"\}\n',
+        receipt[2])
+    if not match or int(match[1]) > 65535:
+        raise RuntimeError("Unrecognised MIRA discovery record")
+
+
 def retire(root, program, user):
     account = pwd.getpwnam(user)
     if os.getuid() == 0:
@@ -168,21 +182,27 @@ def retire(root, program, user):
         finally:
             os.close(handle)
 
-    # An interrupted retirement may leave only the primary marker. In that
-    # case require the private runtime user to have no surviving processes.
+    # A WSL shutdown can leave either or both records. Without a live
+    # launcher, require the exclusive lease and a completely quiet account.
     marker = root / "containment.debt"
+    discovery = root / "runtime.json"
     with socket.socket(socket.AF_UNIX) as lease:
         lease.bind("\0" + address)
         original = snapshot(marker)
-        if original is None:
+        receipt = snapshot(discovery)
+        if original is None and receipt is None:
             return
-        if not re.fullmatch(rb"MIRA_CONTAINMENT_DEBT_V1\nroot=" + digest.encode() +
+        if original and not re.fullmatch(rb"MIRA_CONTAINMENT_DEBT_V1\nroot=" + digest.encode() +
                             rb"\nnonce=[0-9a-f]{64}\n", original[2]):
             raise RuntimeError("Unrecognised MIRA containment record")
+        check_discovery(receipt)
         verify_quiet(account.pw_uid, program)
-        if snapshot(root / "runtime.json") is not None or snapshot(marker) != original:
+        if snapshot(discovery) != receipt or snapshot(marker) != original:
             raise RuntimeError("MIRA ownership changed")
-        marker.unlink()
+        if receipt:
+            discovery.unlink()
+        if original:
+            marker.unlink()
 
 
 if __name__ == "__main__":

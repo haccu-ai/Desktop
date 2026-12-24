@@ -67,7 +67,7 @@ static int inspect_model(const char * path) {
     return 0;
 }
 
-static int inspect_devices() {
+static int inspect_devices(bool qualify) {
     llama_log_set(discard_llama_log, nullptr);
     llama_backend_init();
     std::cout << "{\"v\":1,\"devices\":[";
@@ -75,10 +75,26 @@ static int inspect_devices() {
     for (size_t index = 0; index < ggml_backend_dev_count(); ++index) {
         ggml_backend_dev_props props{};
         ggml_backend_dev_get_props(ggml_backend_dev_get(index), &props);
-        if (!props.device_id || !*props.device_id) continue;
+        if (props.type != GGML_BACKEND_DEVICE_TYPE_GPU && props.type != GGML_BACKEND_DEVICE_TYPE_IGPU) continue;
+        // Virtual adapters may expose no PCI address. Pass that absence through;
+        // the common selector must never persist a transient Vulkan ordinal as identity.
+        const bool has_id = props.device_id && *props.device_id;
+        if (!has_id && std::strncmp(props.name, "Vulkan", 6) != 0) continue;
+        if (qualify && std::strncmp(props.name, "Vulkan", 6) == 0 &&
+            !std::strstr(props.description, "NVIDIA")) {
+            // Only the disposable probe process touches an unproven driver.
+            ggml_backend_t backend = ggml_backend_dev_init(ggml_backend_dev_get(index), nullptr);
+            if (!backend) return 1;
+            ggml_backend_buffer_t buffer = ggml_backend_alloc_buffer(backend, 4096);
+            if (!buffer) return 1;
+            ggml_backend_buffer_clear(buffer, 0);
+            ggml_backend_synchronize(backend);
+            ggml_backend_buffer_free(buffer);
+            ggml_backend_free(backend);
+        }
         if (emitted) std::cout << ',';
         emitted = true;
-        std::cout << "{\"id\":\"" << json_escape(props.device_id)
+        std::cout << "{\"id\":\"" << json_escape(has_id ? props.device_id : "")
                   << "\",\"name\":\"" << json_escape(props.name)
                   << "\",\"description\":\"" << json_escape(props.description)
                   << "\",\"type\":" << static_cast<int>(props.type)
@@ -94,6 +110,7 @@ static int inspect_devices() {
 int main(int argc, char ** argv) {
     if (argc == 5 && std::strcmp(argv[1], "projector") == 0) return inspect_projector(argv[2], argv[3], argv[4]);
     if (argc == 3 && std::strcmp(argv[1], "model") == 0) return inspect_model(argv[2]);
-    if (argc == 2 && std::strcmp(argv[1], "devices") == 0) return inspect_devices();
+    if (argc == 2 && std::strcmp(argv[1], "devices") == 0) return inspect_devices(false);
+    if (argc == 2 && std::strcmp(argv[1], "qualify") == 0) return inspect_devices(true);
     return 64;
 }

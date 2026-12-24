@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 
 const LIMIT = 262144;
@@ -14,12 +15,32 @@ export async function readCycleADevices({ runFacts, signal } = {}) {
     throw new Error("PHASE3_CYCLE_A_GPU_VENDOR_INVALID", { cause: error });
   }
   if (!parsed || parsed.v !== 1 || !Array.isArray(parsed.devices)) throw new Error("PHASE3_CYCLE_A_GPU_VENDOR_INVALID");
-  const ids = new Set();
-  return Object.freeze(parsed.devices.map((device) => {
-    if (!device || typeof device.id !== "string" || !device.id || ids.has(device.id) || typeof device.name !== "string" || typeof device.description !== "string" || !Number.isSafeInteger(device.type) || !Number.isSafeInteger(device.freeBytes) || !Number.isSafeInteger(device.totalBytes) || device.freeBytes < 0 || device.totalBytes <= 0) throw new Error("PHASE3_CYCLE_A_GPU_VENDOR_INVALID");
-    ids.add(device.id); return Object.freeze({ id: device.id, name: device.name, description: device.description, type: device.type, freeBytes: device.freeBytes, totalBytes: device.totalBytes });
-  }));
+  const devices = parsed.devices.map((device) => {
+    if (!device || typeof device.id !== "string" || (!device.id && !virtualAdapter(device)) || typeof device.name !== "string" || typeof device.description !== "string" || !Number.isSafeInteger(device.type) || !Number.isSafeInteger(device.freeBytes) || !Number.isSafeInteger(device.totalBytes) || device.freeBytes < 0 || device.totalBytes <= 0) throw new Error("PHASE3_CYCLE_A_GPU_VENDOR_INVALID");
+    return Object.freeze({ id: device.id, name: device.name, description: device.description, type: device.type, freeBytes: device.freeBytes, totalBytes: device.totalBytes });
+  });
+  // ggml exposes each backend; our explicit --device list bypasses llama's
+  // automatic choice. Never count a physical CUDA card twice or undo a mask.
+  const cuda = devices.filter(d => /^CUDA\d+$/.test(d.name));
+  const filtered = devices.flatMap(d => {
+    if (!isVulkan(d)) return [d];
+    if (d.type !== 1 && d.type !== 2) return [];
+    const pci = normalizePci(d.id);
+    if (pci && cuda.some(c => normalizePci(c.id) === pci)) return [];
+    // The probe deliberately leaves NVIDIA to CUDA. Never promote an
+    // untested Vulkan mirror, even if CUDA is absent or masked.
+    if (/NVIDIA/i.test(d.description)) return [];
+    if (d.id) return [d];
+    // A bridge without PCI can only distinguish unique named adapters.
+    if (devices.filter(v => virtualAdapter(v) && v.description === d.description).length !== 1) return [];
+    return [Object.freeze({ ...d, id: "vk:" + createHash("sha256").update(d.description).digest("hex") })];
+  });
+  if (new Set(filtered.map(d => d.id)).size !== filtered.length) throw new Error("PHASE3_CYCLE_A_GPU_VENDOR_INVALID");
+  return Object.freeze(filtered);
 }
+
+const isVulkan = device => /^Vulkan\d+$/.test(device.name);
+const virtualAdapter = device => !device.id && isVulkan(device) && typeof device.description === "string" && Boolean(device.description.trim());
 
 function nvidiaQuery(args, { signal, spawnImpl = spawn } = {}) {
   if (signal?.aborted) return Promise.resolve(null);
@@ -64,6 +85,8 @@ const normalizePci = (value) => {
 export async function readCycleADisplayLabels(devices, options = {}) {
   const labels = new Map();
   if (!Array.isArray(devices) || devices.length === 0) return labels;
+  for (const device of devices) if (isVulkan(device)) labels.set(device.id, device.description.replace(/^Microsoft Direct3D12 \((.*)\)$/, "$1") || device.name);
+  if (labels.size === devices.length) return labels;
   const rows = csv(await nvidiaQuery(queryGpu, options), 3).map(([index, , pci]) => ({ index: exactInteger(index), pci: normalizePci(pci) }));
   const pciCounts = new Map();
   for (const device of devices) { const pci = normalizePci(device.id); if (pci) pciCounts.set(pci, (pciCounts.get(pci) || 0) + 1); }

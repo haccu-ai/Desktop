@@ -17,6 +17,10 @@ export function recommendGpuSet(devices, explicitIds) {
   const known = new Set(devices.map((device) => device.id));
   if (Array.isArray(explicitIds) && explicitIds.length && explicitIds.every((id) => known.has(id))) return sorted(explicitIds);
   if (devices.length <= 1) return devices.map((device) => device.id);
+  // ggml type 2 is integrated: shared system RAM is not dedicated VRAM.
+  // As in llama.cpp, prefer discrete GPUs unless the user explicitly chose.
+  const dedicated = devices.filter(device => device.type !== 2);
+  if (dedicated.length) devices = dedicated;
   const largest = Math.max(...devices.map((device) => device.totalBytes)); const freest = Math.max(...devices.map((device) => device.freeBytes));
   const qualified = devices.filter((device) => device.totalBytes >= Math.max(4 * GiB, largest * .5) && device.freeBytes >= Math.max(4 * GiB, freest * .5));
   return (qualified.length ? qualified : [...devices].sort((a, b) => b.freeBytes - a.freeBytes || b.totalBytes - a.totalBytes || a.id.localeCompare(b.id)).slice(0, 1)).sort((a, b) => b.freeBytes - a.freeBytes || b.totalBytes - a.totalBytes || a.id.localeCompare(b.id)).map((device) => device.id);
