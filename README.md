@@ -18,8 +18,6 @@ HACCU Desktop is a workspace for working with AI models, your conversations and 
 
 HACCU Desktop is available for Windows and Linux.
 
-**Windows upgrade: export a HACCU backup before installing. [Restore it after upgrading.](USER-MANUAL.md#backups-and-imports)**
-
 **[Download the latest published installers and checksums](https://github.com/haccu-ai/Desktop/releases/latest)**
 
 HACCU Desktop first-party code is licensed under Apache 2.0; third-party components retain their own licences.
@@ -64,8 +62,6 @@ Program files are installed under `/opt/local-llm-desktop`. Conversations, proje
 HACCU Desktop remembers the local browser address to preserve browser-stored history. If another application occupies that address, close the conflicting application or use an explicitly separate test data root; HACCU Desktop must not adopt or kill the other listener. Ordinary second launch reopens the existing HACCU Desktop incarnation. Do not run two installations against the same data directory simultaneously.
 
 ## Windows
-
-**Upgrading from the Edge-based Windows app?** Before installing, [export a HACCU backup](USER-MANUAL.md#backups-and-imports). The new Chromium profile cannot see chats in the old Edge profile. Import the backup after upgrading.
 
 Open the MSI and follow setup. You need internet access, WSL graphics support (WSLg) and a computer capable of running WSL2 with virtualisation enabled. Setup may request administrator permission and a restart. After signing back in, setup resumes automatically. If it does not reappear, open HACCU Desktop from the Start menu to continue. HACCU Desktop runs in its own WSL2 distribution, using bundled Chromium for both the app and search.
 
