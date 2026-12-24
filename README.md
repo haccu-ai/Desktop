@@ -16,7 +16,7 @@ HACCU Desktop is a workspace for working with AI models, your conversations and 
 - **Bring your existing conversations with you** — import from Claude, ChatGPT, AnythingLLM and Open WebUI.
 - **Control access to your computer** — choose what AI agents are permitted to access and do.
 
-HACCU Desktop is available for Windows and Linux.
+HACCU Desktop is available for Windows and Linux. Its official GitHub repository is [haccu-ai/Desktop](https://github.com/haccu-ai/Desktop).
 
 **[Download the latest published installers and checksums](https://github.com/haccu-ai/Desktop/releases/latest)**
 
