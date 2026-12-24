@@ -38,7 +38,7 @@ export function createRoleManagerUi({ createHouseSelect, api, ui, createRightPan
     await refresh(focusId);
     if (error) showFailure(error);
   }
-  function renderRow(row, current) {
+  function renderRow(row, current, modelIdentity) {
     const section = createRightPaneElement("section", { tag: "section", className: "mira-stack" });
     section.dataset.localUiRole = row.id;
     const primary = row.id === "primary-conversation";
@@ -101,11 +101,13 @@ export function createRoleManagerUi({ createHouseSelect, api, ui, createRightPan
 
       const disconnecting = () => select.value === row.selectedOptionId && select.value !== "unassigned" || select.value === "";
       const apply = button(ui("modelProviders.login"), () => {
+        if (modelIdentity !== getPrimaryIdentity()) return refresh(row.id);
         const optionId = disconnecting() ? "unassigned" : select.value;
         const review = [current.proposal,...(current.additionalProposals ?? [])].find(item =>
           item?.changed && item.gaps.some(gap=>gap.role === row.id && gap.choices[0].id === optionId));
         if (review) return helpers.offer({...current,proposal:review,additionalProposals:[]},true);
-        return save(`/_runtime/roles/${row.id}`,{expectedRevision:current.revision,optionId},row.id);
+        return save(`/_runtime/roles/${row.id}`,{expectedRevision:current.revision,optionId,
+          ...(modelIdentity ? {modelIdentity} : {})},row.id);
       });
       const changed = () => {
         const choice = row.options.find(option => option.id === select.value);
@@ -156,7 +158,7 @@ export function createRoleManagerUi({ createHouseSelect, api, ui, createRightPan
         throw new Error(ui("roleManager.unavailable"));
       }
       snapshot = value;
-      const sections = snapshot.rows.map(row => renderRow(row, snapshot));
+      const sections = snapshot.rows.map(row => renderRow(row, snapshot, expected));
       content.replaceChildren(createRightPaneElement("subheading", {text:ui("roleManager.heading")}), ...sections);
       if (snapshot.proposal) content.append(button(ui("roleManager.helpers"), () => refresh(null,true)));
       status.textContent = "";

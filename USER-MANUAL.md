@@ -103,6 +103,8 @@ Open Settings → Models → Advanced to choose the chat model or assign a model
 
 If the chat model can’t read images or transcribe speech, Auto can use a capable model already loaded on this computer. HACCU won’t switch your chat model. If a connected provider can supply a missing feature, you can choose a model or skip it. You can change your choices later in Settings → Models → Advanced.
 
+If you change a provider’s address, HACCU asks before using it for your saved choices, unless you turned off that reminder for this connection. After an upgrade, if your earlier settings have no address to compare, **Confirm provider** asks you to check the address before continuing. Cancel leaves your choices unchanged. You can review them later in **Advanced**.
+
 To use a different image reader, transcriber or image generator, choose it and click Connect. Disconnect returns the task to Auto. Local specialist downloads show their size before connecting. Automatic acceleration requests the compatible selected llama mechanism; its speed benefit depends on the model and task. Off disables it for that exact model. No separate draft weights or MTP support are silently enabled. Hosted acceleration remains provider-managed. Changing model or execution settings can temporarily prepare/reload the model; your message draft is retained.
 
 Image generation is optional and requires a configured supported provider. Installing a text model does not imply image generation support. No account or paid image-generation service is required for ordinary chat.

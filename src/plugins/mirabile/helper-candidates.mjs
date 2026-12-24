@@ -76,6 +76,7 @@ export function reviews(primary,projection,captured,groups,available) {
   for (const profile of projection.compatible ?? []) {
     if (!profile.account || !profile.available) continue;
     const affected = new Map(), models = new Set();
+    const unverified = new Set();
     for (const [role,options] of available) {
       const saved = captured.bindings[role];
       if (!saved || saved.account === profile.account) continue;
@@ -86,10 +87,11 @@ export function reviews(primary,projection,captured,groups,available) {
       const choices = helperCandidates(projection,role,[match]);
       if (choices.length) {
         affected.set(role,choices);
-        models.add(target?.m ?? saved.imageModelId);
+        (saved.account ? models : unverified).add(target?.m ?? saved.imageModelId);
       }
     }
-    if (affected.size) describe(affected,{profileId:profile.id,address:profile.baseUrl,models:[...models]});
+    if (affected.size) describe(affected,{profileId:profile.id,address:profile.baseUrl,models:[...models],
+      ...(unverified.size ? {unverified:[...unverified]} : {})});
   }
   describe(groups);
   return result;
@@ -110,7 +112,7 @@ export function describeGaps(primary, groups, revision, review, changed) {
     const rest = gaps.filter((_,i)=>mask & (1 << i));
     remainingKeys[rest.map(item=>item.role).join(",")] = keyFor(rest);
   }
-  const key = changed ? digest([changed,[...groups.keys()]]) : keyFor(gaps);
+  const key = changed ? digest([primary.identity,changed,[...groups.keys()]]) : keyFor(gaps);
   return {key, ...(changed ? {changed} : gaps.length>1 ? {remainingKeys} : {}),
     version:digest([primary.identity,gaps,revision,review,changed,
       [...groups.values()].map(options=>options.map(choice=>choice.revision))]), gaps};
@@ -158,25 +160,34 @@ export async function holdChoices(body, inventory, acquireUse, assertCurrent) {
 // Temporary selections are confined to this app run and chat model. Durable
 // role writes never include the overlay, including unrelated settings saves.
 export function temporaryHelpers() {
-  let target, bindings = {};
+  const sessions = new Map();
   return {
     overlay(state, identity) {
-      return {revision:state.revision,bindings:identity && identity === target ? {...state.bindings,...bindings} : state.bindings};
+      const bindings = sessions.get(identity);
+      return {revision:state.revision,bindings:bindings ? {...state.bindings,...bindings} : state.bindings};
     },
     split(use,{prefer,modelIdentity}) {
       const saved = {}, session = {};
       for (const [role,binding] of Object.entries(use.changes)) {
-        const persist = use.renewal ? target !== modelIdentity || !Object.hasOwn(bindings,role) : prefer;
+        const persist = use.renewal ? !sessions.get(modelIdentity)?.[role] : prefer;
         (persist ? saved : session)[role] = binding;
       }
       return {saved,session};
     },
-    get: role => bindings[role],
-    has: role => Object.hasOwn(bindings,role),
-    apply(identity,changes) {
-      bindings = {...(target === identity ? bindings : {}),...changes};
-      target = identity;
+    changed(identity,role,next) {
+      if (identity) return destinationChanged(sessions.get(identity)?.[role],next);
+      // Older clients do not identify the reviewed chat model. Fail closed.
+      return sessions.values().some(bindings => destinationChanged(bindings[role],next));
     },
-    remove(roles) { for (const role of roles) delete bindings[role]; }
+    has: role => sessions.values().some(bindings => Object.hasOwn(bindings,role)),
+    apply(identity,changes) {
+      sessions.set(identity,{...sessions.get(identity),...changes});
+    },
+    remove(roles) {
+      for (const [identity,bindings] of sessions) {
+        for (const role of roles) delete bindings[role];
+        if (!Object.keys(bindings).length) sessions.delete(identity);
+      }
+    }
   };
 }

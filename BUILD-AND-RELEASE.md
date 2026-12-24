@@ -51,8 +51,8 @@ Do not reset the build counter. For example, the upgrade from `v0.1.1.78b` uses
 Refresh the product UI hash pair and regenerate notices. Commit these changes
 with the release source, then build the requested installers from that exact
 commit. See #354 below. Use the display version without the initial `v` in
-delivery names, e.g. `HACCUDesktop_0.1.2.79b_amd64.deb` and
-`HACCUDesktop_0.1.2.79b_amd64.msi`. Read internal artifact names with
+delivery names, e.g. `HACCUDesktop_0.1.2.80b_amd64.deb` and
+`HACCUDesktop_0.1.2.80b_amd64.msi`. Read internal artifact names with
 `node scripts/product-metadata.mjs windowsArtifact` and
 `node scripts/product-metadata.mjs linuxArtifact`.
 
@@ -142,8 +142,8 @@ For example, from its parent directory, using a new empty output directory:
 
 ```sh
 mkdir release-assets
-7z a -mx=0 -v1800m release-assets/HACCU-Sources-0.1.2.79b.7z HACCU-Sources
-7z x release-assets/HACCU-Sources-0.1.2.79b.7z.001 -oreadback
+7z a -mx=0 -v1800m release-assets/HACCU-Sources-0.1.2.80b.7z HACCU-Sources
+7z x release-assets/HACCU-Sources-0.1.2.80b.7z.001 -oreadback
 diff -qr HACCU-Sources readback/HACCU-Sources
 (cd readback/HACCU-Sources && sha256sum -c SHA256SUMS)
 ```
@@ -200,7 +200,7 @@ On actual Windows 11/WSL2: build the WiX MSI around the verified internal WSL DE
 Build the DEB and Windows wrapper from the same HACCU Desktop commit. For a launchable Windows test installer, run `node scripts/stage-linux-package.mjs` without `--candidate`, then run `bash packaging/windows/build-msi.sh`. This stages the wrapper inputs; it does not produce the MSI on Linux. Transfer the entire contents of `build/windows-wsl-input` to a fresh Windows directory. With WiX 3.14 installed, run the following in Windows PowerShell from that directory, using a new output path outside the inputs:
 
 ```powershell
-.\build.ps1 -InputDir $PWD.Path -BuildRoot "$env:USERPROFILE\HACCU-79b-output"
+.\build.ps1 -InputDir $PWD.Path -BuildRoot "$env:USERPROFILE\HACCU-80b-output"
 ```
 
 Verify the extracted MSI’s embedded LinuxPackageFile against the internal DEB hash, then rename the MSI for delivery. The installed runtime rejects candidate-only payloads. The Windows launcher supplies the installed Windows host path, which lets the shared app use the packaged WinForms dialog for local GGUF selection and translate the chosen drive path with WSL. Linux uses its existing chooser. Both pass the selection to the same model and GPU setup.

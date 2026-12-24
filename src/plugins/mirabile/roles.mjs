@@ -2,6 +2,7 @@ import { roleRows } from "./role-rows.mjs";
 import { accelerationProjection } from "./acceleration-projection.mjs";
 import { validGroup, destinationChanged, holdChoices, temporaryHelpers } from "./helper-candidates.mjs";
 import { imageAccount, imageEndpoint } from "../../lib/image-routes.mjs";
+import { decodeTargetIdentity } from "../../lib/model-target-identity.mjs";
 import { readCheckedFile } from "../../lib/checked-read.mjs";
 import { connectedChoices, automaticGeneration, automaticInput, inputRow } from "./connected-models.mjs";
 import { createHash } from "node:crypto";
@@ -217,7 +218,9 @@ export function createRoleOwner({
       if (!validGroup(body, ids)) fail("MIRA_ROLE_INPUT_INVALID");
     } else {
       if (!ids.has(roleId)) fail("MIRA_ROLE_INPUT_INVALID");
-      if (!body || typeof body !== "object" || Object.keys(body).sort().join(",") !== "expectedRevision,optionId" ||
+      const scoped = body && Object.hasOwn(body,"modelIdentity");
+      if (!body || typeof body !== "object" || (scoped && !decodeTargetIdentity(body.modelIdentity)) ||
+          Object.keys(body).sort().join(",") !== (scoped ? "expectedRevision,modelIdentity,optionId" : "expectedRevision,optionId") ||
           !Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 0 ||
           (body.optionId !== "unassigned" && (typeof body.optionId !== "string" || !/^[a-f0-9]{64}$/.test(body.optionId))))
         fail("MIRA_ROLE_INPUT_INVALID");
@@ -263,7 +266,8 @@ export function createRoleOwner({
         if (!option || option.id !== body.optionId) fail("MIRA_ROLE_STALE");
         binding = option.binding;
       }
-      if (!grouped && destinationChanged(temporary.get(roleId) ?? before.bindings[roleId],binding)) fail("MIRA_ROLE_STALE");
+      if (!grouped && (destinationChanged(before.bindings[roleId],binding) ||
+          temporary.changed(body.modelIdentity,roleId,binding))) fail("MIRA_ROLE_STALE");
       if (!grouped && !temporary.has(roleId) && JSON.stringify(binding) === JSON.stringify(before.bindings[roleId])) return; // no-op: no acquisition, no write, no revision bump
       let use;
       try {

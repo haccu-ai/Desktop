@@ -11462,5 +11462,25 @@
         "00f1f29561a24676cb27f24bc18f46562289fae56a856c0b31eb6c231bfd63d7"
       ]
     }
+  },
+  "providerReview742to744": {
+    "files": {
+      "config/product.json": [
+        "7ed8e2666725df49e66fe2e2c335ab8e54efb45fff7a581fd1220a6af72b56b7",
+        "228b881e26d430d5ec0c76982df7ad0355bed0e3808e0a8ff6cb6f2770c23901"
+      ],
+      "config/ui-text.json": [
+        "cd0064e864b89475c44a2368b48365105fd6aa4414272ff845902f1141c96554",
+        "dafc4e3f67909b6412deb75e781e4f9bc631ec6ef9473f9471c7b24faef6c073"
+      ],
+      "src/ui/capability-choices.js": [
+        "c3ca217688a0cf3d1a1aee86a8441c5fd789c99d40296a5f43c4d75f8385d605",
+        "35eb0a37f79253ac43f4f370d1fa1409397843c130f8718df94880a4adcb9bc2"
+      ],
+      "src/ui/role-manager.js": [
+        "50469f0b4031dbeadc0e1b4fa528435988ac0ca5649a914919b3ab1b9cf348bf",
+        "6703f55d30669a7b3b76df7d897bb6dcacc07945816a936033369ec9fe03abfa"
+      ]
+    }
   }
 }

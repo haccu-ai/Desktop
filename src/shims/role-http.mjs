@@ -40,7 +40,7 @@ const fail = (res, failure) => {
 };
 const methodError = () => Object.assign(new Error("MIRA_ROLE_METHOD"), { code: "MIRA_ROLE_METHOD" });
 const originError = () => Object.assign(new Error("MIRA_ROLE_ORIGIN"), { code: "MIRA_ROLE_ORIGIN" });
-async function body(req, limit, keys) {
+async function body(req, limit, keys, optionalKey) {
   if (limit && !/^application\/json(?:;|$)/i.test(req.headers["content-type"] || "")) throw invalid();
   const chunks = [];
   let bytes = 0;
@@ -52,7 +52,9 @@ async function body(req, limit, keys) {
   if (!limit) return undefined;
   let value;
   try { value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))); } catch { throw invalid(); }
-  if (!value || Array.isArray(value) || typeof value !== "object" || Object.keys(value).sort().join(",") !== [...keys].sort().join(",")) throw invalid();
+  if (!value || Array.isArray(value) || typeof value !== "object") throw invalid();
+  if (optionalKey && Object.hasOwn(value, optionalKey)) keys = [...keys, optionalKey];
+  if (Object.keys(value).sort().join(",") !== [...keys].sort().join(",")) throw invalid();
   return value;
 }
 const hex64 = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
@@ -160,7 +162,8 @@ export async function handleRoleHttp(req, res, { roles, contextPolicy = null, re
         reply(res, 404, { error: { code: "MIRA_ROLE_UNKNOWN", message: errors.MIRA_ROLE_UNKNOWN[1] } });
         return true;
       }
-      const value = await body(req, 32768, ["expectedRevision", "optionId"]);
+      const value = await body(req, 32768, ["expectedRevision", "optionId"], "modelIdentity");
+      if (Object.hasOwn(value,"modelIdentity") && !decodeTargetIdentity(value.modelIdentity)) throw invalid();
       if (!natural(value.expectedRevision) || (value.optionId !== "unassigned" && !/^[a-f0-9]{64}$/.test(value.optionId))) throw invalid();
       controller.signal.throwIfAborted();
       if (!roles) throw Object.assign(new Error("MIRA_ROLE_UNAVAILABLE"), { code: "MIRA_ROLE_UNAVAILABLE" });

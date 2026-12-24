@@ -1,4 +1,4 @@
-import { buildChoice, buildDialog, buildDialogActions, buildDropdown, buildHeading, buildLineItemCard } from "./style-central.js";
+import { buildStatus, buildChoice, buildDialog, buildDialogActions, buildDropdown, buildHeading, buildLineItemCard } from "./style-central.js";
 
 const preferenceKey = "mira-helper-choices-v1", connectionKey = "mira-provider-changes-v1";
 function preferences(storageKey) {
@@ -17,7 +17,7 @@ function remember(storageKey,set,keys,checked) {
 
 export function capabilityChoices({ui,api,createRightPaneElement,createHouseSelect,features,current,refresh}) {
   const muted = preferences(preferenceKey), dismissed = new Set();
-  const connections = preferences(connectionKey), reviewedChanges = new Set(), failed = new Set();
+  const connections = preferences(connectionKey), reviewedChanges = new Map(), failed = new Set();
   let pending, dialog, writing;
   const copy = (key,values) => ui("roleManager." + key,values);
   function forget() {
@@ -37,7 +37,7 @@ export function capabilityChoices({ui,api,createRightPaneElement,createHouseSele
   }
   function offer(snapshot, manual = false) {
     const [proposal,...remaining] = [snapshot?.proposal,...(snapshot?.additionalProposals ?? [])]
-      .filter(item=>item && (manual || (item.changed ? !reviewedChanges.has(item.key)
+      .filter(item=>item && (manual || (item.changed ? reviewedChanges.get(item.changed.profileId) !== item.key
         : !dismissed.has(item.key) && !muted.has(item.key))));
     if ((dialog?.open || writing) && dialog.dataset.version === proposal?.version) return;
     forget();
@@ -49,7 +49,8 @@ export function capabilityChoices({ui,api,createRightPaneElement,createHouseSele
   function show(snapshot,manual) {
     const {proposal:{gaps,key,version,changed},revision} = snapshot;
     const {identity:modelIdentity,label:model} = snapshot.rows[0].primary;
-    const title = copy(changed ? "providerChanged" : "helperTitle");
+    const missing = changed?.unverified?.join(", ");
+    const title = copy(missing && !changed.models.length ? "confirmProvider" : changed ? "providerChanged" : "helperTitle");
     const view = buildDialog({label:title,surface:"provider"});
     view.dataset.version = version;
     dialog = view;
@@ -58,9 +59,12 @@ export function capabilityChoices({ui,api,createRightPaneElement,createHouseSele
     const heading = buildHeading("panel",{className:"mira-heading--strong"});
     heading.textContent = title;
     const intro = document.createElement("div");
-    intro.textContent = changed
-      ? copy("providerChangedBody",{models:changed.models.join(", "),address:changed.address})
-      : copy(gaps.length === 1 ? "helperOne" : "helperMany",{model});
+    if (changed) {
+      const models = changed.models.join(", "), address = changed.address;
+      const earlier = missing && models ? copy("missingProviderAddress",{models:missing}) + " " : "";
+      intro.textContent = earlier + (models ? copy("providerChangedBody",{models,address})
+        : copy("confirmProviderBody",{models:missing,address}));
+    } else intro.textContent = copy(gaps.length === 1 ? "helperOne" : "helperMany",{model});
     body.append(heading,intro);
     const inputs = new Map();
     for (const {role,choices} of changed ? [] : gaps) {
@@ -91,13 +95,15 @@ export function capabilityChoices({ui,api,createRightPaneElement,createHouseSele
     };
     const silence = check("muteHelpers"), prefer = changed ? null : check("preferHelpers");
     silence.checked = changed ? connections.has(changed.profileId) : muted.has(key);
-    const automatic = changed && !manual && silence.checked && !failed.has(changed.profileId);
+    const automatic = changed && !changed.unverified && !manual && silence.checked && !failed.has(changed.profileId);
     const {row,cancel,confirm} = buildDialogActions(ui("common.cancel"),ui(changed ? "common.continue" : "common.ok"));
     row.classList.add("mira-dialog-actions--end");
-    body.append(checks,row); view.append(body);
+    const status = buildStatus({tone:"error",collapse:true});
+    body.append(checks,status,row); view.append(body);
     const finish = accepted => {
       if (changed) {
-        reviewedChanges.add(key);
+        // A return to an earlier address is a new decision, not a replay.
+        reviewedChanges.set(changed.profileId,key);
         if (accepted) {
           failed.delete(changed.profileId);
           if (!automatic) remember(connectionKey,connections,[changed.profileId],silence.checked);
@@ -130,19 +136,25 @@ export function capabilityChoices({ui,api,createRightPaneElement,createHouseSele
       const controller = writing = new AbortController();
       const page = globalThis.__miraPlanningPage;
       for (const control of view.querySelectorAll("button,input,select")) control.disabled = true;
-      let applied = false;
+      let applied = false, stale = false;
       try {
         await api("/_runtime/roles/helpers",{method:"PUT",signal:controller.signal,headers:{"content-type":"application/json",
           "x-mira-incarnation":page.incarnationId,"x-mira-ui-revision":page.uiRevision},
           body:JSON.stringify({choices,modelIdentity,version,expectedRevision:revision,prefer:prefer?.checked ?? false})});
         applied = true;
-      } catch { /* A changed inventory requires a fresh review, not a partial save. */ }
+      } catch (error) { stale = error?.code === "MIRA_ROLE_STALE"; }
       finally { if (writing === controller) writing = null; }
       if (controller.signal.aborted || view !== dialog) {
         if (applied) await globalThis.__miraMediaCapabilities?.invalidate();
         return;
       }
       if (!applied && changed) failed.add(changed.profileId);
+      if (!applied && !stale && !automatic) {
+        for (const control of view.querySelectorAll("button,input,select")) control.disabled = false;
+        status.textContent = ui("startup.saveFailure");
+        confirm.focus();
+        return;
+      }
       if (applied) finish(true); else forget();
       if (applied) await globalThis.__miraMediaCapabilities?.invalidate();
       await refresh(!applied && manual);

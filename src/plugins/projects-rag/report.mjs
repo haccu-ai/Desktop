@@ -41,7 +41,9 @@ export async function generateReport(body, signal, complete) {
     messages:[{role:"user",content:JSON.stringify(spec ? {evidence,brief:spec} : evidence),timestamp:Date.now()}]};
   let reply;
   try {
-    reply = await complete(identity,context,{signal,maxTokens:task==="tags"?128:1600});
+    // Reasoning and visible output share a budget. Bound a single request;
+    // Pi fits it to the remaining context. Never silently retry a paid call.
+    reply = await complete(identity,context,{signal,maxTokens:task==="tags"?2048:8192});
   } catch (error) {
     if (signal?.aborted || error?.status) throw error;
     throw fail("The model could not complete the request.", 502);

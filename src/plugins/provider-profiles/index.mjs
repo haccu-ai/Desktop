@@ -116,7 +116,10 @@ export function createProviderProfiles({ dataRoot, generation, assertIncarnation
     try {
       target.assertHeld(use);
       if (needsImage) assertMediaAccount(profileId,account);
-      const result = await runtimeForTargets.completeSimple(target.model, context, options);
+      // Pi treats an explicit maxTokens as a replacement for the model limit.
+      const bounded = !needsImage && options.maxTokens > target.model.maxTokens
+        ? {...options,maxTokens:target.model.maxTokens} : options;
+      const result = await runtimeForTargets.completeSimple(target.model, context, bounded);
       target.assertHeld(use);
       return result;
     } finally { use.release(); }

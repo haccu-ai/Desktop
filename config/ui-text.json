@@ -726,6 +726,9 @@
   },
   "roleManager": {
     "helperTitle": "Model capabilities",
+    "missingProviderAddress": "Some earlier settings for {models} don’t include the provider address.",
+    "confirmProvider": "Confirm provider",
+    "confirmProviderBody": "Your earlier settings don’t include the address for {models}. Your data will be sent to {address} and pricing may be different. Are you sure you want to continue?",
     "providerChanged": "Provider changed",
     "providerChangedBody": "The provider for {models} has changed. Your data will be sent to {address} and pricing may be different. Are you sure you want to continue?",
     "helperOne": "{model} doesn’t provide this feature. You can choose one of your other connected providers to supply it instead.",
