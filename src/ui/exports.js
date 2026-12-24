@@ -19,7 +19,7 @@ export function createExports({
   let exportSelectionMode = false;
   let preparedFile, preparedShare, retry, sharedCopy, dialogRevision = 0;
   let pendingTitle, pendingProject, cancelComposition;
-  let pendingExportMessages = [];
+  let pendingExportMessages = [], generatedReport = false;
   let selectionSyncScheduled = false;
   let archiveContext = null, archiveOpening = 0, archivePending = false;
 
@@ -100,6 +100,7 @@ export function createExports({
     preparedFile = preparedShare = retry = sharedCopy = null;
     lockExportChoices(false);
     pendingTitle = title || activeChatTitle(); pendingProject = projectId || currentProject()?.id || "general";
+    generatedReport = options.generatedReport === true;
     pendingExportMessages = messages || exportableMessages(selectedOnly);
     for (const index of options.speakerIndexes || []) speakerMessages.add(pendingExportMessages[index]);
     if (!pendingExportMessages.length) { await showAppMessage(selectedOnly ? ui("export.nothingSelected") : ui("export.noMessages")); return; }
@@ -241,7 +242,7 @@ export function createExports({
         const addToProject = Boolean(sourceProjectId);
         if (addToProject && !userProjects().some(project => project.id === sourceProjectId)) throw new Error(ui("export.projectRequired"));
         const body = { title:pendingTitle,format:format.value,messages:messagesFor(format.value),addToProject,sourceProjectId,
-          memoryType:exportFormatDialog.querySelector(".local-ui-memory-type").value,saveAs,email:false };
+          memoryType:exportFormatDialog.querySelector(".local-ui-memory-type").value,saveAs,email:false,...(generatedReport && {generatedReport}) };
         if (!saveAs && !system) body.destinations = apps;
         if (sheetCue) {
           await announce(status, ui("export.chooseWindows",{app:sheetCue}));

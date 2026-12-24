@@ -17,7 +17,7 @@ export async function showReportBuilder(title, passages, exportSelection, genera
   const records=new Map();
   const initialBrief=JSON.stringify(brief);
   // Button availability only. Re-read and verify the actual material before reuse.
-  const canResume=()=>Boolean(draft?.text && initialBrief===JSON.stringify(brief) &&
+  const canResume=()=>Boolean(draft?.text && initial?.length && initialBrief===JSON.stringify(brief) &&
     selected.size===initial.length && initial.every(id=>selected.has(byId.get(id))));
   let preview, revision=0, busy=false, task;
   const invalid=initial && initial.length!==selected.size;
@@ -122,7 +122,7 @@ export async function showReportBuilder(title, passages, exportSelection, genera
       if (action==="preview" || record.pending!==undefined) {edit(record);return;}
       if (!persist({...record,saved:true})) return;
       record.saved=true;
-      await exportSelection(reportOutput(record.text,items),{caption:"Report from "+title});
+      await exportSelection(reportOutput(record.text,items),{generatedReport:true,caption:"Report from "+title});
     } catch(error) {
       if (!active.aborted) status(error.message);
     } finally {busy=false;if (!signal.aborted) form.setBusy(false);}

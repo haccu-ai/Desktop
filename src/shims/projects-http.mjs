@@ -323,7 +323,7 @@ export function createProjectsHttp({ projects, files, port, readLocalTargets = (
         if (url.search) throw invalid();
         if (req.method === "GET") return json(res,200,{targets:await projects.exports.shareTargets(signal)}), true;
         if (req.method !== "POST") throw invalid("MIRA_PROJECTS_METHOD", "GET, POST");
-        const body = await readJson(req, signal, ["title", "format", "messages", "addToProject", "sourceProjectId", "portfolioId", "memoryType", "saveAs", "email", "destination", "destinations"]);
+        const body = await readJson(req, signal, ["title", "format", "messages", "generatedReport", "addToProject", "sourceProjectId", "portfolioId", "memoryType", "saveAs", "email", "destination", "destinations"]);
         const messages = body.messages;
         if (!Array.isArray(messages) || !messages.length || messages.some((row) => !plain(row) || Object.keys(row).length !== 2 || !Object.hasOwn(row, "role") || !Object.hasOwn(row, "content") || !["user", "assistant"].includes(row.role) || typeof row.content !== "string" || !row.content)) throw invalid();
         const addToProject = boolField(body, "addToProject");
@@ -332,6 +332,7 @@ export function createProjectsHttp({ projects, files, port, readLocalTargets = (
           portfolioId: body.portfolioId ?? null, memoryType: body.memoryType ?? "note", saveAs: boolField(body, "saveAs"), email: boolField(body, "email"), projectId: safeId(second),
         };
         if (!["pdf", "md", "txt", "docx"].includes(selection.format) || typeof selection.addToProject !== "boolean" || typeof selection.saveAs !== "boolean" || typeof selection.email !== "boolean") throw invalid();
+        if (boolField(body, "generatedReport")) selection.generatedReport = true;
         if (!validShareDestinations(body)) throw invalid();
         if (body.destination !== undefined) selection.destination = body.destination;
         if (body.destinations !== undefined) selection.destinations = body.destinations;

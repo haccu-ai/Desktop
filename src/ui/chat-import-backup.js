@@ -1,4 +1,5 @@
 import { showDialogConfirmation, toggleBulkRows, reflectBulkChoice, buildScrollingBody, buildButton, buildChoice, buildDropdownChevron, buildHeading, buildLineItemCard, buildList, buildStatus, updateStatus } from "./style-central.js";
+import { selectedReports } from "./report-portability.js";
 import { fillText, identityOf } from "./chat-import-select.js";
 
 // Back up everything (O3, D12, D14): the dialog's tick list, built from the host's owners and this browser's
@@ -300,8 +301,9 @@ export function createBackupDialog({ metadata, ui, createAppModal, createRightPa
       if (browser.status === "rejected") throw browser.reason;
       let sent = 0, batch = 0;
       const send = (body) => call(`/${jobId}/browser?batch=${batch}`, { method: "PUT", body, signal });
-      if (settings || prefs) {
-        await send({ chats: [], settings: settings || undefined, interfacePreferences: prefs || undefined });
+      const reports = await selectedReports(chosen,host.value.documentIds);
+      if (settings || prefs || Object.keys(reports).length) {
+        await send({ chats: [], settings: settings || undefined, interfacePreferences: prefs || undefined, reports:Object.keys(reports).length ? reports : undefined });
         batch += 1;
       }
       for (const item of browser.value) {

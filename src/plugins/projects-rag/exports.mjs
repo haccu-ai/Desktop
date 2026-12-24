@@ -5,7 +5,7 @@ import { assertArchiveThreads as threadSet, ownerRow, pickedSources, recheckSele
 import { createHash, randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { Readable } from "node:stream";
-import { exportPreamble, markdownChatExport, markdownMemory, safeExportStem, textChatExport } from "./export-formats.mjs";
+import { documentParagraphs, exportPreamble, markdownChatExport, markdownMemory, safeExportStem, textChatExport } from "./export-formats.mjs";
 import { archiveSafePart as safeArchivePart } from "./archive-format.mjs";
 
 const reportSubject = "Shared file from HACCU Desktop";
@@ -230,6 +230,8 @@ export function createExports({ catalog, sources, scopes, artifacts, documents, 
         // subsequent target from caller-owned state or widen a retry.
         if (selection.destinations) selection = Object.freeze({...selection, destinations:Object.freeze([...selection.destinations])});
         messageFacts(selection.messages);
+        if (selection.generatedReport !== undefined && (!bool(selection.generatedReport) ||
+            (selection.generatedReport && (selection.messages.length !== 2 || selection.messages.some(row => row.role !== "assistant"))))) fail("MIRA_EXPORT_INVALID");
         const state = catalog.snapshot();
         const project = state.projects.find((row) => row.id === selection.projectId);
         if (!project) fail("MIRA_EXPORT_NOT_FOUND");
@@ -245,7 +247,7 @@ export function createExports({ catalog, sources, scopes, artifacts, documents, 
         const exportedAt = new Date();
         const stamp = stampOf(exportedAt);
         const stem = safeExportStem(title);
-        const metadata = exportPreamble(title, project, exportedAt);
+        const metadata = { ...exportPreamble(title, project, exportedAt), generatedReport: selection.generatedReport };
         const fileName = `${stem}-${stamp}${selection.format === "txt" ? ".text" : `.${selection.format}`}`;
         const action = createUiAction({ kind: "conversation-export", selection: Object.freeze({ ...selection }), signal, sourceRevision: project.revision });
         // The retained UI action closes only after the actual child/native/
@@ -258,8 +260,7 @@ export function createExports({ catalog, sources, scopes, artifacts, documents, 
             // The generator receives the exact title/paragraph/table fields
             // constructed from the captured transcript, not an unused content
             // property.  The action's composed signal covers the call.
-            const paragraphs = [`Project: ${metadata.project}`, `Exported: ${metadata.exportedAt}`,
-              ...action.selection.messages.flatMap((message) => [message.role === "user" ? "You" : "Assistant", message.content])];
+            const paragraphs = documentParagraphs(metadata, action.selection.messages);
             const args = selection.format === "docx"
               ? { path: fileName, title: metadata.title, paragraphs, tables: [] }
               : { path: fileName, title: metadata.title, paragraphs };

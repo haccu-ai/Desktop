@@ -126,7 +126,7 @@ export function createChatImportHttp({ chatImport, port }) {
     if (rest.length === 1) { allow("DELETE"); await chatImport.cancelBackup(id); return json(res, 200, { cancelled: true }); }
     if (second === "browser") {
       allow("PUT");
-      const body = await readJson(req, signal, ["chats", "settings", "interfacePreferences", "part"], REPLACED_LIMIT);
+      const body = await readJson(req, signal, ["chats", "settings", "interfacePreferences", "reports", "part"], REPLACED_LIMIT);
       return json(res, 200, await chatImport.putBackupBrowser(id, number(url.searchParams.get("batch")), body));
     }
     allow("POST");

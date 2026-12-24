@@ -2,6 +2,7 @@
 // interface's own database ("LlamaUi"), so what is already there, what is
 // written and what is taken away again are all decided here, whole or not at all.
 // The host sends and receives only ids, digests and reports.
+import { currentReports, reportKey, restoreReports } from "./report-portability.js";
 import { INTERFACE_KEYS, interfacePreferences, settingsExport } from "./chat-import-backup.js";
 
 const DB = "LlamaUi";
@@ -303,13 +304,13 @@ function writeSettings(value) {
   writeOverrides(value);
 }
 function writePreferences(value, keys) {
-  for (const key of INTERFACE_KEYS.filter((name) => keys.includes(name))) {
+  for (const key of keys.filter(name => INTERFACE_KEYS.includes(name) || reportKey(name))) {
     if (value && Object.hasOwn(value, key)) storage().setItem(key, value[key]); else storage().removeItem(key);
   }
 }
 // Each storage key is atomic on its own. After a stop, accept only the saved
 // before or after value for each key. Check the whole set before writing any.
-function resumeWindow({ before, restored }, settings, preferences) {
+function resumeWindow({ before, restored }, settings, preferences, extra) {
   const changed = () => { throw fail("MIRA_CHAT_IMPORT_CHANGED"); };
   const needed = (now, old, next) => {
     if (canonicalJson(now) === canonicalJson(next)) return false;
@@ -323,20 +324,27 @@ function resumeWindow({ before, restored }, settings, preferences) {
     config = needed(now?.config, before.settings?.config, restored.settings.config);
     overrides = needed(now?.userOverrides ?? [], before.settings?.userOverrides ?? [], restored.settings.userOverrides);
   }
-  const current = interfacePreferences(), keys = [];
-  for (const [key, value] of Object.entries(restored.preferences ?? {})) {
-    if (!INTERFACE_KEYS.includes(key) || typeof value !== "string" || preferences?.[key] !== value) changed();
-    if (needed(current[key], before.preferences?.[key], value)) keys.push(key);
-  }
+  const changes = (group,current,values,allowed) => {
+    const keys=[];
+    for (const [key,value] of Object.entries(restored[group]??{})) {
+      if (!allowed(key) || typeof value!=="string" || values?.[key]!==value) changed();
+      if (needed(current[key],before[group]?.[key],value)) keys.push(key);
+    }
+    return keys;
+  };
+  const keys=changes("preferences",interfacePreferences(),preferences,key=>INTERFACE_KEYS.includes(key));
+  const reports=changes("reports",currentReports(Object.keys(restored.reports??{})),extra,reportKey);
   if (config) storage().setItem("LlamaUi.config", JSON.stringify(localSettings(settings, true).config));
   if (overrides) storage().setItem("LlamaUi.userOverrides", JSON.stringify(restored.settings.userOverrides));
   writePreferences(restored.preferences, keys);
+  writePreferences(restored.reports, reports);
 }
 
-export async function restoreWindowSettings({ settings = null, preferences = null, resume }, save, rows = [], signal) {
+export async function restoreWindowSettings({ settings = null, preferences = null, reports, resume }, save, rows = [], signal) {
   signal?.throwIfAborted();
   verifyWindow(rows);
-  if (resume) return resumeWindow(resume, settings, preferences);
+  const extra = await restoreReports(reports,resume);
+  if (resume) return resumeWindow(resume, settings, preferences, extra);
   if (settings) settings = localSettings(settings);
   if (settings && comparable(settings) === comparable(settingsExport())) settings = null;
   if (preferences) {
@@ -345,14 +353,19 @@ export async function restoreWindowSettings({ settings = null, preferences = nul
       INTERFACE_KEYS.includes(key) && typeof value === "string" && now[key] !== value));
     if (!Object.keys(preferences).length) preferences = null;
   }
-  if (!settings && !preferences) return;
+  const keys=Object.keys(extra);
+  if (!settings && !preferences && !keys.length) return;
   const before = { settings: settings ? settingsExport() : null, preferences: preferences ? interfacePreferences() : null };
-  await save({ before, restored: { settings, preferences } });
+  const restored={settings,preferences};
+  if (keys.length) { before.reports=currentReports(keys); restored.reports=extra; }
+  await save({ before, restored });
+  if (keys.some(key=>localStorage.getItem(key)!==(before.reports[key]??null))) throw fail("MIRA_CHAT_IMPORT_CHANGED");
   signal?.throwIfAborted();
   verifyWindow(rows);
   if (settings && comparable(localSettings(settings)) !== comparable(settings)) throw fail("MIRA_CHAT_IMPORT_CHANGED");
   if (settings) writeSettings(settings);
   if (preferences) writePreferences(preferences, Object.keys(preferences));
+  writePreferences(extra,keys);
 }
 // Undo: each is put back as it was, unless it has changed since the restore; those are kept and named.
 export function undoWindowSettings(saved) {
@@ -360,7 +373,7 @@ export function undoWindowSettings(saved) {
   const restore = (id, now, before, after, write) => {
     if (canonicalJson(now) === canonicalJson(before)) return;
     if (canonicalJson(now) === canonicalJson(after)) write();
-    else if (!kept.includes(id)) kept.push(id);
+    else if (id && !kept.includes(id)) kept.push(id);
   };
   if (saved?.restored?.settings) {
     const current = settingsExport(), old = saved.before?.settings, next = saved.restored.settings;
@@ -375,8 +388,12 @@ export function undoWindowSettings(saved) {
   if (saved?.restored?.preferences) {
     const now = interfacePreferences(), old = saved.before?.preferences ?? {};
     for (const [key, after] of Object.entries(saved.restored.preferences)) {
-      restore("interface", now[key], old[key], after, () => writePreferences(old, [key]));
+      if (INTERFACE_KEYS.includes(key)) restore("interface", now[key], old[key], after, () => writePreferences(old, [key]));
     }
+  }
+  for (const [key,after] of Object.entries(saved?.restored?.reports??{})) {
+    const old=saved.before?.reports??{};
+    if (reportKey(key)) restore(null,currentReports([key])[key],old[key],after,()=>writePreferences(old,[key]));
   }
   return kept;
 }

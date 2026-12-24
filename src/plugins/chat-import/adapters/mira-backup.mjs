@@ -51,6 +51,8 @@ export async function openBackup(entries, container, manifest, inputKey = contai
     path: (name) => listed.get(name)?.staged ?? null,
   });
   const json = async (name) => { if (!source.has(name)) return null; try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await source.buffer(name))); } catch { return null; } };
+  const reports = await json("browser/reports.json");
+  if (source.has("browser/reports.json") && !isMap(reports)) damaged.push("browser/reports.json");
   const settings = await json("browser/chat-settings.json");
   const preferences = await json("browser/interface.json");
   const items = Array.isArray(manifest.items) ? manifest.items : [];
@@ -75,6 +77,6 @@ export async function openBackup(entries, container, manifest, inputKey = contai
   }
   if (damaged.length) return { damaged };
   const catalog = await json("parts/projects-rag/catalog.json");
-  return { records, inputKey, container, source, manifest, settings, preferences,
+  return { records, inputKey, container, source, manifest, settings, preferences, reports,
     filing: isMap(catalog?.chats) ? catalog.chats : {} };
 }

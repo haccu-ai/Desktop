@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { verifyInstalledVendorArtifacts } from "../src/shims/dist-artifacts.mjs";
 const {pi} = await verifyInstalledVendorArtifacts({repoRoot:process.cwd()});
 const imports = [
+  "marked",
   "@earendil-works/pi-ai", "@earendil-works/pi-coding-agent", "@earendil-works/pi-tui",
   "@earendil-works/pi-ai/api/openai-completions.lazy","@earendil-works/pi-ai/api/openai-completions",
   "@earendil-works/pi-ai/api/constrained-sampling",

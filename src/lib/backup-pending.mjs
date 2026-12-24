@@ -80,12 +80,15 @@ export function createPendingStore({ dataRoot, readImportRecovery, owner, identi
   return Object.freeze({
     now,
     async hash(relative) { return hashOf(await now(relative)); },
-    // Keeps the current value for undo, once per job and file, and returns its SHA-256.
-    async keep(jobId, relative, restored, signal, expected, gated = false, beforeIndex) {
+    // Keep the undo baseline once per job and file; return the live SHA-256.
+    async keep(jobId, relative, restored, signal, expected, gated = false, beforeIndex, { adoptRemoval = false } = {}) {
       if (!safe(relative) || !await validate(relative, restored, signal)) fail("MIRA_BACKUP_PART_INVALID");
       const dir = replacedDir(jobId), list = await records(join(dir, "replaced.json"));
-      const current = await now(relative), saved = hashOf(current);
-      if (expected !== undefined && saved !== expected) fail("MIRA_CHAT_IMPORT_STALE");
+      const current = await now(relative), observed = hashOf(current);
+      if (expected !== undefined && observed !== expected) fail("MIRA_CHAT_IMPORT_STALE");
+      // Reusing identical bytes due for removal is logically a creation.
+      // Guard against the live file, but Undo must return to absence.
+      const saved = adoptRemoval ? ABSENT : observed;
       const prior = list.find(entry => entry.relative === relative);
       const before = beforeIndex && inventoryDigest(list);
       if (prior && gated && prior.saved !== saved) {
@@ -97,7 +100,7 @@ export function createPendingStore({ dataRoot, readImportRecovery, owner, identi
         prior.saved = saved;
         prior.versioned = true;
       } else if (!prior) {
-        if (current !== null) await put(join(dir, slot(relative)), current, signal);
+        if (saved !== ABSENT) await put(join(dir, slot(relative)), current, signal);
         list.push({ relative, saved, restored: hashOf(restored) });
       } else for (const entry of list) if (entry.relative === relative) entry.restored = hashOf(restored);
       if (beforeIndex) {
@@ -105,7 +108,7 @@ export function createPendingStore({ dataRoot, readImportRecovery, owner, identi
         if (before !== after) await beforeIndex(before, after);
       }
       await writeRecords(join(dir, "replaced.json"), list, signal);
-      return saved;
+      return observed;
     },
     // What one job replaced: `[{ relative, saved, restored, bytes }]`, `bytes` null for a file that was absent.
     async replaced(jobId) {

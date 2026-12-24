@@ -17,6 +17,11 @@ export function orderItems(items, saved = []) {
     .map(row=>row.item);
 }
 
+export function reportMaterialKey(refs,evidenceSignature,brief,lenses) {
+  return digest(JSON.stringify([refs,evidenceSignature,canonicalBrief(brief),
+    lenses.map(p=>[p.id,p.revision,p.name])]));
+}
+
 export async function reportVersion({items, brief, personas, target, signal, reload}) {
   const lenses = brief.perspectives.map(id => personas.find(p=>p.id===id));
   if (lenses.some(p=>!p)) throw new Error(changed);
@@ -52,8 +57,7 @@ export async function reportVersion({items, brief, personas, target, signal, rel
   }
   const evidenceSignature=await digest(JSON.stringify(sources));
   // Saved wording belongs to verified material. Only generation depends on the current model.
-  const materialKey=await digest(JSON.stringify([refs,evidenceSignature,canonicalBrief(brief),
-    lenses.map(p=>[p.id,p.revision,p.name])]));
+  const materialKey=await reportMaterialKey(refs,evidenceSignature,brief,lenses);
   const versionKey=await digest(JSON.stringify([materialKey,target&&[target.identity,target.revision,target.connection,target.name]]));
   function validate() {
     signal.throwIfAborted();

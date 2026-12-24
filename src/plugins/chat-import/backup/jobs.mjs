@@ -109,7 +109,7 @@ export function createBackupJobs({ dataRoot, parts, saveBackup, resolvePublic, a
     });
   }
 
-  async function stageBrowser(held, batch, { chats = [], settings, interfacePreferences }) {
+  async function stageBrowser(held, batch, { chats = [], settings, interfacePreferences, reports }) {
       if (!Number.isInteger(batch) || batch < 0 || !Array.isArray(chats)) fail("MIRA_BACKUP_INPUT");
       const wanted = new Set(held.chosen.filter((item) => item.kind === "chats").map((item) => item.id));
       const start = held.job.files.length;
@@ -146,6 +146,11 @@ export function createBackupJobs({ dataRoot, parts, saveBackup, resolvePublic, a
       };
       if (settings !== undefined) { if (!ticked("chatInterface")) fail("MIRA_BACKUP_INPUT"); await stage("chat-settings.json", JSON.stringify(withoutSecrets(settings))); if (!isSettingsFile(settings)) fail("MIRA_BACKUP_INPUT"); }
       if (interfacePreferences !== undefined) { if (!ticked("interface") || !plain(interfacePreferences)) fail("MIRA_BACKUP_INPUT"); await stage("interface.json", JSON.stringify(interfacePreferences)); }
+      if (reports !== undefined) {
+        if (!plain(reports) || held.settings.has("reports")) fail("MIRA_BACKUP_INPUT");
+        held.settings.add("reports");
+        await stage("reports.json", JSON.stringify(reports));
+      }
       return { staged: held.job.files.length - start };
   }
 
@@ -176,7 +181,9 @@ export function createBackupJobs({ dataRoot, parts, saveBackup, resolvePublic, a
           check();
         } catch (error) { await cleanup.run(job.id, () => job.remove()); throw error; }
         jobs.set(job.id, { job, controller, chosen, ids: new Set(), settings: new Set(), chats: 0, archive: null });
-        return { jobId: job.id };
+        // Use the actual owner projections, not whatever the current page happened to display.
+        const documentIds=[...captures.values()].flatMap(part=>part.documentIds??[]);
+        return { jobId: job.id, documentIds };
       }, requestSignal, id);
     },
     // One batch of the browser's chosen chats, and its settings, staged into the job.

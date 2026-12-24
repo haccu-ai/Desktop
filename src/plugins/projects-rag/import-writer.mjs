@@ -109,8 +109,8 @@ export function createImportWriter({ catalog, sources }) {
     removeProjects(kind, id, projectIds, jobId) { return catalog.removeProjects(kind, id, projectIds, jobId); },
     // A merge can skip a prior job's numbered copy, but must not adopt
     // it into this job's ledger. A matching body alone proves nothing.
-    hasDocument(ownerKind, ownerId, name, contentHash, typedMemory = null, backup) {
-      return catalog.snapshot().sources.some(row => {
+    matchingDocument(ownerKind, ownerId, name, contentHash, typedMemory = null, backup) {
+      return catalog.snapshot().sources.find(row => {
         if (row.ownerKind !== ownerKind || row.ownerId !== ownerId || row.contentHash !== contentHash ||
             (row.typedMemory ?? null) !== typedMemory) return false;
         if (row.name === name) return true;

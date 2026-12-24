@@ -11,6 +11,7 @@ import { buildPreview } from "./scan.mjs";
 import { assemble, published, completedWrites, expectedWrites, BATCH, checkPageChoices, commitPlacement, recoveryKey, commitFingerprint, resumeProjects, serveBatch, metadataPages, selectionBody } from "./transfer.mjs";
 import { buildReport } from "./report.mjs";
 import { createUndo, undoAccess } from "./undo.mjs";
+import { reportLinks } from "./backup/report-links.mjs";
 import { createBackupJobs } from "./backup/jobs.mjs";
 import { checkRestore, recordRestore, restoreSettings, restoreSessions } from "./backup/restore.mjs";
 import { downloadsFor } from "./adapters/claude-export.mjs";
@@ -255,9 +256,10 @@ export function createChatImport({ dataRoot, projects, adapters, ...context }) {
         // The window's own settings, which the browser applies at once (O28, D16).
         const browser = (id) => picked.some((choice) => choice.part === "browser" && choice.id === id && choice.action === "overwrite");
         const settings = browser("chatInterface") ? backup?.settings ?? mine.held.settingsFile : null;
+        const reports = backup?.reports ? reportLinks(backup.reports,restored,made.transfer) : null;
         const preferences = browser("interface") ? backup?.preferences ?? null : null;
         const { imported: progress } = buildReport({ held:mine.held, transfer:made.transfer, entry:ledger.job(ledgerId), restore:mine.restore });
-        return { ...made.response, progress, ...(settings || preferences ? { restoreSettings: { settings, preferences, ...(resume ? {resume} : {}) } } : {}) };
+        return { ...made.response, progress, ...(settings || preferences || reports ? { restoreSettings: { settings, preferences, ...(reports ? {reports} : {}), ...(resume ? {resume} : {}) } } : {}) };
       } catch (error) {
         try {
           // A lost owner reply can precede its ledger record. Preserve the job for reconciliation.

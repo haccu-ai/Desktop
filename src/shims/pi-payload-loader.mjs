@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 // wildcard package prefix and no private dist import may enter this set.
 const publicSpecifiers = new Set([
   "@earendil-works/pi-tui",
+  "marked",
   "openai",
   "@anthropic-ai/sdk",
   "@earendil-works/pi-ai",

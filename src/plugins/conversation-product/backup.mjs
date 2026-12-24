@@ -192,7 +192,13 @@ export function createConversationBackup({ dataRoot, readImportRecovery, publish
             const stage = join(dataRoot, "chat-import", "replaced", context.jobId, "conversation-product", hashOf(relative) + ".link");
             // An explicit overwrite can select the live history over a
             // conflicting queued replacement or removal of this slot.
-            if (current === hashOf(bytes) && (action === "new" || (await store.version(relative, current)).next === current)) {
+            const identical = current === hashOf(bytes);
+            const next = identical && (await store.version(relative, current)).next;
+            // Undo leaves the session live until restart. A new import of
+            // those exact bytes must supersede that removal, but only once
+            // its own ledger job finishes. Never claim an unrelated live file.
+            const adoptRemoval = action === "new" && next === "ABSENT";
+            if (identical && !adoptRemoval && (action === "new" || next === current)) {
               const staged = await lstat(stage).catch(error => { if (error.code !== "ENOENT") throw error; });
               if (action === "new" && staged) {
                 const linked = await lstat(join(dataRoot, relative));
@@ -203,8 +209,9 @@ export function createConversationBackup({ dataRoot, readImportRecovery, publish
               }
               continue;
             }
-            if (action === "new" && (current !== "ABSENT" || live?.occupied(conversationId, persona))) continue;
-            const expected = await store.keep(context.jobId, relative, bytes, signal, current, action === "overwrite" && context.gated, context.beforeIndex);
+            if (action === "new" && !adoptRemoval && (current !== "ABSENT" || live?.occupied(conversationId, persona))) continue;
+            const expected = await store.keep(context.jobId, relative, bytes, signal, current,
+              (action === "overwrite" || adoptRemoval) && context.gated, context.beforeIndex, { adoptRemoval });
             if (action === "new" && expected === "ABSENT") {
               await mkdir(directory, { recursive: true, mode: 0o700 });
               // A hard link in the original's job directory witnesses publication
@@ -216,7 +223,7 @@ export function createConversationBackup({ dataRoot, readImportRecovery, publish
               await syncDirectory(directory);
               links.push(stage);
               written.push({ kind: "chats", id: conversationId, relative });
-            } else if (action === "overwrite") {
+            } else if (action === "overwrite" || adoptRemoval) {
               await store.setAside(context.jobId, relative, bytes, expected, signal, context.gated);
               out.setAside.push({ kind: "chats", id: conversationId, relative });
             }

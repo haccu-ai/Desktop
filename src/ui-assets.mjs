@@ -158,6 +158,7 @@ export const UI_MODULE_NAMES = Object.freeze([
   "vendor-dom.js",
   "role-manager.js",
   "chat-import-store.js",
+  "report-portability.js",
   "chat-import-select.js",
   "chat-import-rows.js",
   "chat-import-panels.js",

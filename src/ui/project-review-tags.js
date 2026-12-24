@@ -113,7 +113,11 @@ export async function showProjectTags({initialTag, host, signal, items, visitIte
   const matchRow = document.createElement("div"); matchRow.className = "mira-stack mira-stack--flow local-ui-review-match";
   matchRow.append(matchCaption, radioLabel(matchAllChoice, "All"), radioLabel(matchAnyChoice, "Any"));
 
-  const {includeLabel,enabled:includeNotes,syncInclude} = buildNotesFilter(change);
+  const {includeLabel,enabled:includeNotes,syncInclude} = buildNotesFilter(()=>{
+    // Notes are local. Keep document hits and let sync prune only cards that disappear.
+    confirmHost.replaceChildren();
+    renderCurrent();
+  });
   const total = buildStatus({tone:"muted", tag:"span", collapse:true});
   const selection = document.createElement("div"); selection.className = "mira-stack mira-stack--flow";
   selection.append(matchRow, total);

@@ -11398,5 +11398,41 @@
         "6f6d6b631fc4ebce30b46ad371eb0a345024e08d735b6e941eb9fbfecdd97671"
       ]
     }
+  },
+  "reportPortability737to740": {
+    "files": {
+      "src/ui-assets.mjs": [
+        "6f19d906855f557c7c1c8dd8a7104f96faf75a6bd5d6f94b7b3e7588529106fd",
+        "72d5aa796ad075d59cb2490bf12e182b32ad2c63e692550bf16dd44520a984ff"
+      ],
+      "src/ui/chat-import-backup.js": [
+        "faece85dde366163b6f39f7f98b04d2f0b71a85a57a2307b2c8540de4bb81a10",
+        "dc395f5e029fc0ce1db348f18567315390b4d85fd035b18b7f32ee5c5bec47c4"
+      ],
+      "src/ui/chat-import-store.js": [
+        "6e89ff000bebbe36b4fdc8e1ac01782021ed6f6e794826ab22ae214045e93a98",
+        "899dc3de89dfea8c7e1f4fbcc9538cbe96d03bf5ffc96cb3344f14e917ce4153"
+      ],
+      "src/ui/exports.js": [
+        "70c6616a10dd659772150030659bbaffce4719831e0c90f34caa9a64400441af",
+        "3e9d2cee43fe80ae5196c579bc945b3135dd6f51f4d33f3f5be3ac0f67c30753"
+      ],
+      "src/ui/project-review-tags.js": [
+        "59aab4bd152d2ee51b6e7135d5937cfc9fe1bb197cff5847cd1efa4bef9d6120",
+        "0c6f8315c49f549c9df43b9869c64225d5bdacf4235fcc388a643ebd0e223146"
+      ],
+      "src/ui/report-portability.js": [
+        null,
+        "a7025d579f74ec59afd1d790cc1224845a3e666e08e330518c52d9241d579486"
+      ],
+      "src/ui/report-version.js": [
+        "3a88eb6d8bc7f30c593becdd789bfece1edbd966eeeafea115802f00728b9cba",
+        "390a2b4f3b75d92a9f281132f19f7cba91be400ab5c4184ba27ed2cc05e98bb8"
+      ],
+      "src/ui/report-workflow.js": [
+        "c9b6b8c87487b2e4250ba2e9f1a0ca410c96c955ad0e932854f739125c9ae131",
+        "1a538e2b127b9c2772792c3607f0613ea3933321aec7498964f4f9d2360beeb3"
+      ]
+    }
   }
 }

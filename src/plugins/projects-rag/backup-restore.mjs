@@ -34,7 +34,7 @@ const personaFields = (row, targets = []) => ({ title: row.title, instructions: 
 
 export function createBackupRestore({ writer, index, documentBytes, readLocalTargets = () => [] }) {
   if (!writer || !index) fail("MIRA_BACKUP_PART_INVALID");
-  const alreadyPresent = (ownerId, doc) => writer.hasDocument(doc.ownerKind, ownerId, doc.name, doc.contentHash,
+  const alreadyPresent = (ownerId, doc) => writer.matchingDocument(doc.ownerKind, ownerId, doc.name, doc.contentHash,
     doc.typedMemory, { sourceId: `backup:source:${doc.id}`, format: doc.format });
   const nameOf = (kind, row) => (kind === "personas" ? row.title : row.name);
 
@@ -76,7 +76,8 @@ export function createBackupRestore({ writer, index, documentBytes, readLocalTar
       const actionOf = (kind, id) => chosen.get(`${UI_KIND[kind]}:${id}`)?.action ?? null;
       const origin = (what, id) => ({ app: "mira", sourceId: `backup:${what}:${id}`, jobId: context.jobId });
       const maps = { projects: {}, portfolios: {}, libraries: {}, personas: {} };
-      const merged = new Set();
+      const merged = new Set(), paths=[];
+      const bindPath = (doc,record) => paths.push([`mira-source:${doc.id}:${doc.revision}`,`mira-source:${record.id}:${record.revision}`]);
 
       // Only a persona selected for restore can supply a restored chat's binding.
       for (const row of backup.personas) {
@@ -136,7 +137,10 @@ export function createBackupRestore({ writer, index, documentBytes, readLocalTar
           if (Array.isArray(named) && !named.includes(doc.id)) continue;
           const prior = writer.findSourceByOrigin(origin("source", doc.id), doc.ownerKind, owner);
           if (prior && (prior.revision !== 1 || prior.contentHash !== doc.contentHash)) continue;
-          if (!prior && merged.has(`${doc.ownerKind}:${owner}`) && alreadyPresent(owner, doc)) continue;
+          if (!prior && merged.has(`${doc.ownerKind}:${owner}`)) {
+            const existing=alreadyPresent(owner,doc);
+            if (existing) { bindPath(doc,existing); continue; }
+          }
           const blob = `data/projects-rag/blobs/${doc.contentHash}`;
           const body = source.has(blob) ? await source.buffer(blob) : null;
           if (!body || sha256(body) !== doc.contentHash) { made.notRestored.push({ name: doc.name, reason: "reason.damaged" }); continue; }
@@ -150,6 +154,7 @@ export function createBackupRestore({ writer, index, documentBytes, readLocalTar
           const { record } = await writer.publishSource({ ownerKind: doc.ownerKind, ownerId: owner, name: doc.name, body, format: doc.format,
             typedMemory: doc.typedMemory ?? null, originalCreatedAt: doc.createdAt, importOrigin: origin("source", doc.id) }, signal);
           if (await writes.get(record.id)) made.indices = (made.indices ?? 0) + 1;
+          bindPath(doc,record);
           made.sources.push({ typedMemory: record.typedMemory, ownerKind: record.ownerKind, ownerId: record.ownerId, name: record.name, id: record.id, revision: record.revision, contentHash: record.contentHash });
         }
       } finally { index.withdrawOffers(offered); }
@@ -166,7 +171,8 @@ export function createBackupRestore({ writer, index, documentBytes, readLocalTar
         }
         chats[chat] = { projectIds, personas };
       }
-      return { projectMap: maps.projects, chats, made };
+      const reportMaps = Object.fromEntries(Object.entries(maps).map(([kind,values])=>[kind,Object.entries(values)]));
+      return { projectMap: maps.projects, chats, made, reportMaps:{...reportMaps,paths} };
     },
   });
 }

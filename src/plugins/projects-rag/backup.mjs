@@ -103,6 +103,7 @@ export function createProjectsBackup({ root, catalog, writer, indexService, read
       const documents = new Map(selection.filter((item) => item.documents).map((item) => [`${item.kind}:${item.id}`, new Set(item.documents)]));
       const state = capture?.state ?? catalog.snapshot();
       const kept = cut(state, chosen, documents);
+      if (capture) capture.documentIds = kept.sources.map(row=>row.id);
       const anything = kept.sources.length || kept.projects.length > 1 || kept.libraries.length || kept.portfolios.length || kept.personas.length;
       const wantsIndex = chosen.has("indices:all");
       const changed = () => { throw Object.assign(new Error("MIRA_BACKUP_CHANGED"), { code: "MIRA_BACKUP_CHANGED" }); };
