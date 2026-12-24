@@ -71,8 +71,11 @@
         <File Id="WixSourceArchiveFile" Source="$(var.SourceDir)\wix3-3.14.1-wrapper-source.tar.gz" />
         <File Id="RuntimeModuleFile" Source="$(var.SourceDir)\DesktopWslRuntime.psm1" />
         <File Id="StorageMechanicsFile" Source="$(var.SourceDir)\DesktopRuntimeStorage.ps1" />
+        <File Id="UbuntuDownloadFile" Source="$(var.SourceDir)\DesktopRuntimeDependencies.ps1" />
+        <File Id="UbuntuResolverFile" Source="$(var.SourceDir)\ubuntu-dependencies.sh" />
         <File Id="RuntimePackageFile" Source="$(var.SourceDir)\DesktopRuntimePackage.ps1" />
         <File Id="OfflineAptFile" Source="$(var.SourceDir)\offline-apt.sh" />
+        <File Id="RuntimeReportsFile" Source="$(var.SourceDir)\DesktopRuntimeReports.ps1" />
         <File Id="MaintenanceTransportFile" Source="$(var.SourceDir)\DesktopRuntimeMaintenance.ps1" />
         <File Id="InstallRuntimeFile" Source="$(var.SourceDir)\Install-DesktopRuntime.ps1" />
         <File Id="EnableRuntimePrerequisitesFile" Source="$(var.SourceDir)\Enable-DesktopRuntimePrerequisites.ps1" />

@@ -3,13 +3,13 @@
   "generatedAt": "2026-12-17T00:00:00.000Z",
   "scope": "source-application",
   "generatedFrom": {
-    "catalogueSha256": "1cd90cf7bf4c84629e7e853bd6eed90b3b9d75321c3fd24a0c555628eeb0a654",
-    "productConfigSha256": "228b881e26d430d5ec0c76982df7ad0355bed0e3808e0a8ff6cb6f2770c23901",
+    "catalogueSha256": "e150c759692c731e594e9dcf6d1f47a750ce410e1e6627b9a8145df6f6d2bda2",
+    "productConfigSha256": "831724e07e7ac0fd567f28da79aef93dc9a0c29f20e71a4b4f2bb46870677b3a",
     "legalInputModuleSha256": "c7371e80fd6f0ae03f4a7ede56e60a9b57c95e7b2d8e2345a80ae6990b1429e2",
     "legalComponentsSha256": "9f332be9ed369bfafb3a04f4f815cd38b2277f9eafd0a08d470c49c95dc1748d",
     "noticeGeneratorSha256": "fb0ed45103dcdaace5e9f6836200a6b3b3f524b48dce34ffb61799c748945dea"
   },
-  "noticesSha256": "e3af4a558ac0add2e1700c9c0f274477e34197777b95b56629a427aaec457432",
+  "noticesSha256": "e9f967b75491638b606dd23305022eb82ad1398c30888c89256eb0e1fb088a57",
   "summary": {
     "components": 380,
     "declarationOnly": 8,
@@ -134,8 +134,8 @@
     },
     {
       "id": "llama",
-      "path": "vendor/manifests/llama-runtime-linux-x86_64-cuda/18c11a56113b6831703bfb1801137355b5ed347a138ae60209a920d478fde6aa.json",
-      "sha256": "eb06b4e277c09410d16fad11ca4cb3b462497345fc50c2823c6a8536fe81c64d"
+      "path": "vendor/manifests/llama-runtime-linux-x86_64-cuda/a4c36b566f661618bb382a738a16baee4b2ec16cccd5629b4f66d8d0cce222cf.json",
+      "sha256": "89b816e33b928d9d9a0f71ccd720ed0b54b26d9b58bdb2ccac0c015b7a6f05ba"
     },
     {
       "id": "downloader",
@@ -5521,14 +5521,14 @@
       "id": "llama:payload",
       "family": "llama",
       "name": "llama-runtime-linux-x86_64-cuda",
-      "version": "18c11a56113b6831703bfb1801137355b5ed347a138ae60209a920d478fde6aa",
+      "version": "a4c36b566f661618bb382a738a16baee4b2ec16cccd5629b4f66d8d0cce222cf",
       "scope": "bundled",
       "location": "payload",
       "license": "MIT AND BSD-3-Clause AND LicenseRef-NVIDIA-CUDA",
       "metadata": {
         "binding": "llama",
         "path": "bin/llama-server",
-        "sha256": "4a0cd9e1df33d19587c0e71b5f0268f9e72e3f42495318bc48bc2e5a1f104fe3"
+        "sha256": "21dc066959788886d5af1df1a03de1ea8827a09f12579479c8697f38254944db"
       },
       "evidence": "bundled_notice",
       "notices": [

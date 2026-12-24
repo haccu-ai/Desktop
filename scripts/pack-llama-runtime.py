@@ -27,6 +27,20 @@ def identity(value):
     return hashlib.sha256(encoded(value)).hexdigest()
 
 
+def payload_inputs(baseline):
+    # ggml discovers modules next to the executable. Never collect stray build outputs.
+    variants = ('x64 sse42 sandybridge ivybridge piledriver haswell skylakex cannonlake '
+                'cascadelake icelake cooperlake zen4 alderlake sapphirerapids').split()
+    for row in baseline['files']:
+        if row['path'] == 'lib/libggml-cpu.so.1':
+            for variant in variants:
+                yield dict(path=f'bin/libggml-cpu-{variant}.so', mode=row['mode'])
+        elif row['path'] == 'lib/libggml-cuda.so.1':
+            yield dict(path='bin/libggml-cuda.so', mode=row['mode'])
+        else:
+            yield row
+
+
 def produce(build, donor, output):
     baseline = json.loads((ROOT / 'vendor/manifests' / COMPONENT / (DONOR + '.json')).read_bytes())
     recipe = baseline['recipeIdentity'].copy()
@@ -45,7 +59,7 @@ def produce(build, donor, output):
     with TemporaryDirectory(dir=output) as scratch:
         stage = Path(scratch) / 'payload'
         files = []
-        for old in baseline['files']:
+        for old in payload_inputs(baseline):
             name = old['path']
             if name.startswith('bin/'):
                 source = build / name

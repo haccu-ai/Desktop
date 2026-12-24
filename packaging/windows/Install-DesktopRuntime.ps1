@@ -5,7 +5,8 @@ param(
     [string]$PackageRelease = "",
     [string]$ResultPath = "",
     [string]$ProgressPath = "",
-    [string]$OfflineRoot = ""
+    [string]$OfflineRoot = "",
+    [string]$WorkerId = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -13,12 +14,7 @@ Set-StrictMode -Version 3.0
 $utf8NoBom = [Text.UTF8Encoding]::new($false)
 $scriptRoot = $PSScriptRoot
 
-function Write-Result {
-    param([Parameter(Mandatory = $true)][object]$Value)
-    $parent = Split-Path -Parent $ResultPath
-    if (-not [string]::IsNullOrWhiteSpace($parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
-    [IO.File]::WriteAllText($ResultPath, (($Value | ConvertTo-Json -Depth 16) + "`n"), $utf8NoBom)
-}
+. (Join-Path $PSScriptRoot 'DesktopRuntimeReports.ps1')
 
 function Resolve-SinglePackage {
     param([Parameter(Mandatory = $true)][string]$Directory)
@@ -33,6 +29,7 @@ if ([string]::IsNullOrWhiteSpace($ResultPath)) { $ResultPath = Join-Path $Instal
 
 $result = [ordered]@{
     schema_version = 1
+    worker_id = $WorkerId
     status = "fail"
     failure_code = $null
     detail = $null
@@ -46,6 +43,7 @@ $result = [ordered]@{
 
 function Invoke-GuardedInstall {
 try {
+    Write-DesktopCheckpoint $result $ResultPath 'preflight'
     $configuration = Get-DesktopRuntimeConfiguration
     $OfflineRoot = Resolve-DesktopRuntimeOfflineRoot -Configuration $configuration -OfflineRoot $OfflineRoot
     $preflight = Invoke-DesktopRuntimePreflight -InstallationRoot $InstallationRoot -SetupProbe:([bool]$ProgressPath) -ProgressPath $ProgressPath
@@ -66,6 +64,7 @@ try {
     }
     if ([string]::IsNullOrWhiteSpace($installationId)) { $installationId = [Guid]::NewGuid().ToString("D") }
 
+    Write-DesktopCheckpoint $result $ResultPath 'package_verification'
     if ([string]::IsNullOrWhiteSpace($PackagePath)) {
         $PackagePath = Resolve-SinglePackage -Directory (Join-Path $scriptRoot "payload\linux")
     }
@@ -85,7 +84,10 @@ try {
         throw "windows_wsl_package_manifest_mismatch: The Linux package does not match its verified manifest"
     }
     $result.package.sha256 = $packageSha256
+    $result.package['file'] = $packageItem.Name
+    if ($packageManifest.PSObject.Properties["version"]) { $result.package["version"] = $packageManifest.version }
 
+    Write-DesktopCheckpoint $result $ResultPath 'ubuntu_import'
     if ($ProgressPath) { [IO.File]::WriteAllText($ProgressPath, "preparingUbuntu") }
     $attemptFile = Join-Path $InstallationRoot 'setup-attempt.json'
     $attempt = $null
@@ -125,9 +127,15 @@ try {
 
     if ($ProgressPath) { [IO.File]::WriteAllText($ProgressPath, "installingApp") }
     if (!$result.import.created -and (Test-Path -LiteralPath $statePath -PathType Leaf)) {
+        Write-DesktopCheckpoint $result $ResultPath 'stop_existing_runtime'
         Stop-DesktopRuntimeForUpdate $InstallationRoot
     }
-    $install = Install-DesktopRuntimePackage -ProgressPath $ProgressPath `
+    Write-DesktopCheckpoint $result $ResultPath 'stage_package'
+    $publish = ${function:Write-DesktopCheckpoint}
+    $document = $result
+    $reportPath = $ResultPath
+    $checkpoint = { param($Step) & $publish $document $reportPath $Step }.GetNewClosure()
+    $install = Install-DesktopRuntimePackage -Checkpoint $checkpoint -ProgressPath $ProgressPath `
         -PackagePath $PackagePath -OfflineRoot $OfflineRoot `
         -ExpectedSha256 $packageSha256 `
         -StatePath $statePath `
@@ -137,6 +145,7 @@ try {
     if ($install.status -ne "pass") { throw "$($install.failure_code): $($install.detail)" }
 
     if ($ProgressPath) { [IO.File]::WriteAllText($ProgressPath, "finishing") }
+    Write-DesktopCheckpoint $result $ResultPath 'write_installation'
     $state = [ordered]@{
         schema_version = 1
         installation_id = $import.installation_id
@@ -154,6 +163,9 @@ try {
     $result.detail = "The private WSL2 application runtime is ready"
 } catch {
     $result.detail = $_.Exception.Message
+    if ($null -ne (Get-Command Protect-DesktopRuntimeLogText -ErrorAction SilentlyContinue)) {
+        $result.detail = Protect-DesktopRuntimeLogText $result.detail
+    }
     if ($result.detail -match '^([a-z0-9_]+):') { $result.failure_code = $Matches[1] }
     else { $result.failure_code = "windows_wsl_install_failed" }
     if ($result.failure_code -match '^(wsl_missing|wsl_update_required|wsl_reboot_required|wsl2_virtualization_unavailable)$') {
@@ -161,7 +173,7 @@ try {
     }
 }
 
-Write-Result ([pscustomobject]$result)
+Write-DesktopCheckpoint $result $ResultPath 'install_result' -Final
 if ($result.status -eq "pass") { exit 0 }
 if ($result.status -eq "blocked") { exit 2 }
 exit 1
@@ -172,6 +184,7 @@ Import-Module -Name $ModulePath -Force
 $operation = Enter-DesktopRuntimeOperation Install
 try {
     $InstallationRoot = Get-DesktopRuntimeStorageRoot $InstallationRoot
+    Initialize-DesktopReports $InstallationRoot
     Invoke-GuardedInstall
 } finally {
     Exit-DesktopRuntimeOperation $operation

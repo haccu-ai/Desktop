@@ -640,6 +640,7 @@
     "stages": {
       "checkingWindows": "Checking Windows components…",
       "checkingExisting": "Checking for an existing installation…",
+      "downloadingComponents": "Downloading required components…",
       "downloadingUbuntu": "Downloading WSL2 runtime…",
       "verifyingUbuntu": "Verifying WSL2 runtime…",
       "unpackingUbuntu": "Unpacking WSL2 runtime…",
@@ -655,6 +656,7 @@
       "installingApp": "Updating components. This can take a few minutes.",
       "finishing": "Finishing installation…"
     },
+    "downloadFailed": "Windows couldn’t download the required components. Check your internet connection, then choose Retry setup.",
     "spaceNeeded": "Free up space on the installation drive, then choose Retry setup.",
     "permissionNeeded": "Choose Retry setup and allow Windows to make changes when asked.",
     "removeFailed": "Setup could not finish removing the incomplete installation.",

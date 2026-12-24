@@ -17,6 +17,7 @@ function Install-DesktopRuntimePackage {
         [Parameter(Mandatory = $true)][string]$StatePath,
         [scriptblock]$CommandRunner = $null,
         [string]$ProgressPath = "",
+        [scriptblock]$Checkpoint,
         [string]$OfflineRoot = ""
     )
 
@@ -90,18 +91,13 @@ retry_apt() {
 
 echo '::apt_install'
 offline_root=__OFFLINE_ROOT__
-empty_sources=$(mktemp -d)
-trap 'rm -rf -- "$empty_sources"' EXIT
-touch "$empty_sources/empty.list"
-local_only=(-o "Dir::Etc::sourcelist=$empty_sources/empty.list" -o "Dir::Etc::sourceparts=$empty_sources" -o "Dir::State::lists=$empty_sources" -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache=)
-if apt-get "${local_only[@]}" -s --no-remove install --reinstall --no-install-recommends "$package_path" >/dev/null 2>&1; then
-  retry_apt apt-get "${local_only[@]}" --no-remove install -y --reinstall --no-install-recommends "$package_path"
-elif [ -n "$offline_root" ]; then
+source "${package_path%/*}/dependencies.sh"
+if [[ -f "$package_stage/verified" ]]; then
+  retry_apt apt-get "${mirror_options[@]}" install -y "${install_options[@]}" "$package_path"
+elif [[ -n "$offline_root" ]] && ! apt-get "${local_only[@]}" -s install "${install_options[@]}" "$package_path" >/dev/null 2>&1; then
   __OFFLINE_INSTALL__
 else
-  echo '::apt_update'
-  retry_apt apt-get update
-  retry_apt apt-get install -y --reinstall --no-install-recommends "$package_path"
+  retry_apt apt-get "${local_only[@]}" install -y "${install_options[@]}" "$package_path"
 fi
 echo '::runtime_user'
 if ! id -u "$runtime_user" >/dev/null 2>&1; then
@@ -174,18 +170,43 @@ cmp "$expected_root/release-files.json" "$package_root/release-files.json"
     $payload = ConvertTo-DesktopRuntimeShellPayloadBase64 -ScriptText $installScript
     # Extract only the selected package's admission owner, Node and supervisor.
     # No vendor payload/model/native build; even first install uses the same lease.
+    $resolver = ConvertTo-DesktopRuntimeShellPayloadBase64 (Get-Content -Raw -LiteralPath (Join-Path $script:DesktopRuntimeModuleRoot 'ubuntu-dependencies.sh'))
+    # Acknowledge the last private inbox BEFORE allowing stage creation to
+    # replace its identity. Even repeated interrupted attempts can retry this.
+    $prior = Invoke-DesktopRuntimeWslCommand -Arguments @('-d',$configuration.distroId,'-u','root','--','bash','-c','if test -f /root/.haccu-preparing; then cat /root/.haccu-preparing; fi') -CommandRunner $CommandRunner
+    if ($prior.exit_code -ne 0) { throw 'windows_maintenance_stage_invalid: Cannot check pending preparation' }
+    foreach ($line in $prior.stdout) {
+        if ($line -cmatch '^/tmp/mira-package[.][a-zA-Z0-9]{8}$') { Remove-DesktopUbuntuInbox $line }
+    }
     $stageScript = @'
 set -euo pipefail
+# The Windows Install mutex serializes callers; flock also excludes a
+# surviving guest preparation. Never sweep /tmp or touch an admitted writer.
+pending=/root/.haccu-preparing
+exec 9>/root/.haccu-preparation-lock
+flock -w 60 9
+if [[ -f $pending ]]; then
+  read -r old < "$pending"
+  [[ $old =~ ^/tmp/mira-package[.][a-zA-Z0-9]{8}$ ]]
+  if [[ -d $old && ! -L $old && $(stat -c %u "$old") == 0 && -f $old/.preparing ]]; then
+    rm -rf -- "$old"
+  fi
+fi
 stage=$(mktemp -d /tmp/mira-package.XXXXXXXX)
+touch "$stage/.preparing"
+echo "$stage" > "$pending.new"
+mv "$pending.new" "$pending"
 trap 'rc=$?; if [ "$rc" -ne 0 ]; then rm -rf -- "$stage"; fi' EXIT
 printf '%s' '__PAYLOAD__' | base64 -d > "$stage/install.sh"
+printf '%s' '__RESOLVER__' | base64 -d > "$stage/dependencies.sh"
 # Freeze the exact hash-verified input before MSI/source paths can be replaced.
 cp -- __PACKAGE__ "$stage/package.deb"
 if ! printf '%s  %s\n' '__SHA__' "$stage/package.deb" | sha256sum --check --status; then echo 'Package bytes changed after verification' >&2; exit 79; fi
 dpkg-deb --fsys-tarfile "$stage/package.deb" | tar -x -f - -C "$stage" --wildcards -- '.__ROOT__/release-files.json' '.__ROOT__/node/bin/node' '.__ROOT__/src/*' '.__ROOT__/config/distribution/windows-browser.json' '.__ROOT__/build/phase2-supervisor/bin/mira-process-supervisor'
+bash "$stage/dependencies.sh" check
 printf '%s\n' "$stage"
 '@
-    $stageScript=$stageScript.Replace('__ROOT__',$configuration.packageRoot).Replace('__PAYLOAD__',$payload).Replace('__PACKAGE__',$quotedPackagePath).Replace('__SHA__',$ExpectedSha256)
+    $stageScript=$stageScript.Replace('__RESOLVER__',$resolver).Replace('__ROOT__',$configuration.packageRoot).Replace('__PAYLOAD__',$payload).Replace('__PACKAGE__',$quotedPackagePath).Replace('__SHA__',$ExpectedSha256)
     $stagePayload=ConvertTo-DesktopRuntimeShellPayloadBase64 $stageScript
     $write=Invoke-DesktopRuntimeWslCommand -Arguments @('-d',$configuration.distroId,'-u','root','--','bash','-lc',"printf '%s' '$stagePayload' | base64 -d | bash") -CommandRunner $CommandRunner
     if ($write.exit_code -ne 0) {
@@ -197,12 +218,32 @@ printf '%s\n' "$stage"
     }
     $stage=(@($write.stdout) | Where-Object { $_ -match '^/tmp/mira-package[.][a-zA-Z0-9]{8}$' } | Select-Object -Last 1)
     if ([string]::IsNullOrWhiteSpace($stage)) { throw 'windows_maintenance_stage_invalid: No owned staging directory was returned' }
-    # One Linux owner holds admission and supervises the actual installer child.
-    # Parent disconnect cannot drop a lease around a surviving sibling apt job.
-    $recoveryRoot = ConvertTo-DesktopRuntimeLinuxPath (Split-Path -Parent $StatePath)
-    $systemPowerShell = ConvertTo-DesktopRuntimeLinuxPath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe')
-    $installArgs = @('-d',$configuration.distroId,'-u','root','--','env',"MIRA_WINDOWS_BROWSER_DATA_ROOT=$recoveryRoot","MIRA_SEARCH_RECOVERY_POWERSHELL=$systemPowerShell","$stage$($configuration.packageRoot)/node/bin/node","$stage$($configuration.packageRoot)/src/shims/desktop-maintenance.mjs",$configuration.dataRoot,"$stage$($configuration.packageRoot)",'--install')
-    if ($ProgressPath) { [IO.File]::WriteAllText($ProgressPath,"installingDesktop") }
+    # Only the private stage exists here. No mutating installer or owner is
+    # running; on fetch failure it is safe to discard this exact stage.
+    $fetch = !$OfflineRoot -and 'MIRA_DEPENDENCIES_REQUIRED' -cin @($write.stdout)
+    try {
+        if ($fetch) {
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $InstallLogPath))
+            [IO.File]::WriteAllText($InstallLogPath,"::windows_dependencies`n")
+            if ($Checkpoint) { & $Checkpoint 'download_dependencies' }
+            Initialize-DesktopUbuntuDependencies $stage $configuration.distroId $ProgressPath $InstallLogPath $CommandRunner
+        }
+        # One Linux owner holds admission and supervises the actual installer child.
+        # Parent disconnect cannot drop a lease around a surviving sibling apt job.
+        $recoveryRoot = ConvertTo-DesktopRuntimeLinuxPath (Split-Path -Parent $StatePath)
+        $systemPowerShell = ConvertTo-DesktopRuntimeLinuxPath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe')
+        $installArgs = @('-d',$configuration.distroId,'-u','root','--','env',"MIRA_WINDOWS_BROWSER_DATA_ROOT=$recoveryRoot","MIRA_SEARCH_RECOVERY_POWERSHELL=$systemPowerShell","$stage$($configuration.packageRoot)/node/bin/node","$stage$($configuration.packageRoot)/src/shims/desktop-maintenance.mjs",$configuration.dataRoot,"$stage$($configuration.packageRoot)",'--install')
+        if ($ProgressPath) { [IO.File]::WriteAllText($ProgressPath,"installingDesktop") }
+        if ($Checkpoint) { & $Checkpoint 'install_package' }
+        $admit = Invoke-DesktopRuntimeWslCommand -Arguments @('-d',$configuration.distroId,'-u','root','--','bash',"$stage/dependencies.sh",'admit') -CommandRunner $CommandRunner
+        if ($admit.exit_code -ne 0) { throw 'windows_maintenance_stage_invalid: Could not hand off verified stage' }
+    } catch {
+        $reason = $_.Exception.Message
+        $clean = Invoke-DesktopRuntimeWslCommand -Arguments @('-d',$configuration.distroId,'-u','root','--','rm','-rf','--',$stage) -CommandRunner $CommandRunner
+        if ($clean.exit_code -ne 0) { throw 'windows_maintenance_stage_cleanup_failed: Owned installer stage retained' }
+        if ($reason -notmatch '^windows_dependency_[a-z_]+$') { throw }
+        return [pscustomobject]@{ status='fail'; failure_code=$reason; detail='Ubuntu dependency preparation failed'; log_path=$InstallLogPath }
+    }
     $install=Invoke-DesktopRuntimeWslCommand -Arguments $installArgs -CommandRunner $CommandRunner
     if ($install.exit_code -eq 3 -and ((@($install.stderr) -contains 'MIRA_INCARNATION_LIVE') -or (@($install.stderr) -contains 'MIRA_CONTAINMENT_CLEANUP_DEBT'))) {
         $profile = Join-Path (Split-Path -Parent $StatePath) 'edge-profile'
@@ -226,7 +267,8 @@ printf '%s\n' "$stage"
     $logParent = Split-Path -Parent $InstallLogPath
     if (-not [string]::IsNullOrWhiteSpace($logParent)) { New-Item -ItemType Directory -Path $logParent -Force | Out-Null }
     $logText = ((@($write.stdout) + @($write.stderr) + @($install.stdout) + @($install.stderr)) -join "`n") + "`n"
-    [IO.File]::WriteAllText($InstallLogPath, (Protect-DesktopRuntimeLogText $logText), [Text.UTF8Encoding]::new($false))
+    if ($fetch) { [IO.File]::AppendAllText($InstallLogPath, (Protect-DesktopRuntimeLogText $logText)) }
+    else { [IO.File]::WriteAllText($InstallLogPath, (Protect-DesktopRuntimeLogText $logText), [Text.UTF8Encoding]::new($false)) }
     if ($install.exit_code -ne 0) {
         if (@($install.stderr) -contains 'MIRA_INCARNATION_LIVE') {
             return [pscustomobject]@{ status="fail"; failure_code="windows_application_running"; detail="HACCU Desktop is running"; log_path=$InstallLogPath }

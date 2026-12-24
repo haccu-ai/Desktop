@@ -19,12 +19,15 @@ $launchScript = Join-Path $PSScriptRoot "Launch-DesktopRuntime.ps1"
 Import-Module (Join-Path $PSScriptRoot "DesktopWslRuntime.psm1") -Force
 
 . (Join-Path $PSScriptRoot 'SetupRecovery.ps1')
+. (Join-Path $PSScriptRoot 'DesktopRuntimeReports.ps1')
 # Serialize preparation, retries and removal across app launches.
 try { $setupLock = @{ held = Enter-DesktopRuntimeOperation Setup } }
 catch { if ($_.Exception.Message -eq 'windows_application_running') { exit }; throw }
 try {
     $storage = Initialize-SetupStorage -InstallationRoot $InstallationRoot
     $InstallationRoot = $storage.root
+    Initialize-DesktopReports $InstallationRoot
+    $stageLog = Join-Path $InstallationRoot 'logs\windows-setup-stages.json'
     $setupProduct = $storage.product
     $attempt = $storage.attempt
 } catch {
@@ -40,6 +43,7 @@ function Get-SetupCopy {
 
 function Get-SetupFailureText($Report) {
     if ($Report) {
+        if ($Report.failure_code -eq 'windows_dependency_download_failed') { return Get-SetupCopy 'windowsSetup.downloadFailed' }
         if ($Report.failure_code -in 'wsl_probe_failed','wsl_probe_timeout') { return Get-SetupCopy 'windowsSetup.checkFailed' }
         if ($Report.failure_code -in 'windows_prerequisite_enable_failed','wsl_update_required','wsl_missing','wsl_features_disabled') {
             return Get-SetupCopy 'windowsSetup.componentFailed'
@@ -168,15 +172,12 @@ foreach ($button in $retry,$remove) {
     $form.Controls.Add($button)
 }
 $retry.Add_Click({
-    $stageState.stage = ""
     $retry.Visible = $remove.Visible = $close.Visible = $false
     $progress.Visible = $true
     $progress.Style = "Marquee"
     $title.Text = $preparingTitle
     $status.Text = Get-SetupCopy "windowsSetup.checking" @{ productName=$displayName }
-    $startInfo.EnvironmentVariables['HACCU_SETUP_WORKER_ID'] = [guid]::NewGuid().ToString('N')
-    [void]$process.Start()
-    $timer.Start()
+    Start-SetupWorker
 })
 $remove.Add_Click({
     if ([Windows.Forms.MessageBox]::Show($form,"Remove this incomplete installation? Existing data and shared Windows features will be kept.",
@@ -213,11 +214,15 @@ function Update-SetupProgress {
     if (!$stage -or !$Stages.PSObject.Properties[$stage]) { return }
     if ($State.stage -ne $stage) {
         $State.stage = $stage
+        Write-DesktopCheckpoint $State.report $stageLog $stage
         $State.bytes = -1
         $State.idle.Restart()
         $Bar.Style = "Marquee"
     }
     $text = $Stages.PSObject.Properties[$stage].Value
+    if ($stage -eq 'downloadingComponents' -and $parts.Count -eq 3 -and !$parts[2] -and $parts[1] -match '^[0-9]{1,10}$') {
+        $text += "`r`n{0:N1} MB" -f ([long]$parts[1] / 1000000)
+    }
     if ($stage -eq "downloadingUbuntu") {
         $received = 0L
         if ($parts.Count -gt 1 -and ($parts.Count -ne 3 -or $parts[2] -or ![long]::TryParse($parts[1],[ref]$received))) { return }
@@ -238,20 +243,19 @@ function Update-SetupProgress {
 
 $stageState = @{ stage=""; bytes=-1; operation=""; idle=[Diagnostics.Stopwatch]::new() }
 $archive = (Get-DesktopRuntimeConfiguration).rootfs
-$progressPath = [IO.Path]::GetTempFileName()
+$progressPath = $null
 $progressStages = (Get-DesktopRuntimeUiCopy).windowsSetup.stages
 $arguments = @(
     "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
     "-File", $prepareScript,
     "-InstallationRoot", $InstallationRoot,
     "-ResultPath", $resultPath,
-    "-ProgressPath", $progressPath, "-CompleteSetup"
+    "-CompleteSetup"
 )
 if ($attempt) { $arguments += @("-AttemptId",$attempt.id,"-AttemptProduct",$attempt.product) }
 if ($OfflineRoot) { $arguments += @("-OfflineRoot", $OfflineRoot) }
 $startInfo = [Diagnostics.ProcessStartInfo]::new()
 $startInfo.FileName = Join-Path $PSHOME "powershell.exe"
-$startInfo.Arguments = ConvertTo-DesktopRuntimeArgumentString $arguments
 $startInfo.UseShellExecute = $false
 $startInfo.CreateNoWindow = $true
 
@@ -314,7 +318,12 @@ $timer.Add_Tick({
     $progress.Value = if ($process.ExitCode -eq 0) { 100 } else { 0 }
     $report = Get-Content -LiteralPath $resultPath -Encoding UTF8 -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
     if ($report -and (!$report.PSObject.Properties['worker_id'] -or $report.worker_id -ne $startInfo.EnvironmentVariables['HACCU_SETUP_WORKER_ID'])) { $report = $null }
-    if ($process.ExitCode -eq 0) {
+    $expected = @{0='pass';1='fail';2='blocked';3='restart_required'}[$process.ExitCode]
+    if (!$expected -or !$report -or !$report.PSObject.Properties['status'] -or $report.status -ne $expected) { $report = $null }
+    $progressReport.status = if ($report) { $expected } else { 'interrupted' }
+    $progressReport['exit_code'] = $process.ExitCode
+    try { Write-DesktopCheckpoint $progressReport $stageLog 'worker_exit' -Final } catch { Write-Verbose 'Stage log unavailable' }
+    if ($progressReport.status -eq 'pass') {
         Clear-DesktopRuntimeResume
         $status.Text = Get-SetupCopy "windowsSetup.ready"
         if ($LaunchWhenReady) {
@@ -343,7 +352,7 @@ $timer.Add_Tick({
         }
         Release-SetupLock
         $form.Close()
-    } elseif ($process.ExitCode -eq 3) {
+    } elseif ($progressReport.status -eq 'restart_required') {
         try { $resume = Set-DesktopRuntimeResume } catch { $resume = $false }
         $title.Text = Get-SetupCopy "windowsSetup.restartRequired"
         $status.Text = if ($resume) { Get-SetupCopy "windowsSetup.restartDetail" } else { Get-SetupCopy "windowsSetup.restartManual" }
@@ -405,16 +414,14 @@ $form.Add_Shown({
         $pulseClock.Start()
         $headingPulse.Start()
     }
-    $startInfo.EnvironmentVariables['HACCU_SETUP_WORKER_ID'] = [guid]::NewGuid().ToString('N')
-    [void]$process.Start()
-    $timer.Start()
+    Start-SetupWorker
 })
 try {
     [void]$form.ShowDialog()
 } finally {
     Release-SetupLock
     $headingPulse.Dispose()
-    Remove-Item -LiteralPath $progressPath -ErrorAction SilentlyContinue
+    if ($progressPath) { Remove-Item -LiteralPath $progressPath -ErrorAction SilentlyContinue }
     if ($handoff.windowPath) { Remove-Item -LiteralPath $handoff.windowPath -ErrorAction SilentlyContinue }
     if ($handoff.process) { $handoff.process.Dispose() }
 }

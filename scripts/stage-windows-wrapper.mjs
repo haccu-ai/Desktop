@@ -27,7 +27,7 @@ try {
 } finally {
   await rm(scratch,{recursive:true,force:true});
 }
-const names=['DesktopWslRuntime.psm1','DesktopRuntimePackage.ps1','DesktopRuntimeStorage.ps1','DesktopRuntimeMaintenance.ps1','Enable-DesktopRuntimePrerequisites.ps1','Install-DesktopRuntime.ps1','Launch-DesktopRuntime.ps1','Remove-DesktopRuntimeData.ps1','Repair-DesktopRuntime.ps1','SetupRecovery.ps1','Prepare-DesktopRuntime.ps1','Setup-DesktopRuntime.ps1','runtime-config.json','Product.wxs','Mira.ico','MiraWizardBanner.bmp','MiraWizardDialog.bmp','build.ps1','verify-install.ps1','verify-wsl-module.ps1'];
+const names=['DesktopWslRuntime.psm1','DesktopRuntimePackage.ps1','DesktopRuntimeDependencies.ps1','ubuntu-dependencies.sh','DesktopRuntimeStorage.ps1','DesktopRuntimeMaintenance.ps1','DesktopRuntimeReports.ps1','Enable-DesktopRuntimePrerequisites.ps1','Install-DesktopRuntime.ps1','Launch-DesktopRuntime.ps1','Remove-DesktopRuntimeData.ps1','Repair-DesktopRuntime.ps1','SetupRecovery.ps1','Prepare-DesktopRuntime.ps1','Setup-DesktopRuntime.ps1','runtime-config.json','Product.wxs','Mira.ico','MiraWizardBanner.bmp','MiraWizardDialog.bmp','build.ps1','verify-install.ps1','verify-wsl-module.ps1'];
 for(const name of names)await cp(join(root,'packaging/windows',name),join(stage,name));
 await cp(join(root,'src/shims/windows-window-owner.ps1'),join(stage,'windows-window-owner.ps1'));
 names.push('windows-window-owner.ps1');

@@ -7,7 +7,6 @@ param(
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version 3.0
-$utf8NoBom = [Text.UTF8Encoding]::new($false)
 if ([string]::IsNullOrWhiteSpace($ModulePath)) { $ModulePath = Join-Path $PSScriptRoot "DesktopWslRuntime.psm1" }
 if ([string]::IsNullOrWhiteSpace($InstallationRoot)) { $InstallationRoot = Join-Path $PSScriptRoot "runtime" }
 if ([string]::IsNullOrWhiteSpace($LaunchLogPath)) { $LaunchLogPath = Join-Path $InstallationRoot "logs\windows-wsl-launch.json" }
@@ -23,17 +22,16 @@ $result = [ordered]@{
     shutdown = [ordered]@{ status="not_run"; detail=$null }
 }
 $linuxProcess = $null
+$script:launchTrace = $null
 $windowProcess = $null
 $runtime = $null
 $ownsDistro = $false
 $reconnectOnly = $false
 $configuration = $null
 
+. (Join-Path $PSScriptRoot 'DesktopRuntimeReports.ps1')
 function Write-LaunchResult {
-    if (!$storageChecked) { return }
-    $parent = Split-Path -Parent $LaunchLogPath
-    if (-not [string]::IsNullOrWhiteSpace($parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
-    [IO.File]::WriteAllText($LaunchLogPath, (([pscustomobject]$result | ConvertTo-Json -Depth 12) + "`n"), $utf8NoBom)
+    if ($storageChecked) { Write-DesktopCheckpoint $result $LaunchLogPath 'launch_result' -Final }
 }
 
 # The Linux entrypoint is the single-instance arbiter: with its lock held it only
@@ -49,9 +47,11 @@ function Start-DesktopLinuxApplication {
     $startInfo.Arguments = ConvertTo-DesktopRuntimeArgumentString $arguments
     $startInfo.UseShellExecute = $false
     $startInfo.CreateNoWindow = $true
+    $startInfo.RedirectStandardError = $true
     $process = [Diagnostics.Process]::new()
     $process.StartInfo = $startInfo
     [void]$process.Start()
+    $script:launchTrace = Start-DesktopLaunchTrace $process
     return $process
 }
 
@@ -59,6 +59,7 @@ function Start-DesktopLinuxApplication {
 function Wait-DesktopWslWindow($linux, [int]$Seconds) {
     $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
     do {
+        if ($linux -and $script:launchTrace -and $script:launchTrace.state.failure) { return $null }
         $window = $null
         try { $window = Get-DesktopWslWindow } catch {}
         if ($null -ne $window) { return $window }
@@ -263,7 +264,10 @@ try {
     $configuration = Get-DesktopRuntimeConfiguration
     $InstallationRoot = Get-DesktopRuntimeStorageRoot $InstallationRoot
     $packagedRuntime = Get-PackagedLinuxRuntimeState
-    $storageChecked = $null -ne $packagedRuntime.state
+    if ($null -ne $packagedRuntime.state) {
+        Initialize-DesktopReports $InstallationRoot
+        $storageChecked = $true
+    }
     if (-not $packagedRuntime.current) {
         $setupScript = Join-Path $PSScriptRoot "Setup-DesktopRuntime.ps1"
         $setupArguments = @(
@@ -287,6 +291,7 @@ try {
         Write-LaunchResult
         exit 0
     }
+    if ($storageChecked) { Write-DesktopCheckpoint $result $LaunchLogPath 'preflight' }
     $preflight = Invoke-DesktopRuntimePreflight -InstallationRoot $InstallationRoot -RequiredFreeBytes 0
     $result.preflight.status = $preflight.classification.status
     $result.preflight.detail = $preflight.classification.detail
@@ -307,6 +312,7 @@ try {
     $launchStartedUtc = [DateTime]::UtcNow.AddSeconds(-2)
     # Read only the current user's app preference. Missing key follows Windows' light default.
     $appsLight = Get-ItemPropertyValue -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction SilentlyContinue
+    if ($storageChecked) { Write-DesktopCheckpoint $result $LaunchLogPath 'linux_process' }
     $linuxProcess = Start-DesktopLinuxApplication @(
         "MIRA_WINDOWS_DARK=$(if ($null -ne $appsLight -and $appsLight -eq 0) { '1' } else { '0' })",
         "MIRA_WINDOWS_USER_HOME=$(ConvertTo-DesktopRuntimeLinuxPath $env:USERPROFILE)",
@@ -322,6 +328,7 @@ try {
     $running = $null
     $deadline = [DateTime]::UtcNow.AddSeconds(120)
     while ([DateTime]::UtcNow -lt $deadline) {
+        if ($script:launchTrace -and $script:launchTrace.state.failure) { throw 'windows_wsl_application_start_failed: Linux startup failed' }
         if ($linuxProcess.HasExited) {
             $running = Get-RunningApplicationRuntime
             if ($null -ne $running) {
@@ -345,8 +352,10 @@ try {
     $result.linux.status = "pass"
     $result.linux.detail = if ($reconnectOnly) { "Reusing the running Linux application" } else { "Linux application startup endpoint is ready" }
 
+    if ($storageChecked) { Write-DesktopCheckpoint $result $LaunchLogPath 'application_window' }
     $windowProcess = Wait-DesktopWslWindow $(if ($reconnectOnly) { $null } else { $linuxProcess }) $(if ($reconnectOnly) { 10 } else { 30 })
     Close-DesktopRuntimeStartupIndicator $indicator
+    if ($script:launchTrace -and $script:launchTrace.state.failure) { throw 'windows_wsl_application_start_failed: Linux startup failed' }
     $result.window.status = if ($null -ne $windowProcess) { "pass" } else { "not_observed" }
     $result.window.detail = if ($null -ne $windowProcess) { "WSLg application window observed" } else { "The WSLg application window was not observed" }
     if (!$windowProcess -and !$reconnectOnly -and $linuxProcess.HasExited) { throw "windows_wsl_application_start_failed: The Linux application stopped during startup" }
@@ -355,8 +364,12 @@ try {
     Write-LaunchResult
     if ($SetupWindowPath -and $null -ne $windowProcess) { [IO.File]::WriteAllText($SetupWindowPath, [string]$windowProcess.Id) }
 
-    if (-not $reconnectOnly) { $linuxProcess.WaitForExit() }
-    $result.detail = if ($reconnectOnly) { "Reconnected to the running application" } else { "Application closed cleanly" }
+    if (-not $reconnectOnly) {
+        while (!$linuxProcess.WaitForExit(500)) { Sync-DesktopLaunchFailure $script:launchTrace $result $LaunchLogPath }
+    }
+    if ($result.status -eq "pass") {
+        $result.detail = if ($reconnectOnly) { "Reconnected to the running application" } else { "Application closed cleanly" }
+    }
 } catch {
     $result.status = "fail"
     $result.detail = Protect-DesktopRuntimeLogText $_.Exception.Message
@@ -364,6 +377,7 @@ try {
     else { $result.failure_code = "windows_wsl_launch_failed" }
 } finally {
     Close-DesktopRuntimeStartupIndicator $indicator
+    Sync-DesktopLaunchFailure $script:launchTrace $result $LaunchLogPath
     $closingIndicator = $null
     if ($ownsDistro -and -not $reconnectOnly) {
         if ($null -ne $linuxProcess -and -not $linuxProcess.HasExited) { $closingIndicator = Show-DesktopRuntimeStartupIndicator -ShuttingDown }
@@ -401,6 +415,12 @@ try {
         $result.shutdown.status = "pass"
         $result.shutdown.detail = "The existing application remains owned by its original launch session"
     }
+    if ($script:launchTrace) {
+        try {
+            [void](Receive-DesktopLaunchTrace $script:launchTrace)
+            Sync-DesktopLaunchFailure $script:launchTrace $result $LaunchLogPath
+        } catch { Write-Verbose 'Linux launch diagnostic unavailable' }
+    }
     if (-not $duplicateLaunch) {
         try { Write-LaunchResult } finally {
             if ($launchGuard) { $launchGuard.Dispose() }
@@ -411,5 +431,5 @@ try {
 
 if ($result.status -eq "pass") { exit 0 }
 if ($SetupWindowPath -and $result.failure_code -eq "windows_wsl_application_start_failed" -and
-    $linuxProcess.ExitCode -eq 1) { exit 75 }
+    $linuxProcess -and $linuxProcess.HasExited -and $linuxProcess.ExitCode -eq 1) { exit 75 }
 exit 1

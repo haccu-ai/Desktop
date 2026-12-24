@@ -532,7 +532,7 @@ function Import-DesktopRuntimeDistribution {
         $downloaded = $archive.downloaded
     }
     if ($ProgressPath) { [IO.File]::WriteAllText($ProgressPath,"unpackingUbuntu") }
-    $import=Invoke-DesktopRuntimeWslCommand -Arguments @("--import",$configuration.distroId,$full,$RootfsPath,"--version","2") -CommandRunner $CommandRunner
+    $import=Invoke-DesktopUbuntuImport -Arguments @("--import",$configuration.distroId,$full,$RootfsPath,"--version","2") -CommandRunner $CommandRunner
     if($import.exit_code -ne 0){ return [pscustomobject]@{status="fail";failure_code="wsl_import_failed";detail=((@($import.stdout)+@($import.stderr))-join " ")} }
     if ($OnImported) { & $OnImported }
     $marker=New-DesktopRuntimeOwnershipMarker -RootfsSha256 $verified.sha256 -PackageRelease $PackageRelease -InstallationId $InstallationId -InstallationRoot $full
@@ -543,6 +543,7 @@ function Import-DesktopRuntimeDistribution {
     return [pscustomobject]@{status="pass";detail="Imported and verified the owned WSL2 distribution";created=$true;downloaded=$downloaded;installation_id=$InstallationId}
 }
 
+. (Join-Path $script:DesktopRuntimeModuleRoot 'DesktopRuntimeDependencies.ps1')
 . (Join-Path $script:DesktopRuntimeModuleRoot 'DesktopRuntimePackage.ps1')
 
 # Presentation only. Never signal or terminate the shared WSLg host.
@@ -581,7 +582,7 @@ Export-ModuleMember -Function `
     Get-DesktopWslWindow
 
 . (Join-Path $PSScriptRoot "DesktopRuntimeMaintenance.ps1")
-Export-ModuleMember -Function Start-DesktopRuntimeMaintenance, Stop-DesktopRuntimeMaintenance, Get-RunningApplicationRuntime, Request-ApplicationExit, Stop-DesktopRuntimeForUpdate
+Export-ModuleMember -Function Start-DesktopRuntimeMaintenance, Stop-DesktopRuntimeMaintenance, Get-RunningApplicationRuntime, Request-ApplicationExit, Stop-DesktopRuntimeForUpdate, Start-DesktopLaunchTrace, Receive-DesktopLaunchTrace
 
 Export-ModuleMember -Function Get-DesktopRuntimeStorageRoot, Protect-DesktopRuntimePrivateDirectory, Protect-DesktopRuntimeStorage
 

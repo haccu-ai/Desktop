@@ -12,7 +12,7 @@ function Assert-Contract {
 
 Import-Module -Name $ModulePath -Force
 
-foreach ($scriptName in @("DesktopRuntimePackage.ps1", "DesktopRuntimeStorage.ps1", "DesktopRuntimeMaintenance.ps1", "Enable-DesktopRuntimePrerequisites.ps1", "Install-DesktopRuntime.ps1", "Prepare-DesktopRuntime.ps1", "Repair-DesktopRuntime.ps1", "Launch-DesktopRuntime.ps1", "Remove-DesktopRuntimeData.ps1", "SetupRecovery.ps1", "Setup-DesktopRuntime.ps1", "build.ps1", "verify-install.ps1")) {
+foreach ($scriptName in @("DesktopRuntimePackage.ps1", "DesktopRuntimeDependencies.ps1", "DesktopRuntimeStorage.ps1", "DesktopRuntimeMaintenance.ps1", "DesktopRuntimeReports.ps1", "Enable-DesktopRuntimePrerequisites.ps1", "Install-DesktopRuntime.ps1", "Prepare-DesktopRuntime.ps1", "Repair-DesktopRuntime.ps1", "Launch-DesktopRuntime.ps1", "Remove-DesktopRuntimeData.ps1", "SetupRecovery.ps1", "Setup-DesktopRuntime.ps1", "build.ps1", "verify-install.ps1")) {
     $scriptPath = Join-Path $PSScriptRoot $scriptName
     Assert-Contract (Test-Path -LiteralPath $scriptPath -PathType Leaf) "$scriptName is present"
     $tokens = $null

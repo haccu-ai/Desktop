@@ -41,7 +41,10 @@ function Get-RecoveryProduct {
 
 function Get-RecoveryPaths {
     $archive = (Get-DesktopRuntimeConfiguration).rootfs.file
-    @('logs\windows-setup-report.json','logs\windows-prerequisite-report.json',
+    @('logs\windows-setup-stages.json','logs\windows-setup-stages.json.partial',
+      'logs\windows-setup-report.json','logs\windows-prerequisite-report.json',
+      'logs\windows-prerequisite-report.json.partial',
+      'logs\windows-setup-report.json.partial','logs\windows-wsl-install-report.json.partial',
       'logs\windows-wsl-install-report.json','logs\windows-wsl-install-output.txt',
       "cache\$archive", "cache\$archive.partial",'installation.json',
       'logs','cache','edge-profile','web-browser','wsl')
@@ -225,4 +228,20 @@ function Release-SetupLock {
         Exit-DesktopRuntimeOperation $setupLock.held
         $setupLock.held = $null
     }
+}
+
+# Each retry owns a fresh progress channel and timeline, even after a killed worker.
+function Start-SetupWorker {
+    $id = [guid]::NewGuid().ToString('N')
+    $startInfo.EnvironmentVariables['HACCU_SETUP_WORKER_ID'] = $id
+    $script:progressReport = [ordered]@{ worker_id=$id; status='in_progress' }
+    if ($progressPath) { Remove-Item -LiteralPath $progressPath -ErrorAction SilentlyContinue }
+    $script:progressPath = [IO.Path]::GetTempFileName()
+    $startInfo.Arguments = ConvertTo-DesktopRuntimeArgumentString ($arguments + @("-ProgressPath", $progressPath))
+    $stageState.stage = $stageState.operation = ""
+    $stageState.bytes = -1
+    $stageState.report = $progressReport
+    Write-DesktopCheckpoint $progressReport $stageLog 'start_worker'
+    [void]$process.Start()
+    $timer.Start()
 }

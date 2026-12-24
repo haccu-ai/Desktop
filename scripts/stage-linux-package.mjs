@@ -11,6 +11,7 @@ import { linuxControlFields, readProductMetadata } from './product-metadata.mjs'
 import { verifyInstalledVendorArtifacts } from '../src/shims/dist-artifacts.mjs';
 import { resolveMediaToolArtifact } from '../src/shims/dist-media-tool.mjs';
 import { verifyInstalledTree, inventoryTree } from './verify-installed-tree.mjs';
+import { verifyDriverlessLaunch } from './verify-driverless-launch.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 import { stageBrowser } from '../packaging/linux/stage-browser.mjs';
 const desktop = process.argv[2] === '--desktop';
@@ -68,6 +69,7 @@ await render('packaging/linux/postinst','DEBIAN/postinst');
 for (const name of ['preinst','postinst']) await chmod(join(stage,'DEBIAN',name),0o755);
 await writeFile(join(app,'release-files.json'),JSON.stringify({schema:'mira-installed-files-v1',source,candidate,version:metadata.packageVersion,files:await inventoryTree(app)},null,2)+'\n');
 await verifyInstalledTree(app,{allowCandidate:candidate});
+verifyDriverlessLaunch(app,verified.llama);
 const output=join(root,'build/artifacts',desktop ? 'desktop' : '',metadata.linuxArtifact);await mkdir(dirname(output),{recursive:true});
 run('dpkg-deb',['--root-owner-group','--build','-Zzstd','-z3',stage,output]);
 const receipt = await packageReceipt(output, app, metadata, source, candidate);

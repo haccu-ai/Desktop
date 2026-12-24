@@ -34,11 +34,12 @@ function Get-DesktopRuntimeStorageEntries {
     $config = Get-DesktopRuntimeConfiguration
     $archive = $config.rootfs.file
     $contents = @{
-        logs = @('windows-setup-report.json','windows-prerequisite-report.json','windows-wsl-install-report.json',
+        logs = @('windows-setup-stages.json','windows-setup-report.json','windows-prerequisite-report.json','windows-wsl-install-report.json',
                  'windows-wsl-install-output.txt','windows-wsl-launch.json')
         cache = @($archive,"$archive.partial")
         wsl = @('ext4.vhdx','shortcut.ico') # WSL Start menu icon
     }
+    $contents.logs += @($contents.logs | Where-Object { $_ -like '*.json' } | ForEach-Object { "$_.partial" })
     $profiles = @('web-browser','edge-profile')
     $records = @('installation.json','repair.pending','setup-attempt.json','setup-import.json')
     $entries = @(Get-ChildItem -LiteralPath $Root -Force -ErrorAction Stop)
@@ -117,6 +118,16 @@ function Enter-DesktopRuntimeOperation {
             try { $held = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $held = $true }
             if (!$held) { $mutex.Dispose(); throw 'windows_application_running' }
             $locks += $mutex
+        }
+        # An interrupted first import may already have registered a distro
+        # without the ownership marker. Restore before any conflict refusal,
+        # but never race another installer that is still inside wsl --import.
+        if ($Role -eq 'Prepare') {
+            $probe = Enter-DesktopRuntimeOperation Install
+            Exit-DesktopRuntimeOperation $probe
+        } elseif ('Install' -in $roles) {
+            $key = Open-DesktopWelcomeKey
+            if ($key) { try { Restore-DesktopWelcome $key } finally { $key.Dispose() } }
         }
         return $locks
     } catch {

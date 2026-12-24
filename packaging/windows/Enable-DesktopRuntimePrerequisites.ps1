@@ -135,7 +135,9 @@ try {
     else { $result.failure_code = "windows_prerequisite_enable_failed" }
 }
 
-Write-PrerequisiteResult ([pscustomobject]$result)
+# RunAs may use a different administrator who cannot write the owner's private logs.
+try { Write-PrerequisiteResult ([pscustomobject]$result) }
+catch { Write-Verbose 'Owner will record the prerequisite exit status' }
 if ($result.status -eq "pass") { exit 0 }
 if ($result.status -eq "restart_required") { exit 3 }
 exit 1

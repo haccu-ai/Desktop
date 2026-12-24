@@ -39,7 +39,7 @@ async function awaitRouterHealth({ app, router, abortSignal }) {
   if (healthError) throw healthError;
 }
 
-export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "runtime/phase2"), uiPort = numericPort("MIRA_UI_PORT", 0), llamaPort = numericPort("MIRA_LLAMA_PORT", 0), binary, openDuringModelRestore = false, desktopLauncher = false, onDesktopExit, abortSignal: callerAbortSignal } = {}) {
+export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "runtime/phase2"), uiPort = numericPort("MIRA_UI_PORT", 0), llamaPort = numericPort("MIRA_LLAMA_PORT", 0), binary, openDuringModelRestore = false, desktopLauncher = false, onStartupStage, onDesktopExit, abortSignal: callerAbortSignal } = {}) {
   for (const [name, port] of [["MIRA_UI_PORT", uiPort], ["MIRA_LLAMA_PORT", llamaPort]]) if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`${name}_INVALID`);
   // R01-A — an ordinary startup (direct CLI or in-process) always reaches the
   // composition with a real root-owned AbortSignal; an explicit caller signal
@@ -127,6 +127,7 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     abort = () => { if (starting) { local?.beginRetire(); composition?.beginRetire(); app.cancel(); } };
     abortSignal?.addEventListener("abort", abort, { once: true });
     checkAbort();
+    onStartupStage?.("ownership");
     await app.acquire();
     // X10 — the single incarnation identity is generated immediately after
     // acquisition so every owner and the private MCP file share it.
@@ -137,6 +138,7 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     // before the canonical Pi resolution is installed and before any new
     // Pi ModelRuntime/AuthStorage/SettingsManager/credential/session
     // writer can run.
+    onStartupStage?.("pi-store");
     const piAdmission = await resolvePiStoreAdmission({ dataRoot, verifiedPi: verified.pi, app, signal: abortSignal });
     try {
       installCanonicalPiResolution({ repoRoot, verifiedPi: piAdmission.selected, includeTests: false });
@@ -154,6 +156,7 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     const { createLocalRuntimeIncarnation } = await import("./plugins/local-runtime/index.mjs");
     const { createPhase4Composition } = await import("./runtime/phase4-composition.mjs");
     // Reject ambiguous recovery before creating or reconciling any model aliases.
+    onStartupStage?.("model-settings");
     await preflightSelectionState({ dataRoot: app.dataRoot, signal: abortSignal, guardOnly: true });
     checkAbort();
     // H-R13 — the alias control root must exist when the composition
@@ -176,13 +179,16 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     const commandCapabilities = composition.services.hostShield.commandCapabilities;
     if (!commandCapabilities?.consumeLaunch || !commandCapabilities?.observeBwrapCommand || !commandCapabilities?.bwrapLifetimeLayout) orderInvalid();
     hostCommandCapabilities = commandCapabilities;
+    onStartupStage?.("restore");
     await composition.prepare();
     checkAbort();
     // prepare() may apply a pending backup. Only the post-restore snapshot is authoritative.
     const selectionStartup = await preflightSelectionState({ dataRoot: app.dataRoot, signal: abortSignal });
     await publishStartupPreset({ dataRoot: app.dataRoot, expectedSnapshot: selectionStartup, signal: abortSignal });
     checkAbort();
+    onStartupStage?.("llama");
     const internal = await app.spawnAcquired(); const router = new RouterClient(internal, () => prepareLibraryDirectory(app.dataRoot));
+    onStartupStage?.("llama-health");
     await awaitRouterHealth({ app, router, abortSignal });
     const runFacts = (args, options) => app.runCycleAModelFacts(args, options), runFit = (args, options) => app.runCycleBFit(args, options), payloadPid = () => app.payloadPid, revision = () => host?.revision;
     const capacity = createContextCapacity({ runFacts, runFit, resolveProjector: aliases.resolveProjector, payloadPid, helperCwd: dirname(app.binary) });
@@ -201,8 +207,10 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     // composition provider factory; bindRuntime captures the instances first.
     pi = new PiRuntimeOwner({ dataRoot: app.dataRoot, repoRoot, localRuntime: local, signal: internal.signal, createProviderService: composition.providerFactory });
     composition.bindRuntime({ pi, local, router });
+    onStartupStage?.("pi");
     await pi.start();
     checkAbort();
+    onStartupStage?.("services");
     await composition.initializeOwners();
     checkAbort();
     const recovery = local.selection.recoverStartup();
@@ -228,12 +236,14 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
       if (desktopLauncher) shellStateFailure = "APP_SHELL_STATE_FAILURE";
       else cleanupDebt ??= "APP_SHELL_STATE_FAILURE";
     } });
+    onStartupStage?.("app-shell");
     await appShell.initialize();
     // E07/X02/X03 seams — UiHost receives the composition handle, the Host
     // Shield UI action runner, the app shell, the managed MCP SDK and the
     // retirement signal for the E10 route bindings.
     host = new UiHost({ repoRoot, port: uiPort, router, contribution: local.contribution, status: state, local, composition, actions: composition.actions, shell: appShell, mcpSdk: loadManagedMcpSdk(verified.documents), retirementSignal: app.signalController.signal, verifiedLlama: verified.llama });
     app.onExit = () => { local.markBlocked(); composition.beginRetire(); unexpectedRetirePromise ??= pi.retire().catch(() => { cleanupDebt = "PI_RETIRE_FAILED"; }); };
+    onStartupStage?.("listen");
     await host.listen();
     checkAbort();
     starting = false;

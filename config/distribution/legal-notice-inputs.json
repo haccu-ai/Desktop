@@ -120,8 +120,8 @@
     },
     {
       "id": "llama",
-      "path": "vendor/manifests/llama-runtime-linux-x86_64-cuda/18c11a56113b6831703bfb1801137355b5ed347a138ae60209a920d478fde6aa.json",
-      "sha256": "eb06b4e277c09410d16fad11ca4cb3b462497345fc50c2823c6a8536fe81c64d"
+      "path": "vendor/manifests/llama-runtime-linux-x86_64-cuda/a4c36b566f661618bb382a738a16baee4b2ec16cccd5629b4f66d8d0cce222cf.json",
+      "sha256": "89b816e33b928d9d9a0f71ccd720ed0b54b26d9b58bdb2ccac0c015b7a6f05ba"
     },
     {
       "id": "downloader",
@@ -3266,14 +3266,14 @@
       "id": "llama:payload",
       "family": "llama",
       "name": "llama-runtime-linux-x86_64-cuda",
-      "version": "18c11a56113b6831703bfb1801137355b5ed347a138ae60209a920d478fde6aa",
+      "version": "a4c36b566f661618bb382a738a16baee4b2ec16cccd5629b4f66d8d0cce222cf",
       "scope": "bundled",
       "location": "payload",
       "license": "MIT AND BSD-3-Clause AND LicenseRef-NVIDIA-CUDA",
       "metadata": {
         "binding": "llama",
         "path": "bin/llama-server",
-        "sha256": "4a0cd9e1df33d19587c0e71b5f0268f9e72e3f42495318bc48bc2e5a1f104fe3"
+        "sha256": "21dc066959788886d5af1df1a03de1ea8827a09f12579479c8697f38254944db"
       },
       "evidence": "bundled_notice",
       "notices": [

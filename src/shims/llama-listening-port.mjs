@@ -21,7 +21,8 @@ export function observeLlamaListeningPort(child, signal, { timeoutMs = 15000 } =
     child.off("error", failed); child.off("close", ended); signal?.removeEventListener("abort", aborted);
     if (error) rejectPort(error); else resolvePort(port);
   };
-  const unavailable = () => new Error("MIRA_LLAMA_ENDPOINT_UNAVAILABLE");
+  let loaderFailure;
+  const unavailable = () => new Error("MIRA_LLAMA_ENDPOINT_UNAVAILABLE", { cause: loaderFailure });
   const failed = (error) => finish(error);
   const ended = () => finish(unavailable());
   const aborted = () => finish(signal.reason || unavailable());
@@ -32,6 +33,10 @@ export function observeLlamaListeningPort(child, signal, { timeoutMs = 15000 } =
       if (buffer.length > 8192) { buffer = ""; discard = true; }
       if (!complete) continue;
       if (!discard) {
+        // Only classify the dynamic loader's own fixed diagnostic, never
+        // relay its path or arbitrary model/server output.
+        if (/(?:^|\/)llama-server: error while loading shared libraries: libcuda\.so\.1: cannot open shared object file: No such file or directory\r?\n$/.test(buffer))
+          loaderFailure = new Error("LLAMA_NVIDIA_DRIVER_LIBRARY_MISSING");
         const match = listeningAnnouncement.exec(buffer);
         if (match) {
           const port = Number(match[1]);

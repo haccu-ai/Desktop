@@ -10,7 +10,7 @@ if ([string]::IsNullOrWhiteSpace($InstallationRoot)) { $InstallationRoot = Join-
 $required = @(
     "HACCU.exe", "mira-browser-supervisor.exe", "windows-browser.json", "MinGW-runtime-copyright",
     "MinGW-w64-runtime.txt", "WiX-LICENSE.txt", "WiX-SOURCE.txt", "wix3-3.14.1-wrapper-source.tar.gz",
-    "DesktopWslRuntime.psm1", "offline-apt.sh", "DesktopRuntimePackage.ps1", "DesktopRuntimeStorage.ps1", "DesktopRuntimeMaintenance.ps1",
+    "DesktopWslRuntime.psm1", "offline-apt.sh", "DesktopRuntimePackage.ps1", "DesktopRuntimeDependencies.ps1", "ubuntu-dependencies.sh", "DesktopRuntimeStorage.ps1", "DesktopRuntimeMaintenance.ps1", "DesktopRuntimeReports.ps1",
     "Enable-DesktopRuntimePrerequisites.ps1",
     "Install-DesktopRuntime.ps1",
     "Launch-DesktopRuntime.ps1", "windows-window-owner.ps1",
@@ -38,7 +38,7 @@ if ([int]$linuxPackageManifest.schemaVersion -ne 1 `
 }
 $tokens = $null
 $parseErrors = $null
-foreach ($script in @("DesktopRuntimePackage.ps1", "DesktopRuntimeStorage.ps1", "DesktopRuntimeMaintenance.ps1", "Enable-DesktopRuntimePrerequisites.ps1", "Install-DesktopRuntime.ps1", "Launch-DesktopRuntime.ps1", "windows-window-owner.ps1", "Remove-DesktopRuntimeData.ps1", "Prepare-DesktopRuntime.ps1", "Repair-DesktopRuntime.ps1", "SetupRecovery.ps1", "Setup-DesktopRuntime.ps1", "verify-install.ps1")) {
+foreach ($script in @("DesktopRuntimePackage.ps1", "DesktopRuntimeDependencies.ps1", "DesktopRuntimeStorage.ps1", "DesktopRuntimeMaintenance.ps1", "DesktopRuntimeReports.ps1", "Enable-DesktopRuntimePrerequisites.ps1", "Install-DesktopRuntime.ps1", "Launch-DesktopRuntime.ps1", "windows-window-owner.ps1", "Remove-DesktopRuntimeData.ps1", "Prepare-DesktopRuntime.ps1", "Repair-DesktopRuntime.ps1", "SetupRecovery.ps1", "Setup-DesktopRuntime.ps1", "verify-install.ps1")) {
     [void][Management.Automation.Language.Parser]::ParseFile((Join-Path $InstalledRoot $script), [ref]$tokens, [ref]$parseErrors)
     if (@($parseErrors).Count -ne 0) { throw "Installed PowerShell script does not parse: $script" }
 }

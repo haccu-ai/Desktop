@@ -2204,12 +2204,12 @@ Notice: downloader:licenses/cpp-httplib-LICENSE SHA256 4b45cbe16d7b71b89ae6127e2
 Notice: downloader:licenses/llama.cpp-LICENSE SHA256 94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d
 
 ==============================================================================
-llama-runtime-linux-x86_64-cuda 18c11a56113b6831703bfb1801137355b5ed347a138ae60209a920d478fde6aa
+llama-runtime-linux-x86_64-cuda a4c36b566f661618bb382a738a16baee4b2ec16cccd5629b4f66d8d0cce222cf
 Membership: llama:payload
 Scope: bundled
 Declared licence: MIT AND BSD-3-Clause AND LicenseRef-NVIDIA-CUDA
 Evidence: bundled_notice
-Metadata: llama:bin/llama-server SHA256 4a0cd9e1df33d19587c0e71b5f0268f9e72e3f42495318bc48bc2e5a1f104fe3
+Metadata: llama:bin/llama-server SHA256 21dc066959788886d5af1df1a03de1ea8827a09f12579479c8697f38254944db
 Notice: llama:licenses/CUDA-EULA.txt SHA256 72c22161fc1ebf242443d45158a7dd382d68597b00eeb7a7f539be5c6114be33
 Notice: llama:licenses/NCCL-copyright SHA256 0f0174a6b4e0b33ac26375bf729533075b32f4c51a5b6802a3d742d7dcdc9a76
 Notice: llama:licenses/llama.cpp-LICENSE SHA256 94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d

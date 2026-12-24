@@ -10,7 +10,6 @@ param(
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version 3.0
-$utf8NoBom = [Text.UTF8Encoding]::new($false)
 if ([string]::IsNullOrWhiteSpace($InstallationRoot)) { $InstallationRoot = Join-Path $PSScriptRoot "runtime" }
 if ([string]::IsNullOrWhiteSpace($ResultPath)) { $ResultPath = Join-Path $InstallationRoot "logs\windows-setup-report.json" }
 $modulePath = Join-Path $PSScriptRoot "DesktopWslRuntime.psm1"
@@ -19,12 +18,7 @@ $installScript = Join-Path $PSScriptRoot "Install-DesktopRuntime.ps1"
 $prerequisiteResultPath = Join-Path $InstallationRoot "logs\windows-prerequisite-report.json"
 $installResultPath = Join-Path $InstallationRoot "logs\windows-wsl-install-report.json"
 
-function Write-PreparationResult {
-    param([Parameter(Mandatory = $true)][object]$Value)
-    $parent = Split-Path -Parent $ResultPath
-    if (-not [string]::IsNullOrWhiteSpace($parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
-    [IO.File]::WriteAllText($ResultPath, (($Value | ConvertTo-Json -Depth 16) + "`n"), $utf8NoBom)
-}
+. (Join-Path $PSScriptRoot 'DesktopRuntimeReports.ps1')
 
 $result = [ordered]@{
     schema_version = 1
@@ -48,12 +42,14 @@ function Get-SetupReadiness {
             if ($_.Exception.Message -notlike 'wsl_probe_timeout:*' -or $attemptNumber -eq 2) { throw }
             $result.probes += @{failure_code='wsl_probe_timeout';detail=$_.Exception.Message}
         }
+        Write-DesktopCheckpoint $result $ResultPath 'retry_preflight'
         Start-Sleep -Milliseconds 500
     }
 }
 
 function Invoke-GuardedPrepare {
 try {
+    Write-DesktopCheckpoint $result $ResultPath 'preflight'
     $configuration = Get-DesktopRuntimeConfiguration
     $OfflineRoot = Resolve-DesktopRuntimeOfflineRoot -Configuration $configuration -OfflineRoot $OfflineRoot
     $preflight = Get-SetupReadiness
@@ -72,6 +68,7 @@ try {
 
     if ($failureCode -in @("wsl_missing", "wsl_update_required", "wsl_features_disabled")) {
         $result.stage = "windows_prerequisite"
+        Write-DesktopCheckpoint $result $ResultPath $result.stage
         New-Item -ItemType Directory -Path (Split-Path -Parent $prerequisiteResultPath) -Force | Out-Null
         $elevatedArguments = @(
             "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
@@ -102,15 +99,26 @@ try {
         if ($result.prerequisite -and (!$result.prerequisite.PSObject.Properties['progress_id'] -or $result.prerequisite.progress_id -ne $progressId)) {
             $result.prerequisite = $null
         }
+        if (!$result.prerequisite) {
+            $fallback = [ordered]@{progress_id=$progressId; exit_code=$elevated.ExitCode; detail='Windows could not enable WSL2'}
+            $fallback['status'] = switch ($elevated.ExitCode) { 0 {'pass'} 3 {'restart_required'} default {'fail'} }
+            if ($fallback.status -ne 'fail') { $fallback.detail = $null }
+            if ($OfflineRoot) { $fallback['offline_wsl_package_pending'] = $elevated.ExitCode -ne 0 }
+            Write-DesktopCheckpoint $fallback $prerequisiteResultPath 'prerequisite_exit' -Final
+            $result["prerequisite_exit_code"] = $elevated.ExitCode
+        }
         if ($elevated.ExitCode -eq 3) {
             $result.status = "restart_required"
             $result.failure_code = "wsl_reboot_required"
             $result.detail = "Restart Windows to finish enabling WSL2"
-            Write-PreparationResult ([pscustomobject]$result)
+            Write-DesktopCheckpoint $result $ResultPath 'prepare_result' -Final
             exit 3
         }
         $onlineUpdate = !$OfflineRoot -and $failureCode -eq 'wsl_update_required'
-        if ($elevated.ExitCode -eq 0 -or $onlineUpdate) { $preflight = Get-SetupReadiness }
+        if ($elevated.ExitCode -eq 0 -or $onlineUpdate) {
+            Write-DesktopCheckpoint $result $ResultPath 'verify_prerequisite'
+            $preflight = Get-SetupReadiness
+        }
         if ($elevated.ExitCode -ne 0 -and (!$onlineUpdate -or ($preflight.classification.status -ne 'pass' -and $preflight.classification.failure_code -ne 'wsl_reboot_required'))) {
             $detail = if ($null -ne $result.prerequisite) { $result.prerequisite.detail -as [string] } else { "Windows could not enable WSL2" }
             throw "windows_prerequisite_enable_failed: $($detail -replace '^windows_prerequisite_enable_failed: ', '')"
@@ -122,7 +130,7 @@ try {
         $result.status = "restart_required"
         $result.failure_code = $failureCode
         $result.detail = "Restart Windows to finish enabling WSL2"
-        Write-PreparationResult ([pscustomobject]$result)
+        Write-DesktopCheckpoint $result $ResultPath 'prepare_result' -Final
         exit 3
     }
     if ($preflight.classification.status -ne "pass") {
@@ -130,25 +138,32 @@ try {
     }
 
     $result.stage = "linux_runtime"
+    # A child can exit before writing its report. Never reuse an older result.
+    $installId = [guid]::NewGuid().ToString('N')
+    $result['install_worker_id'] = $installId
+    Write-DesktopCheckpoint $result $ResultPath $result.stage
     $installArguments = @(
         "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
         "-File", $installScript,
         "-ModulePath", $modulePath,
         "-InstallationRoot", $InstallationRoot,
+        "-WorkerId", $installId,
         "-ResultPath", $installResultPath
     )
     if ($OfflineRoot) { $installArguments += @("-OfflineRoot", $OfflineRoot) }
     if ($ProgressPath) { $installArguments += @("-ProgressPath", $ProgressPath) }
     $installProcess = Invoke-DesktopRuntimeNativeCommand -FilePath (Join-Path $PSHOME "powershell.exe") -Arguments $installArguments
     $result.install = Get-Content -LiteralPath $installResultPath -Encoding UTF8 -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
+    if ($result.install -and (!$result.install.PSObject.Properties["worker_id"] -or $result.install.worker_id -cne $installId)) { $result.install = $null }
     if ($installProcess.exit_code -ne 0 -or $null -eq $result.install -or $result.install.status -ne "pass") {
-        $installCode = if ($null -ne $result.install) { $result.install.failure_code -as [string] } else { "windows_wsl_install_failed" }
-        $installDetail = if ($null -ne $result.install) { $result.install.detail -as [string] } else { "The private Linux runtime could not be prepared" }
+        $installCode = if ($null -ne $result.install -and $result.install.failure_code) { $result.install.failure_code -as [string] } else { "windows_wsl_install_failed" }
+        $installDetail = if ($null -ne $result.install -and $result.install.detail) { $result.install.detail -as [string] } else { "The private Linux runtime could not be prepared" }
         throw "$installCode`: $installDetail"
     }
     # Final marker reads can start a cold guest. Keep them on this worker,
     # under both setup and preparation locks, not on the WinForms timer.
     if ($CompleteSetup) {
+        Write-DesktopCheckpoint $result $ResultPath 'ownership'
         . (Join-Path $PSScriptRoot 'SetupRecovery.ps1')
         $attempt = if ($AttemptId) { @{id=$AttemptId; product=$AttemptProduct} }
         if (!(Complete-SetupAttempt $attempt)) { throw "windows_setup_failed: Setup ownership verification failed" }
@@ -167,7 +182,7 @@ try {
     if ($ProgressPath) { Remove-Item -LiteralPath $ProgressPath -ErrorAction SilentlyContinue }
 }
 
-Write-PreparationResult ([pscustomobject]$result)
+Write-DesktopCheckpoint $result $ResultPath 'prepare_result' -Final
 if ($result.status -eq "pass") { exit 0 }
 if ($result.status -eq "restart_required") { exit 3 }
 if ($result.status -eq "blocked") { exit 2 }
@@ -179,6 +194,7 @@ Import-Module -Name $modulePath -Force
 $operation = Enter-DesktopRuntimeOperation Prepare
 try {
     $InstallationRoot = Get-DesktopRuntimeStorageRoot $InstallationRoot
+    Initialize-DesktopReports $InstallationRoot
     Invoke-GuardedPrepare
 } finally {
     Exit-DesktopRuntimeOperation $operation

@@ -159,3 +159,48 @@ function Stop-DesktopRuntimeForUpdate {
         }
     }
 }
+
+# Drain continuously, including after the window opens. Keep only the first
+# structured failure, never the vendor's stderr, command line or user paths.
+function Start-DesktopLaunchTrace([Diagnostics.Process]$Process) {
+    $worker = [PowerShell]::Create()
+    $state = [hashtable]::Synchronized(@{ stop=$false; failure=$null })
+    try {
+        [void]$worker.AddScript({
+            param($reader,$state)
+            $buffer = [char[]]::new(2048)
+            $line = ''
+            $discard = $false
+            while (!$state.stop) {
+                $read = $reader.ReadAsync($buffer,0,$buffer.Length)
+                while (!$read.Wait(200)) { if ($state.stop) { return } }
+                if (!$read.Result) { break }
+                if ($state.failure) { continue }
+                foreach ($part in ([string]::new($buffer,0,$read.Result) -split '(?<=\n)')) {
+                    if (!$discard) { $line += $part }
+                    if ($line.Length -gt 600) { $discard = $true; $line = '' }
+                    if (!$part.EndsWith("`n")) { continue }
+                    if (!$discard -and $line -cmatch '^HACCU_LAUNCH ([a-z-]{2,24})((?: (?:MIRA_|PI_|LOCAL_MODEL_|APP_SHELL_|LLAMA_|PHASE[0-9]_|E)[A-Z_0-9]{1,80}){1,6})\r?\n\z') {
+                        $state.failure = @{stage=$Matches[1]; codes=$Matches[2].Trim().Split(' ')}
+                        break
+                    }
+                    $line = ''
+                    $discard = $false
+                }
+            }
+        }).AddArgument($Process.StandardError).AddArgument($state)
+        return @{ worker=$worker; state=$state; task=$worker.BeginInvoke() }
+    } catch {
+        $worker.Dispose()
+        # A diagnostic failure must not block a live launcher on a full pipe.
+        [void]$Process.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
+    }
+}
+
+function Receive-DesktopLaunchTrace($Trace) {
+    if (!$Trace) { return }
+    try {
+        if (!$Trace.task.AsyncWaitHandle.WaitOne(1000)) { $Trace.state.stop = $true }
+        return $Trace.state.failure
+    } finally { $Trace.worker.Dispose() }
+}

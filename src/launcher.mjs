@@ -4,7 +4,7 @@
 import { watch } from 'node:fs';
 import { mkdir, lstat, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { homedir } from 'node:os';
+import { constants, homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { atomicReplaceFile } from './lib/atomic-file.mjs';
 import { discoverDesktop } from './shims/desktop-discovery.mjs';
@@ -70,23 +70,28 @@ function listenForActivation() {
   } catch { /* The window and launch lock still work without file notifications. */ }
 }
 const reported = new Set();
+let phase = 'profile';
 function reportFailure(error) {
   failed = true;
   process.exitCode = 1;
   if (reported.has(error)) return;
-  // Nested errors can carry file names or provider data. Emit only diagnostic
-  // identifiers; main records the responsible owner even for free-text errors.
+  // A fixed vocabulary crosses the Windows wrapper. Never emit a stack,
+  // arbitrary message, command line, provider payload or file path.
   const pending = [error];
-  while (pending.length) {
-    const cause = pending.pop();
+  const codes = new Set();
+  for (let i = 0; i < pending.length && i < 24 && codes.size < 6; i++) {
+    const cause = pending[i];
     if (!cause || reported.has(cause)) continue;
     reported.add(cause);
     const code = cause.code || cause.message;
-    if (typeof code === "string" && /^(?:MIRA_|PI_|LOCAL_MODEL_|APP_SHELL_|LLAMA_|PHASE[0-9]_|E)[A-Z_0-9]{1,80}$/.test(code)) console.error(code);
-    else if (cause === error) console.error("MIRA_DESKTOP_FAILED");
-    if (Array.isArray(cause.cleanupErrors)) pending.push(...cause.cleanupErrors);
-    if (cause instanceof AggregateError) pending.push(...cause.errors);
+    if (typeof code === 'string' && (Object.hasOwn(constants.errno, code) || /^(?:MIRA_|PI_|LOCAL_MODEL_|APP_SHELL_|LLAMA_|PHASE[0-9]_)[A-Z_0-9]{1,80}$/.test(code))) codes.add(code);
+    else if (cause instanceof SyntaxError) codes.add('MIRA_INVALID_SYNTAX');
+    if (cause.cause) pending.push(cause.cause);
+    if (cause instanceof AggregateError) pending.push(...cause.errors.slice(0, 8));
+    if (Array.isArray(cause.cleanupErrors)) pending.push(...cause.cleanupErrors.slice(0, 8));
   }
+  if (!codes.size) codes.add('MIRA_DESKTOP_FAILED');
+  console.error('HACCU_LAUNCH ' + phase + ' ' + [...codes].join(' '));
 }
 const signal = () => {
   if (!running) closeSplash();
@@ -106,10 +111,12 @@ try {
   if (!await installation.prepareLinuxInstallation({ dataRoot, repoRoot, headless:noBrowser })) process.exit(0);
   startup.signal.throwIfAborted();
   splash = startStartupSplash({ noBrowser });
+  phase = 'discovery';
   const existing = await discoverDesktop(dataRoot, launcherPath);
   startup.signal.throwIfAborted();
   if (existing) {
     console.log(JSON.stringify({ event: 'MIRA_REUSED', uiUrl: existing.publicUrl }));
+    phase = 'browser';
     if (!noBrowser) window = await openDesktopWindow(existing.publicUrl, dataRoot);
     startup.signal.throwIfAborted();
     closeSplash();
@@ -120,9 +127,11 @@ try {
     const explicit = process.env.MIRA_UI_PORT;
     const port = explicit === undefined ? saved?.port ?? 0 : Number(explicit);
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('MIRA_UI_PORT_INVALID');
+    phase = 'runtime';
     const { startPhase2 } = await import('./main.mjs');
     startup.signal.throwIfAborted();
-    app = await startPhase2({ repoRoot, dataRoot, uiPort: port, openDuringModelRestore: true, desktopLauncher: true, onDesktopExit, abortSignal: startup.signal });
+    app = await startPhase2({ repoRoot, dataRoot, uiPort: port, openDuringModelRestore: true, desktopLauncher: true, onStartupStage: stage => { phase = stage; }, onDesktopExit, abortSignal: startup.signal });
+    phase = 'publish';
     incarnationId = app.host.status().incarnationId;
     const nativeClosed = app.app.childClosePromise;
     function assertStarting() {
@@ -136,18 +145,22 @@ try {
     await atomicReplaceFile(join(dataRoot, 'runtime.json'), JSON.stringify({ pid: process.pid, publicUrl, progressUrl: publicUrl, startedAt: new Date().toISOString(), incarnationId }) + '\n');
     assertStarting();
     console.log(JSON.stringify({ event: 'MIRA_READY', uiUrl: publicUrl }));
+    phase = 'browser';
     if (!noBrowser) window = await openDesktopWindow(publicUrl, dataRoot, assertStarting, app.pickInput);
     closeSplash();
     assertStarting();
+    phase = 'running';
     running = true;
     listenForActivation();
     await (window ? Promise.race([nativeClosed, window.closed]) : nativeClosed);
+    phase = 'shutdown';
     await stop();
   }
 } catch (error) {
   if (!startup.signal.aborted || error !== startup.signal.reason) {
     reportFailure(error);
   }
+  phase = 'shutdown';
   try { await stop(); } catch (cleanupError) {
     reportFailure(cleanupError);
   }
