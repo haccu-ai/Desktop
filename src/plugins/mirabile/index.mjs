@@ -1,3 +1,4 @@
+import { imageAccount } from "../../lib/image-routes.mjs";
 import { join } from "node:path";
 import { lstat, mkdir } from "node:fs/promises";
 import { generateImageArtifacts } from "./image-generation.mjs";
@@ -137,7 +138,7 @@ export function createMirabile({
   const update = (roleId, body, signal) => {
     ensure();
     if (roleId === "image-options") return imagePreferences.update(body, signal);
-    if (!ROLE_IDS.has(roleId)) throw err("MIRA_ROLE_UNKNOWN");
+    if (roleId !== "helpers" && !ROLE_IDS.has(roleId)) throw err("MIRA_ROLE_UNKNOWN");
     return roleOwner.update(roleId, body, signal);
   };
   const prepareRequired = async (submission, admittedArtifacts, signal) => {
@@ -155,8 +156,11 @@ export function createMirabile({
         !Array.isArray(admittedArtifacts)) throw err("MIRA_CONTEXT_INVALID");
     const types = new Set(submission.parts.map(part => part.type));
     const rolesNeeded = types.has("input_audio") ? ["transcription-asr"] : [];
-    const capture = await roleOwner.resolve(submission.modelIdentity, rolesNeeded, signal);
+    const beforePrimary = roleOwner.capture().revision;
     const primary = await readPrimary(submission.modelIdentity);
+    roleOwner.assertRevision(beforePrimary);
+    if (types.has("image") && !primary?.imageCapable) rolesNeeded.push("image-understanding");
+    const capture = await roleOwner.resolve(submission.modelIdentity, rolesNeeded, signal);
     assertIncarnation();
     parent.assertCurrent();
     roleOwner.assertRevision(capture.revision);
@@ -203,8 +207,8 @@ export function createMirabile({
         if (!binding) throw err("MIRA_ROLE_UNAVAILABLE");
         const profile = (await providerProfiles.snapshot()).compatible.find((item) => item?.id === binding.credentialProfileId);
         job.assertCurrent(); roleAssert(); parent.assertCurrent();
-        if (!profile || profile.auth?.configured !== true) throw err("MIRA_ROLE_UNAVAILABLE");
-        const model = roleOwner.imageCatalogue().find((item) => item.id === binding.imageModelId);
+        if (profile?.available !== true || imageAccount(profile) !== binding.imageProviderId || profile.auth?.configured !== true) throw err("MIRA_ROLE_UNAVAILABLE");
+        const model = roleOwner.imageCatalogue().find((item) => item.id === binding.imageModelId && item.provider === binding.imageProviderId);
         if (!model) throw err("MIRA_IMAGE_ROLE_STALE");
         // The real owner accepts exactly one closed request object; the
         // binding itself consumes the shared effect budget.
@@ -219,6 +223,7 @@ export function createMirabile({
         try {
           job.assertCurrent(); roleAssert(); parent.assertCurrent();
           credential.assertCurrent();
+          providerProfiles.assertMediaAccount?.(binding.credentialProfileId,binding.account);
         } catch (error) {
           // A post-acquisition stale check must not leak the real credential
           // capability: release it here, retaining any release failure as job

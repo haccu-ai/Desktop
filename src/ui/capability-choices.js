@@ -1,0 +1,155 @@
+import { buildChoice, buildDialog, buildDialogActions, buildDropdown, buildHeading, buildLineItemCard } from "./style-central.js";
+
+const preferenceKey = "mira-helper-choices-v1", connectionKey = "mira-provider-changes-v1";
+function preferences(storageKey) {
+  try {
+    const keys = JSON.parse(localStorage.getItem(storageKey));
+    if (Array.isArray(keys)) return new Set(keys.filter(key => typeof key === "string").slice(-128));
+  } catch { /* Browser storage may be disabled. */ }
+  return new Set();
+}
+function remember(storageKey,set,keys,checked) {
+  for (const key of keys) {
+    if (checked) set.add(key); else set.delete(key);
+  }
+  try { localStorage.setItem(storageKey,JSON.stringify([...set].slice(-128))); } catch { /* session only */ }
+}
+
+export function capabilityChoices({ui,api,createRightPaneElement,createHouseSelect,features,current,refresh}) {
+  const muted = preferences(preferenceKey), dismissed = new Set();
+  const connections = preferences(connectionKey), reviewedChanges = new Set(), failed = new Set();
+  let pending, dialog, writing;
+  const copy = (key,values) => ui("roleManager." + key,values);
+  function forget() {
+    pending = null;
+    document.removeEventListener("close",resume,true);
+    writing?.abort();
+    writing = null;
+    dialog?.close();
+    dialog = null;
+  }
+  function resume() {
+    if (!pending || dialog || document.querySelector("dialog[open]")) return;
+    const {snapshot,manual} = pending;
+    pending = null;
+    document.removeEventListener("close",resume,true);
+    if (current() === snapshot.rows[0].primary.identity) show(snapshot,manual);
+  }
+  function offer(snapshot, manual = false) {
+    const [proposal,...remaining] = [snapshot?.proposal,...(snapshot?.additionalProposals ?? [])]
+      .filter(item=>item && (manual || (item.changed ? !reviewedChanges.has(item.key)
+        : !dismissed.has(item.key) && !muted.has(item.key))));
+    if ((dialog?.open || writing) && dialog.dataset.version === proposal?.version) return;
+    forget();
+    if (!proposal) return;
+    pending = {snapshot:{...snapshot,proposal,additionalProposals:remaining},manual};
+    document.addEventListener("close",resume,true);
+    resume();
+  }
+  function show(snapshot,manual) {
+    const {proposal:{gaps,key,version,changed},revision} = snapshot;
+    const {identity:modelIdentity,label:model} = snapshot.rows[0].primary;
+    const title = copy(changed ? "providerChanged" : "helperTitle");
+    const view = buildDialog({label:title,surface:"provider"});
+    view.dataset.version = version;
+    dialog = view;
+    const body = document.createElement("section");
+    body.className = "mira-dialog__body mira-stack";
+    const heading = buildHeading("panel",{className:"mira-heading--strong"});
+    heading.textContent = title;
+    const intro = document.createElement("div");
+    intro.textContent = changed
+      ? copy("providerChangedBody",{models:changed.models.join(", "),address:changed.address})
+      : copy(gaps.length === 1 ? "helperOne" : "helperMany",{model});
+    body.append(heading,intro);
+    const inputs = new Map();
+    for (const {role,choices} of changed ? [] : gaps) {
+      const label = document.createElement("span");
+      label.textContent = copy(features[role][0]);
+      const {heading:line,actions} = buildLineItemCard(createRightPaneElement,label);
+      const options = choices.map(({label,id,host})=>[label + " (" + host + ")",id]);
+      const picker = buildDropdown(createHouseSelect,{label:label.textContent,variant:"bounded",
+        options:[...options,[copy("skipHelper"),""]]});
+      const hint = () => { picker.trigger.title = picker.select.selectedOptions[0]?.textContent || ""; };
+      picker.select.addEventListener("change",hint); hint();
+      inputs.set(role,picker.select);
+      actions.append(picker.control);
+      body.append(line);
+    }
+    if (!changed) {
+      const warning = document.createElement("div");
+      warning.className = "mira-status__help";
+      warning.textContent = copy("usageWarning");
+      body.append(warning);
+    }
+    const checks = document.createElement("div");
+    checks.className = "mira-choice-list";
+    const check = name => {
+      const label = buildChoice({row:"option"});
+      label.append(copy(name)); checks.append(label);
+      return label.querySelector("input");
+    };
+    const silence = check("muteHelpers"), prefer = changed ? null : check("preferHelpers");
+    silence.checked = changed ? connections.has(changed.profileId) : muted.has(key);
+    const automatic = changed && !manual && silence.checked && !failed.has(changed.profileId);
+    const {row,cancel,confirm} = buildDialogActions(ui("common.cancel"),ui(changed ? "common.continue" : "common.ok"));
+    row.classList.add("mira-dialog-actions--end");
+    body.append(checks,row); view.append(body);
+    const finish = accepted => {
+      if (changed) {
+        reviewedChanges.add(key);
+        if (accepted) {
+          failed.delete(changed.profileId);
+          if (!automatic) remember(connectionKey,connections,[changed.profileId],silence.checked);
+        }
+      } else if (accepted) {
+        const skipped = [...inputs].filter(([,select])=>!select.value).map(([role])=>role);
+        const remaining = snapshot.proposal.remainingKeys?.[skipped.join(",")];
+        const reviewed = remaining ? [key,remaining] : [key];
+        for (const item of reviewed) dismissed.add(item);
+        remember(preferenceKey,muted,reviewed,silence.checked);
+      } else dismissed.add(key);
+      forget();
+      if (!accepted && snapshot.additionalProposals.length) {
+        const [proposal,...additionalProposals] = snapshot.additionalProposals;
+        offer({...snapshot,proposal,additionalProposals},manual);
+      }
+    };
+    cancel.onclick = () => finish(false);
+    view.oncancel = event => { event.preventDefault(); if (!writing) finish(false); };
+    view.onclose = () => {
+      if (dialog === view) forget();
+      view.remove();
+    };
+    async function submit() {
+      if (writing || dialog !== view || current() !== modelIdentity) return;
+      if (changed && (!gaps.length || gaps.some(gap=>!gap.choices[0]?.id))) return forget();
+      const choices = Object.fromEntries(changed ? gaps.map(gap=>[gap.role,gap.choices[0].id]) :
+        [...inputs].filter(([,select])=>select.value).map(([role,select])=>[role,select.value]));
+      if (!Object.keys(choices).length) return finish(true);
+      const controller = writing = new AbortController();
+      const page = globalThis.__miraPlanningPage;
+      for (const control of view.querySelectorAll("button,input,select")) control.disabled = true;
+      let applied = false;
+      try {
+        await api("/_runtime/roles/helpers",{method:"PUT",signal:controller.signal,headers:{"content-type":"application/json",
+          "x-mira-incarnation":page.incarnationId,"x-mira-ui-revision":page.uiRevision},
+          body:JSON.stringify({choices,modelIdentity,version,expectedRevision:revision,prefer:prefer?.checked ?? false})});
+        applied = true;
+      } catch { /* A changed inventory requires a fresh review, not a partial save. */ }
+      finally { if (writing === controller) writing = null; }
+      if (controller.signal.aborted || view !== dialog) {
+        if (applied) await globalThis.__miraMediaCapabilities?.invalidate();
+        return;
+      }
+      if (!applied && changed) failed.add(changed.profileId);
+      if (applied) finish(true); else forget();
+      if (applied) await globalThis.__miraMediaCapabilities?.invalidate();
+      await refresh(!applied && manual);
+    }
+    if (automatic) return void submit();
+    confirm.onclick = submit;
+    document.body.append(view); view.showModal();
+  }
+  return {offer,forget};
+}

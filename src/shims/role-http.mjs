@@ -141,6 +141,14 @@ export async function handleRoleHttp(req, res, { roles, contextPolicy = null, re
         return true;
       }
       if (parts.length !== 1 || req.method !== "PUT") throw methodError();
+      if (parts[0] === "helpers") {
+        if (req.headers.origin !== origin || url.search) throw originError();
+        if (!page || req.headers["x-mira-incarnation"] !== page.incarnationId ||
+            req.headers["x-mira-ui-revision"] !== page.uiRevision) throw Object.assign(new Error("MIRA_ROLE_STALE"), {code:"MIRA_ROLE_STALE"});
+        const value = await body(req, 16384, ["expectedRevision","modelIdentity","version","choices","prefer"]);
+        reply(res,200,await roles.update("helpers",value,controller.signal));
+        return true;
+      }
       if (parts[0] === "image-options") {
         if (req.headers.origin !== origin || url.search) throw originError();
         const value = await body(req, 512, ["aspectRatio", "size"]);

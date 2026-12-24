@@ -11434,5 +11434,33 @@
         "1a538e2b127b9c2772792c3607f0613ea3933321aec7498964f4f9d2360beeb3"
       ]
     }
+  },
+  "providerCapabilities721to723": {
+    "files": {
+      "config/ui-text.json": [
+        "6d61884e870c3a93ba7a0701f5fb0c6261bb965c626ccbb0763e223edccca7ca",
+        "cd0064e864b89475c44a2368b48365105fd6aa4414272ff845902f1141c96554"
+      ],
+      "src/ui-assets.mjs": [
+        "72d5aa796ad075d59cb2490bf12e182b32ad2c63e692550bf16dd44520a984ff",
+        "ef3bab7e5d39f5407358948616a9e8339a860e23f75f232196a2a12acf149e11"
+      ],
+      "src/ui/capability-choices.js": [
+        null,
+        "c3ca217688a0cf3d1a1aee86a8441c5fd789c99d40296a5f43c4d75f8385d605"
+      ],
+      "src/ui/model-selector.js": [
+        "ffcc57369870662e335e93dba9ee3232755bfadd25ae7cf7e38ace0f5b535d2c",
+        "50116c5a629db772e25d0e8809b2ed4f5c72d3c4d5c2a5e259e14669e938b5cc"
+      ],
+      "src/ui/role-manager.js": [
+        "2a13c0e445d94e7f59a89770b333bed89c67e31d2e1054b91cebda7b21a4108e",
+        "50469f0b4031dbeadc0e1b4fa528435988ac0ca5649a914919b3ab1b9cf348bf"
+      ],
+      "src/ui/settings-composition.js": [
+        "7f0baff1588998592a331c11c62114d1bb2d290dda0bc3c886362cf5aabc51b5",
+        "00f1f29561a24676cb27f24bc18f46562289fae56a856c0b31eb6c231bfd63d7"
+      ]
+    }
   }
 }

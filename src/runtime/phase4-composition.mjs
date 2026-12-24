@@ -12,6 +12,7 @@ import { dirname, isAbsolute, join } from "node:path";
 import { MIN_ANSWER_TOKENS, clampThinkingBudgetToAnswerRoom, thinkingBudgetForLevel } from "@earendil-works/pi-ai/api/simple-options";
 import { clampThinkingLevel, validateToolArguments } from "@earendil-works/pi-ai";
 import { streamSimple } from "@earendil-works/pi-ai/api/openai-completions";
+import { imageProviders } from "../plugins/provider-profiles/image-providers.mjs";
 import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 import { convertToLlm, estimateTokens } from "@earendil-works/pi-coding-agent";
 import { createHostShield, createHostShieldBackup } from "../plugins/host-shield/index.mjs";
@@ -65,9 +66,7 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
     getProjectsRag: () => projectsRag, getChatImport: () => chatImport, getImportGuide: () => importGuide });
   const nativeFiles = createNativeFiles({ appProcess: app, platform: loadWindowsUrlHost ? "wsl" : "linux", writer, bindSelectedDestination, resolveDesktopArtifact, assertFileAction, loadWindowsImportDesktop, loadWindowsShare, loadWindowsDialog, loadWindowsUrlHost, extendArtifactHandoff });
   const piHelpers = Object.freeze({ MIN_ANSWER_TOKENS, clampThinkingLevel, thinkingBudgetForLevel, clampThinkingBudgetToAnswerRoom, validateToolArguments, convertToLlm, estimateTokens });
-  const openrouter = openrouterProvider();
-  const imageProvider = { getModels: () => openrouter.getAllModels().filter(model => model.type === "image"),
-    generateImages: (...args) => openrouter.generateImages(...args) };
+  const imageProvider = imageProviders({openrouter:openrouterProvider()});
   const streamImage = ({ model, context, options }) => streamSimple(model, context, options).result();
   let pi = null, router = null, local = null, providerService = null, providerGeneration = 0, mirage = null, mirabile = null, conversationProduct = null;
   let prepared = false, bound = false, initialized = false, initializedPromise = null, activated = false, retired = false;
@@ -137,11 +136,11 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
     return target.k === "l" ? localRun() : hostedRun(target.p, target.m);
   }
   let targets;
-  const readPrimary = async (identity) => {
+  const readPrimary = async (identity, inventory) => {
     if (identity === null || identity === undefined) return null;
     let projected;
     try {
-      projected = await targets.projectTarget(identity);
+      projected = await targets.projectTarget(identity, undefined, inventory);
     } catch (error) {
       if (error?.code === "PROVIDER_TARGET_UNAVAILABLE" || error?.code === "MIRA_LOCAL_TARGET_UNAVAILABLE" || error?.code === "MIRA_TARGET_IDENTITY_INVALID")
         throw Object.assign(new Error("PROVIDER_TARGET_UNAVAILABLE"), { code: "PROVIDER_TARGET_UNAVAILABLE", status: 409 });
@@ -151,7 +150,7 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
     // G2-R3 — recheck target currentness after the awaited projection.
     try { projected.assertCurrent?.(); }
     catch { throw Object.assign(new Error("PROVIDER_TARGET_UNAVAILABLE"), { code: "PROVIDER_TARGET_UNAVAILABLE", status: 409 }); }
-    return Object.freeze({ identity, label: projected.model.name, kind: projected.kind, modelId: projected.model.id, imageCapable: (projected.model.input ?? []).includes("image") === true });
+    return Object.freeze({ identity, account:projected.account, label: projected.model.name, kind: projected.kind, modelId: projected.model.id, imageCapable: (projected.model.input ?? []).includes("image") === true });
   };
   const continuity = createStreamContinuity();
   const providerFactory = ({ generation } = {}) => {
@@ -201,17 +200,25 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
         bindExecutionQualification: (resolve) => local.bindExecutionQualification(resolve), readExecutionBasis: local.readExecutionBasis });
       mirabile = createMirabile({ dataRoot, incarnation: incarnationId, assertIncarnation, retirementSignal,
         qualificationRoot: join(repoRoot, "src", "plugins", "mirabile", "qualifications"),
-        modelArtifacts, providerProfiles: {snapshot:providerService.snapshot, acquireUse:providerService.acquireUse,
+        modelArtifacts, providerProfiles: {assertMediaAccount:providerService.assertMediaAccount,snapshot:providerService.mediaSnapshot, captureRead:() => providerService.operations.captureRead(), acquireUse:providerService.acquireUse,
           readRevision:providerService.readRevision, resolveImageCredentialBinding:providerService.resolveImageCredentialBinding},
         localRuntime: {auxiliary:local.auxiliary},
         startAuxiliary: (spec, auxiliarySignal) => app.startAuxiliary(spec, auxiliarySignal),
-        readConnected: async signal => local.describeConnectedMedia((await targets.list(signal)).modelTargets.items, signal),
-        connectedImage: (identity, context, options) => routeMedia(identity,
+        readConnected: async (signal, inventory) => {
+          const read = providerService.operations.captureRead();
+          inventory ??= await providerService.mediaSnapshot();
+          const list = await targets.list(signal, inventory);
+          const items = await local.describeConnectedMedia(list.modelTargets.items, signal);
+          read.assertCurrent();
+          const accounts = new Map([...inventory.fixed,...inventory.compatible].map(row=>[row.id,row.account]));
+          return items.map(item=>({...item,account:accounts.get(decodeTargetIdentity(item.identity)?.p)}));
+        },
+        connectedImage: (identity, context, options, account) => routeMedia(identity,
           () => local.completeImage(identity, context, options, streamImage),
-          (profile, model) => providerService.completeImage(profile, model, context, options)),
-        connectedAudio: (identity, form, signal, read, readLocal) => routeMedia(identity,
+          (profile, model) => providerService.completeImage(profile, model, context, options, account)),
+        connectedAudio: (identity, form, signal, read, readLocal, account) => routeMedia(identity,
           () => local.transcribe(identity, form, signal, readLocal),
-          (profile, model) => providerService.transcribe(profile, model, form, signal, read)),
+          (profile, model) => providerService.transcribe(profile, model, form, signal, read, account)),
         streamImage, imageProvider, projects: projectsRag,
         resolveContext: (ref, options) => requireOwner("conversationProduct").resolveSpecialistContext(ref, options),
         requestAcceleration: (value, signal) => requireOwner("mirage").requestEnabled(value, signal),

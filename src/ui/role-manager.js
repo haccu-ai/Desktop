@@ -1,3 +1,4 @@
+import { capabilityChoices } from "./capability-choices.js";
 import { dropdownCaption, dropdownTrigger, buildDropdown, buildLineItemCard, buildStatus, cardActionColumn } from "./style-central.js";
 const features = {
   "image-understanding": ["imageHelper", "imageHint"],
@@ -21,6 +22,9 @@ export function createRoleManagerUi({ createHouseSelect, api, ui, createRightPan
     return node;
   };
   const showFailure = error => { status.textContent = error?.message || ui("roleManager.unavailable"); };
+  const helpers = capabilityChoices({ui,api,createRightPaneElement,createHouseSelect,features,
+    current:getPrimaryIdentity,refresh:manual=>refresh(null,manual)});
+  let catalogue, timer;
   element.append(content, status);
   async function save(path, body, focusId) {
     if (saving || !element.isConnected) return;
@@ -96,8 +100,13 @@ export function createRoleManagerUi({ createHouseSelect, api, ui, createRightPan
       if (row.selectedOptionId !== null) select.value = row.selectedOptionId;
 
       const disconnecting = () => select.value === row.selectedOptionId && select.value !== "unassigned" || select.value === "";
-      const apply = button(ui("modelProviders.login"), () => save(`/_runtime/roles/${row.id}`,
-        { expectedRevision: current.revision, optionId: disconnecting() ? "unassigned" : select.value }, row.id));
+      const apply = button(ui("modelProviders.login"), () => {
+        const optionId = disconnecting() ? "unassigned" : select.value;
+        const review = [current.proposal,...(current.additionalProposals ?? [])].find(item =>
+          item?.changed && item.gaps.some(gap=>gap.role === row.id && gap.choices[0].id === optionId));
+        if (review) return helpers.offer({...current,proposal:review,additionalProposals:[]},true);
+        return save(`/_runtime/roles/${row.id}`,{expectedRevision:current.revision,optionId},row.id);
+      });
       const changed = () => {
         const choice = row.options.find(option => option.id === select.value);
         apply.textContent = ui(disconnecting() || select.value === "unassigned" ? "modelProviders.logout" : "modelProviders.login");
@@ -130,7 +139,8 @@ export function createRoleManagerUi({ createHouseSelect, api, ui, createRightPan
     }
     return section;
   }
-  async function refresh(focusId) {
+  async function refresh(focusId, manual = false) {
+    clearTimeout(timer);
     if (saving) return;
     const request = ++version, expected = getPrimaryIdentity();
     targetIdentity = expected; pending?.abort();
@@ -148,7 +158,9 @@ export function createRoleManagerUi({ createHouseSelect, api, ui, createRightPan
       snapshot = value;
       const sections = snapshot.rows.map(row => renderRow(row, snapshot));
       content.replaceChildren(createRightPaneElement("subheading", {text:ui("roleManager.heading")}), ...sections);
+      if (snapshot.proposal) content.append(button(ui("roleManager.helpers"), () => refresh(null,true)));
       status.textContent = "";
+      if (!focusId) helpers.offer(snapshot,manual);
       if (focusId) [...content.children].find(node => node.dataset.localUiRole === focusId)?.querySelector("button:not(:disabled),select")?.focus();
       requestLayout();
     } catch (error) {
@@ -156,12 +168,17 @@ export function createRoleManagerUi({ createHouseSelect, api, ui, createRightPan
       snapshot = null; content.replaceChildren(); showFailure(error);
     } finally { if (pending === controller) pending = null; }
   }
-  function targetChanged() {
+  function targetChanged(key) {
     const next = getPrimaryIdentity();
-    if (next === targetIdentity) return;
+    if (next === targetIdentity && key === catalogue) return;
+    const changed = catalogue !== undefined && key !== catalogue;
+    catalogue = key;
+    clearTimeout(timer);
+    if (!changed && next === targetIdentity && pending) return;
     targetIdentity = next; ++version; pending?.abort();
+    helpers.forget();
     snapshot = null; content.replaceChildren();
-    if (element.isConnected && !saving) void refresh();
+    if (!saving && (next || element.closest("details[open]"))) timer = setTimeout(() => void refresh(),150);
   }
   return Object.freeze({ element, refresh, targetChanged });
 }

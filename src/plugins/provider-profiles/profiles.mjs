@@ -1,3 +1,5 @@
+import { settledValues } from "./projection.mjs";
+import { imageAccount } from "../../lib/image-routes.mjs";
 import { selectedDetails } from "./compatible-details.mjs";
 import { randomUUID } from "node:crypto";
 import { normalizeProfileFields, nextProfileRevision, validateProfileStore, profileError } from "./profile-schema.mjs";
@@ -8,12 +10,7 @@ function autoContext(details, previous) {
   return details.contextWindow || previous?.contextWindow || 16384;
 }
 
-async function settledValues(promises) {
-  const results = await Promise.allSettled(promises);
-  const failure = results.find((result) => result.status === "rejected");
-  if (failure) throw failure.reason;
-  return results.map((result) => result.value);
-}
+
 
 // Owns credential-blind committed intent; executable registrations remain Pi-owned.
 export function createCompatibleProfiles({ operations, readStore, writeStore, createProvider,
@@ -175,9 +172,9 @@ export function createCompatibleProfiles({ operations, readStore, writeStore, cr
       });
       return operations.track(task);
     },
-    snapshot() { return operations.track(Promise.resolve().then(async () => {
+    snapshot({mediaOnly = false} = {}) { return operations.track(Promise.resolve().then(async () => {
       ready(); const profiles = committed.profiles;
-      const projected = await settledValues(profiles.map((profile) => safe(profile.id)));
+      const projected = await settledValues(profiles.map(profile => safe(profile.id)), mediaOnly, operations.signal);
       ready(); if (profiles !== committed.profiles) throw profileError("PROVIDER_PROFILE_UNAVAILABLE", 409);
       return Object.freeze(projected);
     })); },
@@ -284,7 +281,7 @@ export function createCompatibleProfiles({ operations, readStore, writeStore, cr
       ready(); signal?.throwIfAborted();
       if (blocked.has(profileId)) throw profileError("PROVIDER_IMAGE_BINDING_UNAVAILABLE", 409);
       const profile = requireProfile(profileId);
-      if (profile.disconnected || profile.authMode !== "api-key" || profile.baseUrl !== "https://openrouter.ai/api/v1")
+      if (!imageAccount(profile))
         throw profileError("PROVIDER_IMAGE_BINDING_UNAVAILABLE", 409);
       const use = operations.acquireUse(profileId, expectedRevision, (id) => find(id)?.revision);
       try {
@@ -293,7 +290,7 @@ export function createCompatibleProfiles({ operations, readStore, writeStore, cr
         const resolved = await runtime.getAuth(profileId, { signal: combined });
         combined.throwIfAborted(); ready(); use.assertCurrent();
         if (typeof resolved?.auth?.apiKey !== "string" || !resolved.auth.apiKey.trim() ||
-            resolved.auth.baseUrl !== "https://openrouter.ai/api/v1")
+            resolved.auth.baseUrl !== profile.baseUrl)
           throw profileError("PROVIDER_IMAGE_BINDING_UNAVAILABLE", 409);
         return Object.freeze({ profileId, revision: use.revision, generation: use.generation,
           auth: resolved.auth, env: resolved.env, signal: combined,

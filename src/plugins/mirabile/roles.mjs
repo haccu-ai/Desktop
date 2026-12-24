@@ -1,5 +1,9 @@
+import { roleRows } from "./role-rows.mjs";
+import { accelerationProjection } from "./acceleration-projection.mjs";
+import { validGroup, destinationChanged, holdChoices, temporaryHelpers } from "./helper-candidates.mjs";
+import { imageAccount, imageEndpoint } from "../../lib/image-routes.mjs";
 import { readCheckedFile } from "../../lib/checked-read.mjs";
-import { connectedChoices, automaticGeneration } from "./connected-models.mjs";
+import { connectedChoices, automaticGeneration, automaticInput, inputRow } from "./connected-models.mjs";
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -18,7 +22,6 @@ const LOCAL_ROLES = Object.freeze({
   "image-understanding": Object.freeze({ label: "Image Understanding", assets: Object.freeze(["image-model", "image-projector"]), record: "image", optionLabel: "Gemma local image understanding" }),
   "transcription-asr": Object.freeze({ label: "Transcription / ASR", assets: Object.freeze(["asr-model", "asr-projector"]), record: "asr", optionLabel: "Qwen local transcription" }),
 });
-const ACC_STATUS = { automatic_requested: "ready", provider_managed: "unavailable", engaged: "ready", applying: "busy", pending: "busy", disabled: "unassigned", unconfigured: "unavailable", unavailable: "unavailable", failed: "unavailable", target_only_fallback: "unavailable" };
 
 // The single role owner: G2 role-state persistence plus the five-row Product
 // projection and the whole role mutation.  The mutation slot is reserved
@@ -103,17 +106,10 @@ export function createRoleOwner({
     initialized = true;
     return state;
   };
-  const capture = () => {
-    const captured = current();
-    const binding = (value) => value === null ? null : Object.freeze({ ...value });
-    return Object.freeze({
-      revision: captured.revision,
-      bindings: Object.freeze({
-        "image-understanding": binding(captured.bindings["image-understanding"]),
-        "transcription-asr": binding(captured.bindings["transcription-asr"]),
-        "image-generation": binding(captured.bindings["image-generation"]),
-      }),
-    });
+  const temporary = temporaryHelpers();
+  const capture = identity => {
+    const {revision,bindings} = temporary.overlay(current(), identity);
+    return Object.freeze({revision,bindings:Object.freeze({...bindings})});
   };
   const assertRevision = (revision) => {
     const live = current();
@@ -132,7 +128,6 @@ export function createRoleOwner({
       fail(code);
     return identity;
   };
-  const publicOption = (option) => Object.freeze({ id: option.id, label: option.label, downloadBytes: option.downloadBytes });
   const localOption = (roleId) => {
     const meta = LOCAL_ROLES[roleId];
     const binding = { kind: "local", modelAssetId: meta.assets[0], projectorAssetId: meta.assets[1] };
@@ -149,146 +144,52 @@ export function createRoleOwner({
     }, 0);
     return Object.freeze({ id, label: meta.optionLabel, downloadBytes, binding });
   };
-  const localRow = (role, roleId, primary, busy, items) => {
-    const meta = LOCAL_ROLES[roleId];
-    const binding = role.bindings[roleId];
-    const verified = meta.assets.every((asset) => assetFacts.get(asset)?.cached === true);
-    const choices = connectedChoices(items, roleId);
-    const auto = choices.find(option => option.binding.identity === primary?.identity);
-    const override = choices.find(option => option.binding.identity === binding?.identity);
-    const native = Boolean(auto || meta.record === "image" && primary?.imageCapable);
-    const primaryPath = native && (!binding || binding.identity === primary?.identity && binding.kind === "connected");
-    const automaticLabel = native ? auto?.label || primary.label : undefined;
-    let status, reason;
-    if (primaryPath) { status = "ready"; reason = null; }
-    else if (primary === null) { status = binding ? "unavailable" : "unassigned"; reason = "target_unsupported"; }
-    else if (busy && binding) { status = "busy"; reason = "resource_busy"; }
-    else if (!binding) { status = "unassigned"; reason = null; }
-    else if (binding.kind === "connected") { status = override ? "ready" : "unavailable"; reason = override ? null : "target_unsupported"; }
-    else if (!verified) { status = "unavailable"; reason = "dependency_missing"; }
-    else { status = "ready"; reason = null; }
-    const effectivePath = primary === null ? null : primaryPath ? "primary"
-      : binding && (binding.kind === "connected" ? override : verified) ? "specialist" : null;
-    const option = localOption(roleId);
-    const selectedOptionId = binding === null ? "unassigned"
-      : binding.kind === "connected" ? override?.id ?? null : option && binding.modelAssetId === option.binding.modelAssetId && binding.projectorAssetId === option.binding.projectorAssetId ? option.id : null;
-    return { binding, status, reason, effectivePath, option, choices, automaticLabel, selectedOptionId };
-  };
-  // The frozen provider addendum admits image-generation credentials only for
-  // extant compatible profiles with the exact OpenRouter base URL, api-key
-  // authMode, configured auth and current availability.
-  const imageEligible = (profile) => profile?.auth?.configured === true &&
-    profile?.baseUrl === "https://openrouter.ai/api/v1" && profile?.authMode === "api-key" &&
-    profile?.available !== false;
+  const localRow = (role, roleId, primary, busy, items) => inputRow({
+    roleId, primary, busy, items, binding:role.bindings[roleId], option:localOption(roleId),
+    verified:LOCAL_ROLES[roleId].assets.every(asset => assetFacts.get(asset)?.cached === true)
+  });
+  const imageEligible = profile => profile?.auth?.configured === true &&
+    profile.available === true && !!imageAccount(profile);
   const generationOptions = async (projection, identity) => {
     const eligible = (projection.compatible ?? []).filter(imageEligible);
     const options = [];
     for (const profile of [...eligible].sort(byId))
       for (const model of [...(catalogue ?? [])].sort(byId)) {
-        const binding = { credentialProfileId: profile.id, imageProviderId: "openrouter", imageModelId: model.id };
+        if (model.provider !== imageAccount(profile) || !imageEndpoint(model)) continue;
+        const binding = { ...(profile.account ? {account:profile.account} : {}), credentialProfileId: profile.id, imageProviderId: model.provider, imageModelId: model.id };
         options.push(Object.freeze({ id: sha256(canonical({ v: 1, roleId: "image-generation", binding, profileRevision: profile.revision,
           piGeneration: identity.piGeneration, imageCatalogueArtifactId: identity.imageCatalogueArtifactId })), label: `${profile.name} — ${model.name ?? model.id}`, downloadBytes: 0, binding, profileRevision: profile.revision }));
       }
     return { eligible, options };
   };
-  // The acceleration row is a pure projection of the real MIRAGE snapshot
-  // shape: desired records plus the committed local execution capture.
-  const accelerationProjection = (accel, primary) => {
-    if (primary?.kind === "hosted") accel = { records: [], applied: null, managedByProvider: true };
-    else if (!primary || (primary.kind === "local" && primary.modelId !== accel?.applied?.candidate?.routerId)) accel = { records: [], applied: null };
-    const applied = accel && typeof accel === "object" ? accel.applied ?? null : null;
-    const targetKey = applied && typeof applied.targetKey === "string" ? applied.targetKey : null;
-    const record = targetKey && accel && Array.isArray(accel.records)
-      ? accel.records.find((item) => item?.targetKey === targetKey) ?? null : null;
-    const requestedEnabled = record ? record.desired.enabled === true : Boolean(targetKey);
-    const appliedEnabled = applied?.execution?.intentReceipt?.owner === "mirage" &&
-      applied?.execution?.acceleration?.mechanism === "ngram-simple";
-    const disposition = record?.lastDisposition ?? null;
-    let state;
-    if (accel?.managedByProvider === true) state = "provider_managed";
-    else if (accel?.unavailable === true) state = "unavailable";
-    else if (!targetKey) state = "unconfigured";
-    else if (disposition?.status === "pending" && applied !== null && applied.idle === false) state = "applying";
-    else if (disposition?.status === "pending") state = "pending";
-    else if (appliedEnabled) state = "automatic_requested";
-    else if (disposition?.status === "fallback" || disposition?.status === "unavailable") state = "failed";
-    else if (requestedEnabled) state = record?.lastDisposition?.failedRevision != null ? "target_only_fallback" : "pending";
-    else state = "disabled";
-    return Object.freeze({ targetKey,
-      selectionDigest: applied?.selectionDigest ?? null,
-      generation: Number.isSafeInteger(applied?.generation) && applied.generation >= 0 ? applied.generation : null,
-      revision: Number.isSafeInteger(record?.revision) && record.revision >= 0 ? record.revision : 0,
-      requestedEnabled, appliedEnabled, state,
-      reason: state === "unconfigured" || state === "target_only_fallback" || state === "unavailable" ? "target_unsupported"
-        : state === "failed" ? "operation_failed" : null });
-  };
-  const rows = async ({ modelIdentity, captured }) => {
+  const rows = async ({modelIdentity,captured,signal = retirementSignal}) => {
+    const read = providerProfiles.captureRead?.();
     const projection = await providerProfiles.snapshot();
     active();
     if (current().revision !== captured.revision) fail("MIRA_ROLE_STALE");
-    const primary = await readPrimary(modelIdentity ?? null);
+    const primary = await readPrimary(modelIdentity ?? null,projection);
+    const items = await readConnected(signal,projection);
+    read?.assertCurrent();
+    const generation = await generationOptions(projection,await requireIdentity("MIRA_ROLE_INPUT_INVALID"));
+    signal.throwIfAborted();
+    read?.assertCurrent();
     active();
     if (current().revision !== captured.revision) fail("MIRA_ROLE_STALE");
-    const accel = accelerationProjection(readAcceleration(primary), primary);
-    const busy = isJobBusy();
-    const result = [];
-    const items = await readConnected(retirementSignal);
-    const primaryLabel = items.find(item => item.identity === primary?.identity)?.metadata.name || primary?.label;
-    result.push(Object.freeze({ id: "primary-conversation", label: "Primary Conversation", binding: null, selectedOptionId: null,
-      status: primary ? "ready" : "unavailable", reason: primary ? null : "target_unsupported", options: Object.freeze([]),
-      primary: Object.freeze({ identity: primary?.identity ?? null, label: primaryLabel ?? null }) }));
-    for (const [roleId, meta] of Object.entries(LOCAL_ROLES)) {
-      const row = localRow(captured, roleId, primary, busy, items);
-      result.push(Object.freeze({ id: roleId, label: meta.label, automaticLabel: row.automaticLabel, binding: row.binding, selectedOptionId: row.selectedOptionId,
-        status: row.status, reason: row.reason,
-        options: Object.freeze([Object.freeze({ id: "unassigned", label: "Not configured", downloadBytes: 0 }), ...row.choices.map(publicOption), publicOption(row.option)]),
-        effectivePath: row.effectivePath }));
-    }
-    const generationIdentity = await requireIdentity("MIRA_ROLE_INPUT_INVALID");
-    active();
-    if (current().revision !== captured.revision) fail("MIRA_ROLE_STALE");
-    const { eligible, options } = await generationOptions(projection, generationIdentity);
-    const automatic = automaticGeneration(primary, options);
-    const saved = captured.bindings["image-generation"];
-    const genBinding = saved || automatic?.binding;
-    const genProfile = genBinding ? eligible.find((profile) => profile.id === genBinding.credentialProfileId) : undefined;
-    const genOption = genBinding ? options.find((option) => option.binding.credentialProfileId === genBinding.credentialProfileId &&
-      option.binding.imageModelId === genBinding.imageModelId) : undefined;
-    let genStatus, genReason;
-    if (busy && genBinding) { genStatus = "busy"; genReason = "resource_busy"; }
-    else if (!genBinding) { genStatus = "unassigned"; genReason = null; }
-    else if (!genProfile || genProfile.available === false) { genStatus = "unavailable"; genReason = "provider_unavailable"; }
-    else if (!genOption) { genStatus = "unavailable"; genReason = "target_unsupported"; }
-    else { genStatus = "ready"; genReason = null; }
-    result.push(Object.freeze({ id: "image-generation", label: "Image Generation", binding: saved, automaticLabel: automatic?.label,
-      selectedOptionId: saved ? (genOption?.id ?? null) : "unassigned", status: genStatus, reason: genReason,
-      options: Object.freeze([Object.freeze({ id: "unassigned", label: "Not configured", downloadBytes: 0 }), ...options.map(publicOption)]) }));
-    result.push(Object.freeze({ id: "speculative-acceleration", label: "Draft / Speculative Acceleration", binding: null, selectedOptionId: null,
-      status: ACC_STATUS[accel.state] ?? "unavailable", reason: accel.reason,
-      options: Object.freeze([]), acceleration: accel }));
-    const pathCapability = (row) => ({ state: row.effectivePath ? "supported" : row.binding ? "setup" : primary?.kind === "local" ? "unsupported" : "unknown", path: row.effectivePath ?? null });
-    result[0] = Object.freeze({ ...result[0], capabilities: Object.freeze([
-      Object.freeze({ id: "text", state: primary ? "supported" : "setup", path: primary ? "primary" : null }),
-      Object.freeze({ id: "image", ...pathCapability(result[1]) }),
-      Object.freeze({ id: "transcription", ...pathCapability(result[2]) }),
-      Object.freeze({ id: "generation", state: genStatus === "ready" ? "supported" : genBinding ? "setup" : "optional", path: genStatus === "ready" ? "provider" : null }),
-    ]) });
-    const dto = Object.freeze({ version: 1, revision: captured.revision, rows: Object.freeze(result) });
-    if (result.some((row) => row.options.length > 4096) || Buffer.byteLength(JSON.stringify(dto)) > 4 * 1024 * 1024) throw new Error("MIRA_ROLE_RESPONSE_TOO_LARGE");
-    return dto;
+    return roleRows({modelIdentity,captured,projection,primary,items,generation,localRow,LOCAL_ROLES,
+      accel:accelerationProjection(readAcceleration(primary),primary),busy:isJobBusy()});
   };
   const snapshot = async ({ modelIdentity = null } = {}) => {
     if (modelIdentity !== null && (typeof modelIdentity !== "string" || !modelIdentity || Buffer.byteLength(modelIdentity, "utf8") > 8192))
       fail("MIRA_ROLE_INPUT_INVALID");
     await reloadQualificationRecords();
-    const captured = capture();
-    return rows({ modelIdentity, captured });
+    const captured = capture(modelIdentity);
+    return (await rows({ modelIdentity, captured })).dto;
   };
   const mediaCapabilities = async (identity, signal) => {
     if (identity !== null && (typeof identity !== "string" || !identity || Buffer.byteLength(identity, "utf8") > 8192))
       fail("MIRA_ROLE_INPUT_INVALID");
     await reloadQualificationRecords();
-    const captured = capture();
+    const captured = capture(identity);
     let primary;
     try { primary = await readPrimary(identity ?? null); } catch { primary = null; }
     signal?.throwIfAborted();
@@ -311,11 +212,16 @@ export function createRoleOwner({
   const update = async (roleId, body, signal) => {
     active();
     if (mutation || isJobBusy()) fail("SPECIALIST_BUSY");
-    if (!ids.has(roleId)) fail("MIRA_ROLE_INPUT_INVALID");
-    if (!body || typeof body !== "object" || Object.keys(body).sort().join(",") !== "expectedRevision,optionId" ||
-        !Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 0 ||
-        (body.optionId !== "unassigned" && (typeof body.optionId !== "string" || !/^[a-f0-9]{64}$/.test(body.optionId))))
-      fail("MIRA_ROLE_INPUT_INVALID");
+    const grouped = roleId === "helpers";
+    if (grouped) {
+      if (!validGroup(body, ids)) fail("MIRA_ROLE_INPUT_INVALID");
+    } else {
+      if (!ids.has(roleId)) fail("MIRA_ROLE_INPUT_INVALID");
+      if (!body || typeof body !== "object" || Object.keys(body).sort().join(",") !== "expectedRevision,optionId" ||
+          !Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 0 ||
+          (body.optionId !== "unassigned" && (typeof body.optionId !== "string" || !/^[a-f0-9]{64}$/.test(body.optionId))))
+        fail("MIRA_ROLE_INPUT_INVALID");
+    }
     const before = current();
     if (before.revision !== body.expectedRevision) fail("MIRA_ROLE_STALE");
     if (before.revision === Number.MAX_SAFE_INTEGER) fail("MIRA_ROLE_STALE");
@@ -332,15 +238,15 @@ export function createRoleOwner({
       // E19 defect #25 — qualification records are observed at commit time,
       // after the synchronous slot reservation above.
       await reloadQualificationRecords();
-      const projection = await providerProfiles.snapshot();
+      const projection = grouped ? null : await providerProfiles.snapshot();
       ownAssert();
       signal?.throwIfAborted();
       let binding, genIdentity = null, localMeta = null;
-      if (body.optionId === "unassigned") {
+      if (grouped) binding = null;
+      else if (body.optionId === "unassigned") {
         binding = null;
       } else if (roleId === "image-generation") {
-        // The option digest must be re-resolved against the current Pi
-        // catalogue identity; drift makes the submitted ID stale.
+        // Re-resolve against the current Pi catalogue identity.
         genIdentity = await requireIdentity("MIRA_ROLE_STALE");
         ownAssert();
         signal?.throwIfAborted();
@@ -352,15 +258,19 @@ export function createRoleOwner({
         if (!option || !profile || profile.available === false) fail("MIRA_ROLE_STALE");
         binding = option.binding;
       } else {
-        const option = [localOption(roleId), ...connectedChoices(await readConnected(signal), roleId)].find(item => item.id === body.optionId);
+        const option = [localOption(roleId), ...connectedChoices(await readConnected(signal,projection), roleId)].find(item => item.id === body.optionId);
         ownAssert();
         if (!option || option.id !== body.optionId) fail("MIRA_ROLE_STALE");
         binding = option.binding;
       }
-      if (JSON.stringify(binding) === JSON.stringify(before.bindings[roleId])) return; // no-op: no acquisition, no write, no revision bump
+      if (!grouped && destinationChanged(temporary.get(roleId) ?? before.bindings[roleId],binding)) fail("MIRA_ROLE_STALE");
+      if (!grouped && !temporary.has(roleId) && JSON.stringify(binding) === JSON.stringify(before.bindings[roleId])) return; // no-op: no acquisition, no write, no revision bump
       let use;
       try {
-        if (roleId === "image-generation") {
+        if (grouped) {
+          use = await holdChoices(body, () => rows({modelIdentity:body.modelIdentity,captured:capture(body.modelIdentity),signal}),
+            (id,revision) => providerProfiles.acquireUse(id,revision), ownAssert);
+        } else if (roleId === "image-generation") {
           if (binding) {
             // The real provider use is retained for this revision until the
             // atomic role write and released in this joined finally.  Save
@@ -388,8 +298,15 @@ export function createRoleOwner({
               fresh.imageCatalogueArtifactId !== genIdentity.imageCatalogueArtifactId)
             fail("MIRA_ROLE_STALE");
         }
+        const {saved,session} = grouped ? temporary.split(use,body) : {saved:{[roleId]:binding},session:{}};
+        if (!Object.keys(saved).length) {
+          signal.throwIfAborted();
+          temporary.apply(body.modelIdentity,session);
+          state = Object.freeze({...before,revision:before.revision+1});
+          return;
+        }
         const next = parseRoleState(roleStateBytes({ v: 1, revision: before.revision + 1,
-          bindings: { ...before.bindings, [roleId]: binding } }));
+          bindings: { ...before.bindings, ...saved } }));
         try {
           // Request cancellation and both retirement fences bound the whole
           // pre-commit write; post-rename uncertainty stays truthful.
@@ -402,6 +319,8 @@ export function createRoleOwner({
           throw error;
         }
         ownAssert();
+        temporary.remove(Object.keys(saved));
+        if (Object.keys(session).length) temporary.apply(body.modelIdentity,session);
         state = next;
       } finally {
         use?.release();
@@ -429,7 +348,7 @@ export function createRoleOwner({
     const work = (async () => { try { await commit(); } finally { mutation = false; } })();
     mutationWork = work;
     work.finally(() => { if (mutationWork === work) mutationWork = undefined; }).catch(() => {});
-    return work.then(() => snapshot());
+    return work.then(() => grouped ? {revision:before.revision+1} : snapshot());
   };
   const profileRevisionFor = (projection, profileId) => (projection.compatible ?? []).find((item) => item?.id === profileId)?.revision;
   return Object.freeze({
@@ -437,7 +356,7 @@ export function createRoleOwner({
     snapshot,
     capture,
     async resolve(identity, roleIds, signal) {
-      const saved = capture();
+      const saved = capture(identity);
       if (!identity || roleIds.every(id => saved.bindings[id])) return saved;
       const bindings = {...saved.bindings};
       const items = roleIds.some(id => id !== "image-generation" && !bindings[id]) ? await readConnected(signal) : [];
@@ -447,7 +366,7 @@ export function createRoleOwner({
           const projection = await providerProfiles.snapshot();
           const {options} = await generationOptions(projection, await requireIdentity("MIRA_ROLE_STALE"));
           bindings[id] = automaticGeneration({identity}, options)?.binding ?? null;
-        } else bindings[id] = connectedChoices(items, id).find(option => option.binding.identity === identity)?.binding ?? null;
+        } else bindings[id] = automaticInput(connectedChoices(items, id), id, {identity})?.binding ?? null;
       }
       assertRevision(saved.revision);
       return { revision:saved.revision, bindings };

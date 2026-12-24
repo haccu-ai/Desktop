@@ -1,12 +1,6 @@
+import { allowedImageEndpoint } from "../../lib/image-routes.mjs";
 const LIMIT = 134217728;
 const fail = (code) => { throw new Error(code); };
-const endpoint = (value) => {
-  const url = new URL(value);
-  if (url.protocol !== "https:" || url.hostname !== "openrouter.ai" || url.port ||
-      url.username || url.password || !["/api/v1/chat/completions", "/api/v1/images"].includes(url.pathname) ||
-      url.search || url.hash) fail("MIRA_IMAGE_TRANSPORT_URL_INVALID");
-  return url;
-};
 const contentLength = (headers) => {
   const value = headers.get("content-length");
   if (value === null) return undefined;
@@ -17,14 +11,14 @@ const contentLength = (headers) => {
 
 // A single-effect transport guard.  Pi still owns request construction and
 // response normalization; this helper neither retries nor buffers JSON.
-export function createImageFetch({ fetchFn, signal, assertCurrent, trackWriter } = {}) {
+export function createImageFetch({ fetchFn, signal, assertCurrent, trackWriter, expectedUrl } = {}) {
   if (typeof fetchFn !== "function" || !signal || typeof assertCurrent !== "function" ||
       typeof trackWriter !== "function") fail("MIRA_IMAGE_TRANSPORT_INVALID");
   return async function imageFetch(input, init) {
     assertCurrent();
     if (signal.aborted) throw signal.reason || new Error("MIRA_IMAGE_TRANSPORT_ABORTED");
     let request;
-    try { request = new Request(input, init); endpoint(request.url); } catch (error) {
+    try { request = new Request(input, init); if (!allowedImageEndpoint(request.url) || (expectedUrl && expectedUrl !== request.url)) fail("MIRA_IMAGE_TRANSPORT_URL_INVALID"); } catch (error) {
       if (error?.message === "MIRA_IMAGE_TRANSPORT_URL_INVALID") throw error;
       fail("MIRA_IMAGE_TRANSPORT_URL_INVALID");
     }

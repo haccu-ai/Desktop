@@ -1,9 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { profileError } from "./profile-schema.mjs";
 
 export function createProviderOperations({ generation, assertIncarnation, invalidateIdle }) {
   if (!Number.isSafeInteger(generation) || typeof assertIncarnation !== "function" || typeof invalidateIdle !== "function") throw new TypeError("PROVIDER_OPERATION_DEPENDENCY_INVALID");
   const controller = new AbortController(), uses = new Map(), pending = new Set();
-  let mutation = null, retiring = false, cleanupDebt = null, reportDebt, readVersion = {};
+  let mutation = null, retiring = false, cleanupDebt = null, reportDebt, readVersion = randomUUID();
   const debtReported = new Promise(resolve => { reportDebt = resolve; });
   function current() {
     if (retiring || controller.signal.aborted) throw profileError("PROVIDER_NOT_ACTIVE", 503);
@@ -20,18 +21,18 @@ export function createProviderOperations({ generation, assertIncarnation, invali
     captureRead() {
       current(); if (mutation) throw profileError("PROVIDER_OPERATION_BUSY", 409);
       const captured = readVersion;
-      return Object.freeze({ assertCurrent() {
+      return Object.freeze({ version:captured, assertCurrent() {
         current(); if (mutation || captured !== readVersion) throw profileError("PROVIDER_OPERATION_BUSY", 409);
       } });
     },
     reserveMutation(providerId, { signal } = {}) {
       current(); signal?.throwIfAborted();
       if (mutation || (providerId === null ? uses.size : uses.get(providerId))) throw profileError("PROVIDER_OPERATION_BUSY", 409);
-      const token = {}; mutation = token; readVersion = {}; let released = false;
+      const token = {}; mutation = token; readVersion = randomUUID(); let released = false;
       return Object.freeze({
         signal: AbortSignal.any([controller.signal, ...(signal ? [signal] : [])]),
         assertCurrent() { current(); if (released || mutation !== token) throw profileError("PROVIDER_OPERATION_BUSY", 409); },
-        release() { if (!released) { released = true; if (mutation === token) { mutation = null; readVersion = {}; } } },
+        release() { if (!released) { released = true; if (mutation === token) { mutation = null; readVersion = randomUUID(); } } },
       });
     },
     acquireUse(providerId, expectedRevision, readRevision) {

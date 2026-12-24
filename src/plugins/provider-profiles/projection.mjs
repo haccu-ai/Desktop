@@ -10,3 +10,14 @@ export async function projectCompatibleProfile(profile, { runtime, available, si
       ...(row.transcription ? {transcription:true} : {}), input: Object.freeze([...row.input]), origin: row.origin }))),
   });
 }
+
+// Discovery can omit an inaccessible account. Provider settings and writes
+// remain strict; cancellation, retirement and revision conflicts always win.
+export async function settledValues(promises, mediaOnly = false, signal) {
+  const results = await Promise.allSettled(promises);
+  signal?.throwIfAborted();
+  const failure = results.find(({status,reason}) => status === "rejected" &&
+    (!mediaOnly || reason?.status === 409 || reason?.name === "AbortError"));
+  if (failure) throw failure.reason;
+  return results.filter(result => result.status === "fulfilled").map(result => result.value);
+}

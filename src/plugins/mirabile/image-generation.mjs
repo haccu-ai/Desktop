@@ -1,3 +1,4 @@
+import { imageEndpoint } from "../../lib/image-routes.mjs";
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -64,8 +65,7 @@ export async function generateImageArtifacts({ job, args, role, credential, mode
         (args.artifactIds !== undefined && (!Array.isArray(args.artifactIds) || args.artifactIds.length > 16 ||
          new Set(args.artifactIds).size !== args.artifactIds.length ||
          args.artifactIds.some((id) => !UUID.test(id))))) fail("MIRA_IMAGE_INPUT_INVALID");
-    if (model?.provider !== "openrouter" || model.id !== role.imageModelId ||
-        model.baseUrl !== "https://openrouter.ai/api/v1") fail("MIRA_IMAGE_ROLE_STALE");
+    if (!imageEndpoint(model) || model.provider !== role.imageProviderId || model.id !== role.imageModelId) fail("MIRA_IMAGE_ROLE_STALE");
     const input = [{ type: "text", text: args.text }];
     let referenceBytes = 0;
     for (const id of args.artifactIds ?? []) {
@@ -103,7 +103,7 @@ export async function generateImageArtifacts({ job, args, role, credential, mode
       ...imageOptions(args),
       apiKey: credential.auth?.apiKey, headers: credential.auth?.headers, env: credential.env,
       signal, timeoutMs: handle.remaining(), maxRetries: 0,
-      fetch: createImageFetch({ fetchFn, signal, assertCurrent,
+      fetch: createImageFetch({ fetchFn, signal, assertCurrent, expectedUrl:imageEndpoint(model),
         trackWriter: (promise) => { assertCurrent(); job.trackWriter(promise); } }),
     });
     job.trackWriter(effect);

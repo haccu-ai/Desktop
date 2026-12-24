@@ -1,5 +1,8 @@
+import { knownImageProvider } from "../../lib/image-routes.mjs";
 import { decodeTargetIdentity } from "../../lib/model-target-identity.mjs";
-const connected = value => value?.kind === "connected" && Object.keys(value).length === 2 && decodeTargetIdentity(value.identity);
+const knownShape = (value,size) => Object.keys(value).length === size + Number(Object.hasOwn(value,"account")) &&
+  (!Object.hasOwn(value,"account") || (typeof value.account === "string" && /^[a-f0-9]{64}$/.test(value.account)));
+const connected = value => value?.kind === "connected" && knownShape(value,2) && decodeTargetIdentity(value.identity);
 const compatibleProfile = /^mira-compatible-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 // The role owner checks the live transcription option at assignment and the
 // provider rechecks it at use. Only these two target types have an ASR route.
@@ -15,9 +18,9 @@ const local = (value, modelAssetId, projectorAssetId) =>
 const imageGeneration = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value) &&
   Object.getPrototypeOf(value) === Object.prototype &&
-  Object.keys(value).length === 3 && typeof value.credentialProfileId === "string" &&
+  knownShape(value,3) && typeof value.credentialProfileId === "string" &&
   compatibleProfile.test(value.credentialProfileId) &&
-  value.imageProviderId === "openrouter" && typeof value.imageModelId === "string" &&
+  knownImageProvider(value.imageProviderId) && typeof value.imageModelId === "string" &&
   !!value.imageModelId.trim() && [...value.imageModelId].length <= 512 &&
   !/[\u0000-\u001f\u007f-\u009f]/u.test(value.imageModelId);
 const object = (value, keys) => value !== null && typeof value === "object" &&

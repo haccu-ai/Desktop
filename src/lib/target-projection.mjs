@@ -11,7 +11,7 @@ export function createTargetProjection({ readLocalTargets, projectLocalTarget, c
   for (const value of [readLocalTargets, projectLocalTarget, captureProviderRead, providerSnapshot, resolveHostedTarget])
     if (typeof value !== "function") throw fail("MIRA_TARGET_PROJECTION_INVALID", 503);
 
-  async function projectTarget(identity, signal) {
+  async function projectTarget(identity, signal, inventory) {
     if (identity === null) return null;
     signal?.throwIfAborted();
     const record = decodeTargetIdentity(identity);
@@ -21,10 +21,10 @@ export function createTargetProjection({ readLocalTargets, projectLocalTarget, c
       signal?.throwIfAborted();
       return local ? Object.freeze(local) : null;
     }
-    const capture = await Promise.resolve(resolveHostedTarget({ profileId: record.p, modelId: record.m, signal }));
+    const capture = await Promise.resolve(resolveHostedTarget({ profileId: record.p, modelId: record.m, signal, inventory }));
     signal?.throwIfAborted();
     return Object.freeze({ identity, kind: "hosted", model: capture.model, profileId: capture.profileId, connectionName: capture.connectionName,
-      revision: capture.revision, generation: capture.generation,
+      account:capture.account, revision: capture.revision, generation: capture.generation,
       assertCurrent: capture.assertCurrent, assertHeld: capture.assertHeld });
   }
 
@@ -35,14 +35,15 @@ export function createTargetProjection({ readLocalTargets, projectLocalTarget, c
     return target;
   }
 
-  async function list(signal) {
+  async function list(signal, inventory) {
     const read = captureProviderRead();
-    const snapshot = await Promise.resolve(providerSnapshot());
+    const snapshot = inventory ?? await Promise.resolve(providerSnapshot());
     read.assertCurrent();
     signal?.throwIfAborted();
     const local = await Promise.resolve(readLocalTargets());
     signal?.throwIfAborted();
-    const items = [];
+    read.assertCurrent();
+    const items = [], connectionRevisions = [];
     const seen = new Set();
     const localItems = local?.modelTargets?.items;
     for (const row of Array.isArray(localItems) ? localItems : []) {
@@ -55,6 +56,7 @@ export function createTargetProjection({ readLocalTargets, projectLocalTarget, c
       for (const profile of Array.isArray(profiles) ? profiles : []) {
         if (!profile || profile.available !== true) continue;
         if (profile.auth?.configured !== true && !(compatible && profile.authMode === "none")) continue;
+        connectionRevisions.push(Object.freeze([profile.id, profile.revision, profile.account ?? null, snapshot.review ?? null]));
         for (const row of Array.isArray(profile.models) ? profile.models : []) {
           if (!row || !validTargetPart(row.id)) continue;
           if (!Number.isSafeInteger(row.contextWindow) || row.contextWindow <= 0) continue;
@@ -72,9 +74,9 @@ export function createTargetProjection({ readLocalTargets, projectLocalTarget, c
       }
     }
     const draftDefaultIdentity = local?.modelTargets?.draftDefaultIdentity ?? null;
-    const body = { modelTargets: { items, draftDefaultIdentity }, model: local?.model ?? null };
+    const body = { modelTargets: { items, draftDefaultIdentity, connectionRevisions }, model: local?.model ?? null };
     if (Buffer.byteLength(JSON.stringify(body), "utf8") > 33554432) throw fail("MIRA_TARGET_LIST_TOO_LARGE", 503);
-    return Object.freeze({ modelTargets: Object.freeze({ items: Object.freeze(items), draftDefaultIdentity }), model: body.model });
+    return Object.freeze({ modelTargets: Object.freeze({ items: Object.freeze(items), draftDefaultIdentity, connectionRevisions: Object.freeze(connectionRevisions) }), model: body.model });
   }
 
   return Object.freeze({ list, projectTarget, resolveForAdmission });
@@ -85,7 +87,7 @@ export function connectedTargetProjection(localRuntime, providerProfiles) {
     readLocalTargets: () => localRuntime.selection.modelTargets(),
     projectLocalTarget: (identity) => localRuntime.projectTarget(identity),
     captureProviderRead: () => providerProfiles.operations.captureRead(),
-    providerSnapshot: () => providerProfiles.snapshot(),
+    providerSnapshot: () => (providerProfiles.mediaSnapshot ?? providerProfiles.snapshot)(),
     resolveHostedTarget: (request) => providerProfiles.resolveHostedTarget(request),
   });
 }

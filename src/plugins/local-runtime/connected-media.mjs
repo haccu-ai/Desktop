@@ -2,10 +2,23 @@ export function localMediaOperations(router, withTargetUse) {
   return {
     async describeConnectedMedia(items, signal) {
       if (!items.some(row => row.target.provider === "local-runtime")) return items;
-      const records = await router.models({signal});
-      return items.map(row => row.target.provider === "local-runtime"
-        ? {...row, audio:records.find(record => record.id === row.target.model)?.architecture?.input_modalities?.includes("audio") === true}
-        : row);
+      // Inventory is read-only. Exclude sleeping or missing targets rather than
+      // waking a model or hiding healthy hosted choices when llama is restarting.
+      let records;
+      try { records = await router.models({signal}); }
+      catch (error) {
+        signal?.throwIfAborted();
+        if (error?.name === "AbortError") throw error;
+        records = [];
+      }
+      signal?.throwIfAborted();
+      return items.flatMap(row => {
+        if (row.target.provider !== "local-runtime") return [row];
+        const record = records.find(item => item.id === row.target.model);
+        if (record?.status?.value !== "loaded") return [];
+        const modes = record.architecture?.input_modalities;
+        return [{...row, audio:Array.isArray(modes) && modes.includes("audio")}];
+      });
     },
     completeImage(identity, context, options, streamImage) {
       return withTargetUse({identity}, options.signal, facts => {

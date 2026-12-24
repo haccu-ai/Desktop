@@ -725,6 +725,15 @@
     "cleanupFailed": "Could not confirm cleanup. Model inspection is unavailable."
   },
   "roleManager": {
+    "helperTitle": "Model capabilities",
+    "providerChanged": "Provider changed",
+    "providerChangedBody": "The provider for {models} has changed. Your data will be sent to {address} and pricing may be different. Are you sure you want to continue?",
+    "helperOne": "{model} doesn’t provide this feature. You can choose one of your other connected providers to supply it instead.",
+    "helperMany": "{model} doesn’t provide these features. You can choose one of your other connected providers to supply them instead.",
+    "usageWarning": "Please bear in mind that this may use your tokens and session allowance.",
+    "muteHelpers": "Do not show this message again",
+    "preferHelpers": "Always prefer these choices",
+    "skipHelper": "Skip",
     "imageSettingsInvalid": "Your saved image settings could not be used. Images will use the model defaults.",
     "imageSettingsUnreadable": "Your saved image settings could not be read. Images will use the model defaults. Check file access and restart HACCU Desktop to try again.",
     "resetImageSettings": "Reset image settings",

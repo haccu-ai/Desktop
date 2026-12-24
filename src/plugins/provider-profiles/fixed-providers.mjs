@@ -1,15 +1,11 @@
+import { settledValues } from "./projection.mjs";
 import { piProviderId } from "./openai-bindings.mjs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { atomicReplaceFile, durableUnlink } from "../../lib/atomic-file.mjs";
 import { observeAccountModels } from "./account-models.mjs";
 import { profileError } from "./profile-schema.mjs";
-async function settledValues(promises) {
-  const results = await Promise.allSettled(promises);
-  const failure = results.find((result) => result.status === "rejected");
-  if (failure) throw failure.reason;
-  return results.map((result) => result.value);
-}
+
 
 
 const safeModel = (model) => Object.freeze({ id: model.id, name: model.name, contextWindow: model.contextWindow,
@@ -40,14 +36,16 @@ export function createFixedProviderService({ operations, invalidateRoleBindings,
   const observed = new Map(), blocked = new Set(), revisions = new Map(ids.map((id) => [id, 0]));
   const assert = () => { operations.assertCurrent(); if (!current) throw profileError("PROVIDER_RUNTIME_RETIRED", 503); return current; };
   const allowed = (id) => { if (!ids.includes(id)) throw profileError("PROVIDER_UNKNOWN", 404); };
-  async function snapshot({ signal = operations.signal, readyProvider } = {}) {
+  async function snapshot({ signal = operations.signal, readyProvider, mediaOnly = false } = {}) {
     const runtime = assert(); signal.throwIfAborted();
     const captured = ids.map((id) => [id, revisions.get(id), blocked.has(id)]);
     let credentials;
     try { credentials = await runtime.listCredentials({ signal }); }
     catch { assert(); throw profileError("PROVIDER_CREDENTIAL_STATE_UNREADABLE", 503); }
     signal.throwIfAborted(); assert();
-    const checks = new Map(await settledValues(ids.map(async (id) => [id, id === "openai-chatgpt" ? (await direct.configured(signal) || undefined) : await runtime.checkAuth(piProviderId(id), { signal })])));
+    const checks = new Map(await settledValues(ids.map(async id =>
+      [id, id === "openai-chatgpt" ? (await direct.configured(signal) || undefined) : await runtime.checkAuth(piProviderId(id), {signal})]
+    ), mediaOnly, signal));
     signal.throwIfAborted(); assert();
     if (captured.some(([id, revision, unavailable]) => revision !== revisions.get(id) || unavailable !== blocked.has(id))) throw profileError("PROVIDER_PROFILE_UNAVAILABLE", 409);
     const revocationNotice = await direct?.revocationStatus();

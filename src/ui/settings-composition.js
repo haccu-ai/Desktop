@@ -95,7 +95,7 @@ export function createSettingsPages({
       displayedIdentity = model?.identity;
       modelProvidersUi.syncModels(model?.target);
     }
-    if (settingsShellUi.isActive("models") && modelProvidersUi.advanced.open) roleManager.targetChanged();
+    roleManager.targetChanged(modelSelectorUi.capabilityKey());
   }
   function openSpeechSettings() {
     focusSpeech = true;

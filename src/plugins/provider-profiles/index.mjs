@@ -1,3 +1,4 @@
+import { mediaDestination, mediaProfiles, assertDestination } from "./media-accounts.mjs";
 import { advertisedDefaults, createModelSampling } from "./model-sampling.mjs";
 import { registerOpenAIConnections, piProviderId } from "./openai-bindings.mjs";
 import { createDirectChatGptSession } from "./direct-chatgpt.mjs";
@@ -54,18 +55,33 @@ export function createProviderProfiles({ dataRoot, generation, assertIncarnation
   let activated = false, runtimeForTargets = null;
   const isCompatible = (id) => typeof id === "string" && id.startsWith("mira-compatible-");
   const selected = (id) => isCompatible(id) ? compatible : fixed;
-  function snapshot() { return operations.track(Promise.resolve().then(async () => {
-    const fixedProfiles = await fixed.snapshot(); operations.assertCurrent();
-    const compatibleProfiles = await compatible.snapshot(); operations.assertCurrent();
+  const assertMediaAccount = (id,account) =>
+    assertDestination(isCompatible(id) ? compatible.readProfile(id) : {id},account);
+  function snapshot({mediaOnly = false} = {}) { return operations.track(Promise.resolve().then(async () => {
+    const fixedProfiles = await fixed.snapshot({mediaOnly}); operations.assertCurrent();
+    const compatibleProfiles = await compatible.snapshot({mediaOnly}); operations.assertCurrent();
     return Object.freeze({ fixed: fixedProfiles, compatible: compatibleProfiles });
   })); }
-  async function resolveHostedTarget({ profileId, modelId, signal = operations.signal }) {
+  // Reuse only this owner's immutable projection, under its original read fence.
+  const mediaReads = new WeakMap();
+  async function mediaSnapshot() {
+    const read = operations.captureRead();
+    const data = await snapshot({mediaOnly:true});
+    const inventory = Object.freeze({review:read.version,fixed:mediaProfiles(data.fixed),compatible:mediaProfiles(data.compatible)});
+    read.assertCurrent();
+    mediaReads.set(inventory, read);
+    return inventory;
+  }
+  async function resolveHostedTarget({ profileId, modelId, signal = operations.signal, inventory }) {
     const valid = value => typeof value === "string" && value.length > 0 && value === value.normalize("NFKC").trim()
       && [...value].length <= 256 && !value.includes("\0");
     if (!valid(profileId) || !valid(modelId) || !runtimeForTargets) throw profileError("PROVIDER_TARGET_UNAVAILABLE", 409);
     signal.throwIfAborted();
-    const read = operations.captureRead(), runtime = runtimeForTargets;
-    const rows = await selected(profileId).snapshot({ signal });
+    const read = inventory === undefined ? operations.captureRead() : mediaReads.get(inventory);
+    if (!read) throw profileError("PROVIDER_TARGET_UNAVAILABLE", 409);
+    const runtime = runtimeForTargets;
+    const rows = inventory === undefined ? await selected(profileId).snapshot({ signal, mediaOnly:true })
+      : isCompatible(profileId) ? inventory.compatible : inventory.fixed;
     read.assertCurrent(); signal.throwIfAborted();
     const profile = rows.find(row => row.id === profileId);
     if (!profile?.available || !(profile.authMode === "none" || profile.auth?.configured)
@@ -83,7 +99,7 @@ export function createProviderProfiles({ dataRoot, generation, assertIncarnation
       if (runtime !== runtimeForTargets || actualRevision !== revision)
         throw profileError("PROVIDER_TARGET_UNAVAILABLE", 409);
     };
-    return Object.freeze({ model, profileId, connectionName: profile.name || profileId, revision, generation,
+    return Object.freeze({ model, profileId, account:mediaDestination(profile), connectionName: profile.name || profileId, revision, generation,
       assertCurrent() { read.assertCurrent(); current(); },
       assertHeld(use) {
         if (!use || use.providerId !== profileId || use.revision !== revision || use.generation !== generation)
@@ -92,13 +108,14 @@ export function createProviderProfiles({ dataRoot, generation, assertIncarnation
       },
     });
   }
-  async function completeConnected(profileId, modelId, context, options, needsImage, expectedRevision) {
+  async function completeConnected(profileId, modelId, context, options, needsImage, expectedRevision, account) {
     const target = await resolveHostedTarget({profileId, modelId, signal:options.signal});
     if (expectedRevision !== undefined && target.revision !== expectedRevision) throw profileError("PROVIDER_TARGET_UNAVAILABLE", 409);
     if (needsImage && !target.model.input.includes("image")) throw profileError("PROVIDER_TARGET_UNAVAILABLE", 409);
     const use = await selected(profileId).acquireUse(profileId, target.revision);
     try {
       target.assertHeld(use);
+      if (needsImage) assertMediaAccount(profileId,account);
       const result = await runtimeForTargets.completeSimple(target.model, context, options);
       target.assertHeld(use);
       return result;
@@ -120,20 +137,22 @@ export function createProviderProfiles({ dataRoot, generation, assertIncarnation
         combined.throwIfAborted(); operations.assertCurrent(); runtimeForTargets = runtime;
       }));
     },
-    snapshot, resolveHostedTarget, refreshAtStartup: fixed.refreshAtStartup,
-    async transcribe(profileId, modelId, form, signal, read) {
+    snapshot, mediaSnapshot, resolveHostedTarget, refreshAtStartup: fixed.refreshAtStartup,
+    async transcribe(profileId, modelId, form, signal, read, account) {
       const target = await resolveHostedTarget({profileId, modelId, signal});
       const profile = compatible.readProfile(profileId);
       if (!profile.models.some(row => row.id === modelId && row.transcription)) throw profileError("PROVIDER_TARGET_UNAVAILABLE", 409);
       const use = compatible.acquireUse(profileId, target.revision);
       try {
         target.assertHeld(use);
+        assertMediaAccount(profileId,account);
         const result = await transcribeConnected(runtimeForTargets, profile, modelId, form, signal, read, fetchFn);
         target.assertHeld(use);
         return result;
       } finally { use.release(); }
     },
-    completeImage: (profile,model,context,options) => completeConnected(profile,model,context,options,true),
+    assertMediaAccount,
+    completeImage: (profile,model,context,options,account) => completeConnected(profile,model,context,options,true,undefined,account),
     completeText: (profile,model,context,options,revision) => completeConnected(profile,model,context,options,false,revision),
     create: (body, options) => mutation(compatible, "create", [body, options]),
     edit: (id, body, options) => mutation(compatible, "edit", [id, body, options]),

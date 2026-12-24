@@ -1,3 +1,4 @@
+import { targetsPrimary } from "./connected-models.mjs";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { convertAudio, inspectAudio, MAX_DURATION_MS, MAX_INPUT_BYTES } from "./audio-conversion.mjs";
@@ -159,7 +160,7 @@ export async function describeImage({ job, binding, record, image, text, capabil
     if (binding?.kind === "connected") {
       const context = imageContext({text, imageBase64:image.base64, mimeType:image.mediaType, timestamp:Date.now()});
       job.assertCurrent();
-      const message = await job.trackWriter(capabilities.connectedImage(binding.identity, context, {signal:effect, maxRetries:0, timeoutMs:handle.remaining()}));
+      const message = await job.trackWriter(capabilities.connectedImage(binding.identity, context, {signal:effect, maxRetries:0, timeoutMs:handle.remaining()},binding.account));
       job.assertCurrent();
       return normalizeImageResult(message).text;
     }
@@ -261,7 +262,7 @@ export async function transcribeAudio({ job, asrBinding, records, bytes, scratch
     if (asrBinding?.kind === "connected") {
       job.assertCurrent();
       const text = await job.trackWriter(capabilities.connectedAudio(asrBinding.identity, transcriptionForm(wav),
-        effect, boundedJson, async response => normalizeTranscriptionResult(await boundedJson(response)).text));
+        effect, boundedJson, async response => normalizeTranscriptionResult(await boundedJson(response)).text, asrBinding.account));
       job.assertCurrent();
       return text;
     }
@@ -295,7 +296,9 @@ export async function prepareRequiredMedia({ parent, roles, jobs, parts, admitte
   if (!Array.isArray(parts) || !Object.isFrozen(parts)) fail("MIRA_MEDIA_PARTS_INVALID");
   validateParts(parts, admittedArtifacts);
   const reader = roles.bindings["image-understanding"];
-  const nativeImage = Boolean(primary?.imageCapable && (!reader || reader.identity === primary.identity && reader.kind === "connected"));
+  if (reader?.kind === "connected" && reader.identity === primary?.identity && !targetsPrimary(reader,primary)
+      && parts.some(part => part.type === "image")) fail("MIRA_ROLE_UNAVAILABLE");
+  const nativeImage = Boolean(primary?.imageCapable && (!reader || targetsPrimary(reader,primary)));
   const needsImage = parts.some((part) => part.type === "image" && !nativeImage);
   const needsAudio = parts.some((part) => part.type === "input_audio");
   const prepared = [], contributions = [];

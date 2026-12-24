@@ -65,7 +65,7 @@ export function createModelSelector({
   let modelModalities = { vision: false, audio: false, video: false };
   const responseModelNames = new Set();
   let runtimeInfo = null;
-  let selectableByIdentity = new Map();
+  let selectableByIdentity = new Map(), capabilityKey = "";
   let draftDefaultIdentity = null;
   const draftPreferenceKey = "mira.draftModelIdentity.v1";
   let draftPreference;
@@ -206,7 +206,7 @@ export function createModelSelector({
     }
     return unresolved("absent");
   }
-  async function refreshTargets() {
+  async function refreshTargets(connectedProvider) {
     const catalogue = await api("/_runtime/models");
     const next = new Map();
     for (const record of catalogue?.modelTargets?.items || []) {
@@ -214,10 +214,14 @@ export function createModelSelector({
       if (typeof record.target?.provider !== "string" || typeof record.target?.model !== "string" || !record.metadata || typeof record.metadata.id !== "string") throw new Error("Invalid model target catalogue");
       next.set(record.identity, record);
     }
+    capabilityKey = JSON.stringify([catalogue?.modelTargets?.connectionRevisions,
+      [...next.values()].map(row=>[row.identity,row.metadata.connectionRevision,row.metadata.input,row.audio])]);
     selectableByIdentity = next;
     draftDefaultIdentity = next.has(catalogue?.modelTargets?.draftDefaultIdentity) ? catalogue.modelTargets.draftDefaultIdentity : null;
-    const preferred = readDraftPreference();
     const hosted = [...next.values()].filter(row => row.target.provider !== "local-runtime");
+    if (connectedProvider && hosted.some(row => row.target.provider === connectedProvider) && ready(readDraftPreference())?.target.provider !== connectedProvider)
+      saveDraftPreference(`provider:${connectedProvider}`);
+    const preferred = readDraftPreference();
     const pendingProvider = preferred?.startsWith("provider:") ? preferred.slice(9) : null;
     const connected = pendingProvider && hosted.find(row => row.target.provider === pendingProvider);
     if (connected) {
@@ -554,13 +558,10 @@ export function createModelSelector({
   async function onHostedSelectionChanged({ profileId, modelId, connectedProvider, disconnectedProvider, catalogueChanged } = {}) {
     if (connectedProvider || disconnectedProvider || catalogueChanged) {
       if (disconnectedProvider && readDraftPreference() === `provider:${disconnectedProvider}`) saveDraftPreference(null);
-      if (connectedProvider && ready(readDraftPreference())?.target.provider !== connectedProvider)
-        saveDraftPreference(`provider:${connectedProvider}`);
-      await refreshTargets();
+      await refreshTargets(connectedProvider);
       if (connectedProvider && ready(draftDefaultIdentity)?.target.provider === connectedProvider) {
         applyProviderChoice(draftDefaultIdentity);
       } else if (!resolvedActiveId) {
-        if (connectedProvider) clearDraftModelLease();
         reconcile();
       }
       onModelReady();
@@ -591,5 +592,5 @@ export function createModelSelector({
     if (id === resolvedActiveId) { rememberMountedChoice(identity); reconcile({activeId:id}); }
   }
   connectModelCatalogue(personaChoices);
-  return { bindingInfo, bindingInfoForProvider, describeBinding, choosePersonaLocal, primaryIdentity: () => draftDefaultIdentity, usePrimaryModel, replaceChatModel, modelMenu, modelSubmenu, modelDialog, modelLoading, showLoadingDialog, pickerStatus, hydrate, refreshTargets, refreshLocalExecutionBinding, prepareLocalExecutionChange, reconcile, resolveComposerModel, armDraftModelLease, updateDraftModelLease, clearDraftModelLease, currentResolution: () => resolved, clearMountedIdentity, mountedIdentity, hasConfiguredModel, modalities: () => resolved.metadata?.input?.includes("image") ? { vision: true, audio: false, video: false } : modelModalities, generationDefaults: () => modelGenerationDefaults, activeContext: () => resolved.metadata?.contextWindow || activeModelContext, activeModelName: () => activeModelFullName, responseModelNames: () => responseModelNames, modelFullName, compactModelName, openModelMenu, openModelProvidersPage, showModelSetupRequired, needsInitialModel, needsRestoreChoice, browseForModel, onHostedSelectionChanged };
+  return { capabilityKey: () => capabilityKey, bindingInfo, bindingInfoForProvider, describeBinding, choosePersonaLocal, primaryIdentity: () => draftDefaultIdentity, usePrimaryModel, replaceChatModel, modelMenu, modelSubmenu, modelDialog, modelLoading, showLoadingDialog, pickerStatus, hydrate, refreshTargets, refreshLocalExecutionBinding, prepareLocalExecutionChange, reconcile, resolveComposerModel, armDraftModelLease, updateDraftModelLease, clearDraftModelLease, currentResolution: () => resolved, clearMountedIdentity, mountedIdentity, hasConfiguredModel, modalities: () => resolved.metadata?.input?.includes("image") ? { vision: true, audio: false, video: false } : modelModalities, generationDefaults: () => modelGenerationDefaults, activeContext: () => resolved.metadata?.contextWindow || activeModelContext, activeModelName: () => activeModelFullName, responseModelNames: () => responseModelNames, modelFullName, compactModelName, openModelMenu, openModelProvidersPage, showModelSetupRequired, needsInitialModel, needsRestoreChoice, browseForModel, onHostedSelectionChanged };
 }
