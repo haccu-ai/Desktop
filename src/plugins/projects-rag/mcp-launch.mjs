@@ -1,6 +1,7 @@
+import { runtime as runtimeTarget } from "../../lib/runtime-target.mjs";
 import { join } from "node:path";
 
-const COMPONENT = "documents-service-linux-x86_64";
+const COMPONENT = runtimeTarget.components.documents;
 const KEEP = new Set(["PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR"]);
 const EXPLICIT_REMOVALS = ["LLAMA_API_KEY", "NODE_OPTIONS", "NODE_PATH", "NODE_EXTRA_CA_CERTS", "NODE_TLS_REJECT_UNAUTHORIZED", "LD_PRELOAD", "LD_AUDIT", "LD_LIBRARY_PATH", "GGML_BACKEND_PATH"];
 const DOCUMENT_KEYS = ["MIRA_DOCUMENT_SCOPE_SECRET", "MIRA_DOCUMENT_LAUNCH_EPOCH", "MIRA_DOCUMENT_ROOT"];

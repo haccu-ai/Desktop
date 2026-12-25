@@ -61,3 +61,8 @@ export function createNativeExportPath({ fsOps }) {
   };
   return Object.freeze({ syncBackup, contained, reserved, close, tempNameFor, fdPath, cleanupTemporary });
 }
+
+export function validExportName(name) {
+  return typeof name === "string" && name.length > 0 && name.length <= 255 &&
+    !/[\0\r\n\\/<>:"|?*]/.test(name) && ![".", ".."].includes(name);
+}

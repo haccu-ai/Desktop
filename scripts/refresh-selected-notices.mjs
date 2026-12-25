@@ -12,7 +12,7 @@ const hash = b => createHash('sha256').update(b).digest('hex');
 const path = join(root, 'config/distribution/legal-notice-inputs.json');
 const previous = JSON.parse(await readFile(path, 'utf8'));
 const selected = await verifyInstalledVendorArtifacts({ repoRoot: root });
-const catalogue = { ...previous, generatedAt: previous.generatedAt, bindings: previous.bindings.filter(b => !['pi','llama','downloader','documents','upstream-pi'].includes(b.id)), components: previous.components.filter(c => !['pi','llama','downloader','documents'].includes(c.family)), texts: { ...previous.texts } };
+const catalogue = { ...previous, generatedAt: previous.generatedAt, bindings: previous.bindings.filter(b => !['pi','llama','downloader','documents','upstream-pi','haccu-license'].includes(b.id)), components: previous.components.filter(c => !['pi','llama','downloader','documents'].includes(c.family)), texts: { ...previous.texts } };
 const piLicense = await readFile(join(root, 'legal/upstream/pi-1.11.0-LICENSE'));
 const piNotice = { binding: 'upstream-pi', path: 'LICENSE', sha256: hash(piLicense) };
 catalogue.bindings.push({ id: 'upstream-pi', path: 'legal/upstream/pi-1.11.0-LICENSE', sha256: piNotice.sha256 });
@@ -51,6 +51,21 @@ for (const family of ['pi','llama','downloader','documents']) {
     if (!refs.length) {
       const old = previous.components.find(c => c.family === family && c.location === location && c.metadata.sha256 === entry.sha256);
       if (old) refs = old.notices.filter(n => n.binding !== family);
+    }
+    // The two-file adapter is first-party code, not the domutils package it forwards to.
+    if (family === 'documents' && location === 'node_modules/domutils' && metadata.name === '@haccu/dom-adapter') {
+      const members = [...files.keys()].filter(p => p.startsWith(location + '/'));
+      if (members.length !== 2) throw Error('MIRA_ADAPTER_REVIEW_REQUIRED');
+      for (const name of ['index.js', 'package.json']) {
+        const source = await readFile(join(root, 'vendor/inputs/documents-public-beta/dom-adapter', name));
+        if (files.get(location + '/' + name)?.sha256 !== hash(source)) throw Error('MIRA_ADAPTER_REVIEW_REQUIRED');
+      }
+      const text = await readFile(join(root, 'LICENSE'), 'utf8');
+      const license = { id: 'haccu-license', path: 'LICENSE', sha256: hash(text) };
+      catalogue.bindings.push(license);
+      catalogue.texts[license.sha256] = text;
+      refs = [{ binding: license.id, path: license.path, sha256: license.sha256 }];
+      metadata.license = 'Apache-2.0';
     }
     // Keep reviewed native supplements only for the same package identity.
     const prior = previous.components.find(c => c.family === family && c.location === location);

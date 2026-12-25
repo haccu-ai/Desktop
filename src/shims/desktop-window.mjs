@@ -10,8 +10,8 @@ import { once } from 'node:events';
 import { resolvePrimaryWorkArea, fitFirstRunSize, centerFirstRunPosition } from './display-bounds.mjs';
 import { decodeGeometry } from './app-shell.mjs';
 // Exterior first-launch size (#644), as saved by WSLg Chromium at 1:1.
-const FIRST_RUN_WIDTH = 1126;
-const FIRST_RUN_HEIGHT = 1299;
+export const FIRST_RUN_WIDTH = 1126;
+export const FIRST_RUN_HEIGHT = 1299;
 // Logical title bar of native Linux desktops (Cinnamon), outside the requested size.
 const LINUX_TITLEBAR = 32;
 

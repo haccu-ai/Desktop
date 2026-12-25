@@ -57,7 +57,9 @@ export async function prepareCommandSandbox({ policy, cwd, command, lease, prere
     ];
     // Mask existing explicit exclusions as defence in depth, not a guarantee
     // against arbitrary shell code. Do not create missing mountpoints on disk.
-    const masks = new Set();
+    // A private runtime control directory can contain host capabilities
+    // and temporary import grants. Full command access does not include it.
+    const masks = new Set(policy.controlRoots.filter(root => root.startsWith("/run/")));
     for (const row of policy.registry.filter(entry => !entry.included)) {
       for (const path of [row.displayPath, row.canonicalPath].filter(Boolean)) {
         const mask = await realpath(path).catch(error => {

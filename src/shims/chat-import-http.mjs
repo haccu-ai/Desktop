@@ -277,12 +277,12 @@ export function createChatImportHttp({ chatImport, port }) {
           if (rest.length === 2) { allow("GET"); query(); return json(res, 200, await chatImport.manifest(id, signal)), true; }
           allow("POST"); query();
           if (rest[2] === "link") {
-            const body = await readJson(req, signal, ["batchIndex"]);
+            const body = await readJson(req, signal, ["batchIndex","automatic"]);
             if (!Number.isInteger(body.batchIndex) || body.batchIndex < 0) throw invalid();
-            return json(res, 200, await chatImport.manifestLink(id, body.batchIndex, signal)), true;
+            return json(res, 200, await chatImport.manifestLink(id, body.batchIndex, signal, body.automatic === true)), true;
           }
-          await readJson(req, signal, []);
-          return json(res, 200, await chatImport.manifestCheck(id, signal)), true;
+          const body = await readJson(req, signal, ["automatic"]);
+          return json(res, 200, await chatImport.manifestCheck(id, signal, body.automatic === true)), true;
         }
         case "downloads": { allow("POST"); query(); await readJson(req, signal, []); await chatImport.downloads(id, signal); return json(res, 200, { opened: true }), true; }
         case "site": {

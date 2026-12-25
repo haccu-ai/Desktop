@@ -126,13 +126,14 @@ function createHouseSelect(select, variant = "card") {
   const sync = () => {
     control.hidden = select.hidden;
     const options = [...select.options];
-    const signature = JSON.stringify(options.map((option) => [option.value, option.textContent, option.disabled, option.dataset.connectionState]));
+    const signature = JSON.stringify(options.map((option) => [option.value, option.textContent, option.disabled, option.title, option.dataset.connectionState]));
     if (signature !== optionSignature) {
       optionSignature = signature;
       menu.replaceChildren(...options.map((option) => {
         const item = dropdownItem(option.textContent);
         item.dataset.value = option.value;
         item.disabled = option.disabled;
+        if (option.title) item.title = option.title;
         if (option.dataset.connectionState) {
           item.dataset.connectionState = option.dataset.connectionState;
           item.setAttribute("aria-description",option.dataset.connectionState);

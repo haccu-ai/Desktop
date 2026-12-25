@@ -12,10 +12,9 @@ import { assertCycleBFitInputsCurrent, fitCycleBSelection } from "./selection-fi
 import { fileFactDigest, uniqueOwned, sameBasisCandidate, buildFittedSelection, conversationSelectionIdentity, serializeSelection, selectionBytesDigest, matchesSelectionIntent } from "./selection-state.mjs";
 import { normalizeExecutionConfig } from "./execution-config.mjs";
 import { readSelectionSnapshot, readJournalSnapshot, readTransactionState, serializeJournal, previousFromSnapshot, selectionSnapshotFromPrevious, cleanupSelectionTemps } from "./selection-journal.mjs";
-import { qualifyStoredSelection, recheckStoredSelectionCurrent, stableRecoveryDevices } from "./selection-qualification.mjs";
+import { qualifyStoredSelection, recheckStoredSelectionCurrent, stableRecoveryDevices, reconfigurationDevices } from "./selection-qualification.mjs";
 import { assertRouterIdentityOwnership, assertCandidateCatalogue, stageCandidatePreset, stageEmptyPreset, reloadCandidate, observeOwnedModels, observePhysicalOwned, ensureOwnedUnloaded, ensureOwnedLoaded } from "./selection-router.mjs";
 import { recoverAdmission, recoverSelection, prepareSupersession } from "./selection-recovery.mjs";
-import { readCycleADevices } from "./gpu-facts.mjs";
 import { loadedProjector, exactCurrentSelection, readCurrentExecutionBasis, validateCurrentExecution } from "./selection-execution.mjs";
 import { resolveForwardExecution } from "./selection-forward-execution.mjs";
 import { createSelectionUse } from "./selection-use.mjs";
@@ -29,7 +28,7 @@ const fail = (code) => { throw new Error(code); };
 const freshEffects = () => Object.fromEntries(["preparedReplaced", "preparedVerified", "presetReplaced", "presetVerified", "selectionReplaced", "selectionVerified", "committedReplaced", "committedVerified", "journalUnlinked", "journalAbsenceVerified"].map((key) => [key, false]));
 export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, router, getPi, artifacts, runFacts, runFit, payloadPid, aliases, capacity, incarnationId, revision, startup, captureExecutionIntent, reasoningQualification } = {}) {
   if (!capacity) fail("PHASE3_CYCLE_B_CAPACITY_MISSING");
-  const rememberedModels = createRememberedModels(dataRoot, artifacts.llama.artifactId + ":" + artifacts.pi.artifactId);
+  const rememberedModels = createRememberedModels(dataRoot, artifacts.llama.artifactId + ":" + artifacts.pi.artifactId, capacity.primaryTotalRam);
   const remember = (candidate, qualification) => rememberedModels.remember(candidate, qualification).catch(error => console.warn("Could not remember the local model", error.message));
   const paths = { selection: join(dataRoot, "local-runtime/model-selection.json"), journal: join(dataRoot, "local-runtime/model-transaction.json"), preset: join(dataRoot, "local-runtime/models.ini") };
   const controller = new AbortController(), pending = new Set(), recoveryHandles = new Map();
@@ -507,12 +506,9 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
         const readyCandidate = captured.captured;
         if (state.journalSnapshot.kind !== "absent" || state.selectionSnapshot.kind !== "valid" ||
           !state.selectionSnapshot.raw.equals(serializeSelection(readyCandidate.candidate))) fail("MIRAGE_STALE");
-        // Recovery stores stable device identity, not live free memory. Obtain
-        // actual vendor observations before fitting a reconfiguration.
-        const devices = await readCycleADevices({ runFacts, signal: operation.controller.signal });
+        const devices = await reconfigurationDevices({ readyCandidate, runFacts, capacity, token,
+          execution, signal:operation.controller.signal, check:() => check(operation) });
         check(operation);
-        if (JSON.stringify(stableRecoveryDevices(devices)) !== JSON.stringify(readyCandidate.candidate.recovery.devices)) fail("MIRAGE_STALE");
-        if (readyCandidate.candidate.v < 2 || !readyCandidate.facts || readyCandidate.candidate.devices.some(id => !devices.some(device => device.id === id))) fail("MIRAGE_EXECUTION_INTENT_INVALID");
         operation.lease = { selectedDeviceIds: [...readyCandidate.candidate.devices], expectedProjector: loadedProjector(readyCandidate.handle) }; operation.reconfigureFit = operation.reuseFit = readyCandidate.reuseFit;
         operation.profile = readyCandidate.candidate.profile; operation.context = readyCandidate.candidate.context;
         operation.facts = readyCandidate.facts; operation.devices = devices; operation.previousReady = readyCandidate;

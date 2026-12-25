@@ -90,7 +90,8 @@ export function createChatImport({ dataRoot, projects, adapters, ...context }) {
       if (mine.setupChecks?.size) await Promise.allSettled(mine.setupChecks);
       if (mine.active) await Promise.allSettled([mine.active]);
       if (mine.finishing && !mine.disposing) await Promise.allSettled([mine.finishing]);
-      await entry.job.remove();
+      try { await mine.manifest?.release(); }
+      finally { await entry.job.remove(); }
       // An import cancelled before it wrote anything leaves nothing to undo.
       const ledgerId = mine?.transfer?.ledgerId;
       const emptyAbort = rejected && ledgerId === id && !mine.transfer.recoverable.length && !mine.partial;
@@ -327,11 +328,11 @@ export function createChatImport({ dataRoot, projects, adapters, ...context }) {
       return { cards: mine.manifest?.cards() ?? [], downloads: folder.display, ...setup };
     },
     // One entry's link, opened only on the owner's click.
-    async manifestLink(id, batchIndex, request) {
+    async manifestLink(id, batchIndex, request, automatic) {
       const { signal } = this.job(id, request);
       const mine = state(id);
       if (!mine.manifest) fail("MIRA_CHAT_IMPORT_NOT_SCANNED");
-      return mine.manifest.open(batchIndex, desktop(), context.openImportGuide, signal);
+      return mine.manifest.open(batchIndex, desktop(), context.openImportGuide, signal, automatic);
     },
     async manifestChoice(id, batchIndex, name, stream, request) {
       const { job, signal } = this.job(id, request), mine = state(id);
@@ -341,13 +342,13 @@ export function createChatImport({ dataRoot, projects, adapters, ...context }) {
       try { return await mine.manifest.choose({ batchIndex, job, name, stream, signal, resolvePublic: context.resolvePublic }); }
       finally { mine.checking = false; }
     },
-    async manifestCheck(id, request) {
+    async manifestCheck(id, request, automatic) {
       const { job, signal } = this.job(id, request), mine = state(id);
       if (!mine.manifest) fail("MIRA_CHAT_IMPORT_NOT_SCANNED");
       if (mine.checking || mine.transfer) fail("MIRA_CHAT_IMPORT_BUSY");
       mine.checking = true;
       mine.previewId += 1; mine.held = null;
-      try { return await mine.manifest.check({ job, importDesktop: desktop(), resolvePublic: context.resolvePublic, history: ledger.claudeHistory(), signal }); }
+      try { return await mine.manifest.check({ automatic, job, importDesktop: desktop(), resolvePublic: context.resolvePublic, history: ledger.claudeHistory(), signal }); }
       finally { mine.checking = false; }
     },
     downloads(id, request) { const { signal } = this.job(id, request); return desktop().openFolder({ signal }); },

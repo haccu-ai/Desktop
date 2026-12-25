@@ -234,10 +234,10 @@ export function createAcquisitionPages({failure,ask,ui,readManifest,guided,run,h
         await host.choosePart(state.job, index, file, signal);
         check(); (state.manualParts ??= new Map()).set(index, file);
         say(""); return true;
-      }), openLink: index => guided((job, signal) => host.manifestLink(job, index, signal)) });
+      }), openLink: index => guided((job, signal) => host.manifestLink(job, index, signal, panel.automatic())) });
     const next = button(text("wizard.next"), "primary", async () => {
       const ready = await reading(async (state, signal, check) => {
-        const checked = await host.manifestCheck(state.job, null, check, signal);
+        const checked = await host.manifestCheck(state.job, null, check, signal, panel.automatic());
         check();
         panel.showCheck(checked);
         say("");
@@ -246,7 +246,7 @@ export function createAcquisitionPages({failure,ask,ui,readManifest,guided,run,h
         check();
         const states = await store.compare(preview.chats.filter(chat => chat.conversationId));
         check();
-        if (!await ask(text(`${guide.download}.found`, { n: checked.found.length }), ui("common.ok"))) return false;
+        if (panel.automatic() && !state.manualParts?.size && !await ask(text(`${guide.download}.found`, { n: checked.found.length }), ui("common.ok"))) return false;
         check();
         Object.assign(state, { preview, states, downloaded: true });
         return true;

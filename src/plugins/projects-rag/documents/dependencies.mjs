@@ -1,8 +1,9 @@
+import { runtime as runtimeTarget } from "../../../lib/runtime-target.mjs";
 import { createRequire } from 'node:module';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const component = 'documents-service-linux-x86_64';
+const component = runtimeTarget.components.documents;
 const publicExports = new Set(['docx', 'exceljs', 'jszip', 'pdf-lib', 'pdf-parse',
   'pdf-parse/worker', 'pptxgenjs', 'tesseract.js', '@tesseract.js-data/eng', 'utif',
   'pngjs', 'image-size', '@dagrejs/dagre', '@modelcontextprotocol/sdk/server/mcp.js',

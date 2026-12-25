@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { lstat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 export async function resolveMediaToolArtifact(repoRoot) {
-  const sha256 = 'ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41';
+  const sha256 = process.arch === 'arm64' ? 'dbb8cc21c4b4e0e9bbb750cf74f7af6b023199e1b311eb2f6aec31c9722ceb88' : 'ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41';
   let path = join(repoRoot, 'bin/ffmpeg');
   try { const info = await lstat(path); if (!info.isFile() || info.isSymbolicLink()) throw Error('VENDOR_ARTIFACT_INTEGRITY_INVALID'); }
   catch (error) { if (error.code !== 'ENOENT') throw error; path = '/usr/bin/ffmpeg'; }

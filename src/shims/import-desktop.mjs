@@ -8,6 +8,8 @@ import { randomUUID } from "node:crypto";
 import { lstat, opendir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { appleHost, hostCall } from "./apple/bridge.mjs";
+import { authoriseDownloads } from "./apple/folders.mjs";
 import { claudeStore } from "./claude-browser.mjs";
 import { encodedRequest } from "./native-files.mjs";
 
@@ -54,6 +56,11 @@ async function hasClaudeExtension(root, signal) {
 export function createImportDesktop({ repoRoot, appProcess, linuxDesktop = appProcess?.linuxDesktop, loadWindowsDesktop = null, addresses = [], home = homedir() } = {}) {
   if (!appProcess || !linuxDesktop) fail("MIRA_IMPORT_DESKTOP_INVALID");
   const allowed = new Set(addresses);
+  async function mac(kind,signal) {
+    const result = await hostCall([kind], {signal});
+    if (result.status !== 0) fail("MIRA_DESKTOP_HANDOFF_FAILED");
+    return result;
+  }
   const windows = typeof loadWindowsDesktop === "function";
   async function ask(kind, { target = "-", browser = null, signal } = {}) {
     const [supervisor, script] = await loadWindowsDesktop();
@@ -71,25 +78,30 @@ export function createImportDesktop({ repoRoot, appProcess, linuxDesktop = appPr
     return { browsers: ["bundled", ...browsers], extensionBrowser: present ? "bundled" : null };
   }
   const desktop = Object.freeze({
+    ...(appleHost && {authoriseDownloads}),
     // `{ path, display }`: the path MIRA reads it at, and the path as the owner's system writes it.
     async downloadsFolder({ signal } = {}) {
+      if (appleHost) return {display:(await mac("downloads",signal)).display};
       if (!windows) { const path = await linuxDesktop.runLinuxDownloadsFolder({ signal }); return { path, display: path }; }
       const { path: display } = await ask("downloads-folder", { signal });
       const path = String(await appProcess.runWslPath(display, { signal })).trim();
       return { path, display };
     },
     async openFolder({ signal } = {}) {
+      if (appleHost) return mac("open-downloads",signal);
       if (windows) return ask("open-downloads", { signal });
       return linuxDesktop.runLinuxOpenFile({ path: await linuxDesktop.runLinuxDownloadsFolder({ signal }), signal });
     },
     // Of Google Chrome, Microsoft Edge (Windows) and Chromium (Linux), the ones installed.
     async findBrowsers({ signal } = {}) {
+      if (appleHost) return ["bundled"];
       if (windows) return (await ask("find-browsers", { signal })).browsers.filter((name) => BROWSERS.has(name));
       return Object.keys(await linuxDesktop.findLinuxBrowsers()).filter((name) => BROWSERS.has(name));
     },
     // The browsers findBrowsers returns, and the first of them (Chrome preferred) whose profile holds Claude's
     // extension manifest; null when none does or it cannot be told. Installed, not enabled, is all it can know.
     async findClaudeSetup({ signal } = {}) {
+      if (appleHost) return {browsers:["bundled"],extensionBrowser:(await mac("claude-installed",signal)).installed ? "bundled" : null};
       if (windows) {
         const reply = await ask("find-browsers", { target: "claude-extension", signal });
         const browsers = (Array.isArray(reply.browsers) ? reply.browsers : []).filter((name) => BROWSERS.has(name));
@@ -102,12 +114,17 @@ export function createImportDesktop({ repoRoot, appProcess, linuxDesktop = appPr
       return setup(browsers, null, signal);
     },
     async resumeClaude({signal} = {}) {
+      if (appleHost && allowed.has(claudeStore)) return mac("resume-claude",signal);
       if (!bundled || !allowed.has(claudeStore)) fail("MIRA_IMPORT_DESKTOP_INVALID");
       const installed = await hasClaudeExtension(bundled.profile, signal);
       await bundled.open({url:claudeStore, signal, resume:installed});
       return {opened:true};
     },
     async openInBrowser({ browser, url, signal } = {}) {
+      if (appleHost) {
+        if (browser !== "bundled" || url !== claudeStore || !allowed.has(url)) fail("MIRA_IMPORT_DESKTOP_INVALID");
+        return mac("install-claude",signal);
+      }
       if (browser === "bundled" && bundled && allowed.has(url)) return bundled.open({url,signal});
       if (!BROWSERS.has(browser) || !allowed.has(url)) fail("MIRA_IMPORT_DESKTOP_INVALID");
       if (windows) { if (browser === "chromium") fail("MIRA_IMPORT_DESKTOP_INVALID"); return ask("open-in-browser", { target: url, browser, signal }); }

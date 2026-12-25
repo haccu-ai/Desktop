@@ -1,3 +1,4 @@
+import { matchesExecutionTarget, executionClassKeys } from "../../shims/execution-target.mjs";
 import { createHash } from "node:crypto";
 import { bounded, readEvidence, parseCore, settlementFor, requestForConversion, featureFor } from "./qualification-evidence.mjs";
 
@@ -81,7 +82,7 @@ function envelopeFor(cls, value, scope) {
   return freeze({ ...value });
 }
 function executionClassShape(cls, value, envelope) {
-  if (!exact(value, ["platform", "arch", "backend", "argvTemplateDigest", "minimumContext", "maximumContext", "capacityRule"]) || value.platform !== "linux" || value.arch !== "x64" || value.backend !== BACKEND[cls] || value.capacityRule !== RULE[cls] || !hex64(value.argvTemplateDigest)) fail("basis_invalid");
+  if (!exact(value, executionClassKeys) || !matchesExecutionTarget(value) || value.backend !== BACKEND[cls] || value.capacityRule !== RULE[cls] || !hex64(value.argvTemplateDigest)) fail("basis_invalid");
   if (cls === "audio-conversion" ? value.minimumContext !== null || value.maximumContext !== null : cls === "embedding" ? !positive(value.minimumContext) || value.minimumContext !== value.maximumContext || (envelope && value.minimumContext !== envelope.nativeContext) : !positive(value.minimumContext) || !positive(value.maximumContext) || value.minimumContext % 256 || value.maximumContext % 256 || value.minimumContext > value.maximumContext) fail("basis_invalid");
   return freeze({ ...value });
 }
@@ -307,7 +308,7 @@ function parseAuxiliaryRecord(bytes) {
 }
 function matchAuxiliaryRecord(record, expected) {
   if (!plain(record) || !exact(expected, ["class", "artifactIds", "modelDigests", "projectorDigest", "argvBasis", "executionClass", "inputEnvelope"]) ||
-      !exact(expected.executionClass, ["platform", "arch", "backend", "argvTemplateDigest", "minimumContext", "maximumContext", "capacityRule"])) fail("match_invalid");
+      !exact(expected.executionClass, executionClassKeys)) fail("match_invalid");
   if (record.v === 1 && record.status === "not_qualified" && !Object.hasOwn(record, "class")) return false;
   return record.class === expected.class &&
     canonical(record.artifactIds) === canonical(expected.artifactIds) &&

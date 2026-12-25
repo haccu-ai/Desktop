@@ -1,3 +1,4 @@
+import { runtime as runtimeTarget } from "../lib/runtime-target.mjs";
 import { readCheckedFile } from "../lib/checked-read.mjs";
 import { prepareLibraryDirectory } from "../plugins/local-runtime/model-library.mjs";
 import { recoverWindowsSearch } from "./windows-search-recovery.mjs";
@@ -99,7 +100,7 @@ export function runCycleBFit({ binary, args, signal, runCycleAChild, context } =
 export function runModelDownload({ downloader, url, outputPath, signal, runCycleAChild } = {}) {
   if (
     !downloader ||
-    downloader.component !== "llama-downloader-linux-x86_64" ||
+    downloader.component !== runtimeTarget.components.downloader ||
     !isAbsolute(downloader.root || "") ||
     typeof url !== "string" ||
     !url.startsWith("https://huggingface.co/") ||

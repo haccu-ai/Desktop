@@ -577,13 +577,58 @@ Metadata: documents:node_modules/domhandler/package.json SHA256 cbb42a446eef2858
 Notice: documents:node_modules/domhandler/LICENSE SHA256 cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164
 
 ==============================================================================
-domutils 3.2.2
+@haccu/dom-adapter 1.0.0
 Membership: documents:node_modules/domutils
+Scope: bundled
+Declared licence: Apache-2.0
+Evidence: upstream_notice
+Metadata: documents:node_modules/domutils/package.json SHA256 ae9dd77b0ff20787621393e05c358924cb377f6ec8ba7a80ca4cd71ee1ec238e
+Notice: haccu-license:LICENSE SHA256 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+
+==============================================================================
+domutils 4.1.2
+Membership: documents:node_modules/domutils-current
 Scope: bundled
 Declared licence: BSD-2-Clause
 Evidence: bundled_notice
-Metadata: documents:node_modules/domutils/package.json SHA256 9a04689cc67f52e9f7323e0dd4d18c8cbe68744c3373ad524d133ddf12bf99ab
-Notice: documents:node_modules/domutils/LICENSE SHA256 cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164
+Metadata: documents:node_modules/domutils-current/package.json SHA256 58459872675820055ecc502e108fe1ab6238fe93300d6046b0cc4f01d3ad0eaa
+Notice: documents:node_modules/domutils-current/LICENSE SHA256 cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164
+
+==============================================================================
+dom-serializer 3.2.0
+Membership: documents:node_modules/domutils-current/node_modules/dom-serializer
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: documents:node_modules/domutils-current/node_modules/dom-serializer/package.json SHA256 03988f2d2101f55fe7b90c5a781b57704638dee0f9cf1ab9a22835a9915c0f6f
+Notice: documents:node_modules/domutils-current/node_modules/dom-serializer/LICENSE SHA256 fd495b1bdd024995c6b3bd612584a4e37513250317bb5a6586f62c7756f9aff1
+
+==============================================================================
+domelementtype 3.0.0
+Membership: documents:node_modules/domutils-current/node_modules/domelementtype
+Scope: bundled
+Declared licence: BSD-2-Clause
+Evidence: bundled_notice
+Metadata: documents:node_modules/domutils-current/node_modules/domelementtype/package.json SHA256 6aef69cf18e284cbda52541d945e839b99163f537f4d53c0764bb2d1be2b179e
+Notice: documents:node_modules/domutils-current/node_modules/domelementtype/LICENSE SHA256 cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164
+
+==============================================================================
+domhandler 6.0.1
+Membership: documents:node_modules/domutils-current/node_modules/domhandler
+Scope: bundled
+Declared licence: BSD-2-Clause
+Evidence: bundled_notice
+Metadata: documents:node_modules/domutils-current/node_modules/domhandler/package.json SHA256 2132f2aabc2f6628cb99040c66a2a4378e30a1df05130e7c706eea7576c38ffe
+Notice: documents:node_modules/domutils-current/node_modules/domhandler/LICENSE SHA256 cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164
+
+==============================================================================
+entities 9.0.0
+Membership: documents:node_modules/domutils-current/node_modules/entities
+Scope: bundled
+Declared licence: BSD-2-Clause
+Evidence: bundled_notice
+Metadata: documents:node_modules/domutils-current/node_modules/entities/package.json SHA256 91021df30616d21086a8b43877198c33f83fcbb8f8b74bdf5127f1fabac5e0eb
+Notice: documents:node_modules/domutils-current/node_modules/entities/LICENSE SHA256 cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164
 
 ==============================================================================
 dunder-proto 1.0.1
@@ -920,12 +965,12 @@ Metadata: documents:node_modules/hasown/package.json SHA256 40b750c55a8bacf2c5ac
 Notice: documents:node_modules/hasown/LICENSE SHA256 bf9b0d665be2a689851eea667ca9f42066ea1d903b38349c51e6a44b2577680a
 
 ==============================================================================
-hono 4.13.18
+hono 4.13.26
 Membership: documents:node_modules/hono
 Scope: bundled
 Declared licence: MIT
 Evidence: bundled_notice
-Metadata: documents:node_modules/hono/package.json SHA256 f3ed9132a8ab4858548b1495923a49fd99015b359897c1200ffd827b06f902ac
+Metadata: documents:node_modules/hono/package.json SHA256 0bfd5afe405483e30f3c8bebae9007503bd1961454094522202ffb2b67d0ec22
 Notice: documents:node_modules/hono/LICENSE SHA256 a6ab98e5c77b9070c443eaff2ff81034a6f8cc05a7524d5098eb0f24defa0115
 
 ==============================================================================
@@ -1488,12 +1533,12 @@ Metadata: documents:node_modules/pako/package.json SHA256 0014f350a6834ed6a2d121
 Notice: documents:node_modules/pako/LICENSE SHA256 a04665b3b2de56c66730c1f720f528175739e4104f79073614aa611da1e85539
 
 ==============================================================================
-parse5 7.3.0
+parse5 8.1.1
 Membership: documents:node_modules/parse5
 Scope: bundled
 Declared licence: MIT
 Evidence: bundled_notice
-Metadata: documents:node_modules/parse5/package.json SHA256 8196284780fe95c3245a40e3c17b45fc85ef709f1211775987d037e5e873fe95
+Metadata: documents:node_modules/parse5/package.json SHA256 5e2bd278cac688c2a192434c3ff7a56c4b239224e89b6d865c937b1f9052b931
 Notice: documents:node_modules/parse5/LICENSE SHA256 8c535800331e1e4439835555b3f9edc7fe9dee2fab0d8bbbd5a982e8b8343d4d
 
 ==============================================================================
@@ -1515,12 +1560,12 @@ Metadata: documents:node_modules/parse5-parser-stream/package.json SHA256 5e9d68
 Notice: documents:node_modules/parse5-parser-stream/LICENSE SHA256 8c535800331e1e4439835555b3f9edc7fe9dee2fab0d8bbbd5a982e8b8343d4d
 
 ==============================================================================
-entities 6.0.1
+entities 9.0.0
 Membership: documents:node_modules/parse5/node_modules/entities
 Scope: bundled
 Declared licence: BSD-2-Clause
 Evidence: bundled_notice
-Metadata: documents:node_modules/parse5/node_modules/entities/package.json SHA256 2b110e5a5a7a7bcbc843b885105a952630299cb1a7817b4b321d69479cfa7086
+Metadata: documents:node_modules/parse5/node_modules/entities/package.json SHA256 91021df30616d21086a8b43877198c33f83fcbb8f8b74bdf5127f1fabac5e0eb
 Notice: documents:node_modules/parse5/node_modules/entities/LICENSE SHA256 cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164
 
 ==============================================================================
@@ -2207,17 +2252,17 @@ Notice: downloader:licenses/llama.cpp-LICENSE SHA256 94f29bbed6a22c35b992c5c6ebf
 llama-runtime-linux-x86_64-cuda 4da1883c95d7d3397ccca4395fb1794df50702361dfb3864e42d4045d33243d2
 Membership: llama:payload
 Scope: bundled
-Declared licence: MIT AND BSD-3-Clause AND LicenseRef-NVIDIA-CUDA AND Apache-2.0 AND LicenseRef-Vulkan-Shader-Notices AND LicenseRef-Mesa-Notices
+Declared licence: MIT AND BSD-3-Clause AND LicenseRef-NVIDIA-CUDA
 Evidence: bundled_notice
 Metadata: llama:bin/llama-server SHA256 21dc066959788886d5af1df1a03de1ea8827a09f12579479c8697f38254944db
 Notice: llama:licenses/CUDA-EULA.txt SHA256 72c22161fc1ebf242443d45158a7dd382d68597b00eeb7a7f539be5c6114be33
 Notice: llama:licenses/NCCL-copyright SHA256 0f0174a6b4e0b33ac26375bf729533075b32f4c51a5b6802a3d742d7dcdc9a76
-Notice: llama:licenses/llama.cpp-LICENSE SHA256 94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d
-Notice: llama:licenses/shaderc-NOTICES.txt SHA256 e9a7d2fee1d097a08b64f3fc6661205e3d467bd022175fe6fc0f718d8fa73a18
 Notice: llama:licenses/glslang-NOTICES.txt SHA256 2f82ef53a1ea8353a6819a971b436231f1e5531c3d12eb1d3ba2961498a444b6
-Notice: llama:licenses/spirv-tools-NOTICES.txt SHA256 d7269d93243fc6fcac5ac894aab01008c9861d0bbcea75ccb7d00d5ffe825083
-Notice: llama:licenses/spirv-headers-NOTICES.txt SHA256 9b5b8cc26825bfcd5cca4ac1e725fcb90ccb2ca3ebf1c76ad43f25171f3aa8c2
+Notice: llama:licenses/llama.cpp-LICENSE SHA256 94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d
 Notice: llama:licenses/mesa-NOTICES.txt SHA256 67ca0312907e6507eba227c67a6e3f3bb709d6d7516fd41f610436e4a8f5bb81
+Notice: llama:licenses/shaderc-NOTICES.txt SHA256 e9a7d2fee1d097a08b64f3fc6661205e3d467bd022175fe6fc0f718d8fa73a18
+Notice: llama:licenses/spirv-headers-NOTICES.txt SHA256 9b5b8cc26825bfcd5cca4ac1e725fcb90ccb2ca3ebf1c76ad43f25171f3aa8c2
+Notice: llama:licenses/spirv-tools-NOTICES.txt SHA256 d7269d93243fc6fcac5ac894aab01008c9861d0bbcea75ccb7d00d5ffe825083
 
 ==============================================================================
 ggml-org/Qwen3-ASR-0.6B-GGUF 928ab958557df9aa2ef1c93e0e83c7ad0933fae2
@@ -3472,7 +3517,7 @@ Membership: supplement:linux-browser
 Scope: bundled
 Declared licence: BSD-3-Clause AND LicenseRef-Chromium-Components
 Evidence: bundled_notice
-Metadata: platform-guide:legal/SOURCE-GUIDE.md SHA256 77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c
+Metadata: platform-guide:legal/SOURCE-GUIDE.md SHA256 5ab4f2a26b9f497f8fcd1107941ee79d8f0f54a46f73d16144940a6774191e1c
 Notice: platform-guide:build/browser-input/LICENSE SHA256 368cca1106be99d39ecd32a38d8305585d802a475effb66380b91ffc9bcf709b
 Notice: platform-guide:build/browser-input/CREDITS.txt SHA256 0a8f8a1b311f8be1219014610a2e139f09aa91cca01bd1a4a102cd4117121130
 Notice: platform-guide:packaging/linux/CHROMIUM.md SHA256 113d26448829060a6108acb48c1c11a305064de7c187bc4048b13031172115ed
@@ -3488,8 +3533,8 @@ Membership: supplement:source-guide
 Scope: bundled
 Declared licence: Apache-2.0
 Evidence: bundled_notice
-Metadata: platform-guide:legal/SOURCE-GUIDE.md SHA256 77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c
-Notice: platform-guide:legal/SOURCE-GUIDE.md SHA256 77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c
+Metadata: platform-guide:legal/SOURCE-GUIDE.md SHA256 5ab4f2a26b9f497f8fcd1107941ee79d8f0f54a46f73d16144940a6774191e1c
+Notice: platform-guide:legal/SOURCE-GUIDE.md SHA256 5ab4f2a26b9f497f8fcd1107941ee79d8f0f54a46f73d16144940a6774191e1c
 
 ==============================================================================
 Windows only: WiX and MinGW-w64 runtime notices 3.14.1
@@ -3497,7 +3542,7 @@ Membership: supplement:windows-installer
 Scope: bundled
 Declared licence: MS-RL AND LicenseRef-MinGW-w64
 Evidence: bundled_notice
-Metadata: platform-guide:legal/SOURCE-GUIDE.md SHA256 77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c
+Metadata: platform-guide:legal/SOURCE-GUIDE.md SHA256 5ab4f2a26b9f497f8fcd1107941ee79d8f0f54a46f73d16144940a6774191e1c
 Notice: platform-guide:packaging/windows/WiX-LICENSE.txt SHA256 dfdf2048787635215a6baf3b9d461dee89a2904d246787258a44f072a98d4786
 Notice: platform-guide:packaging/windows/WiX-SOURCE.txt SHA256 6591c9c1666da6865590fd3cd2a095a6a9f1bbd03b6be547a1c06ed1a311e0ec
 Notice: platform-guide:packaging/windows/MinGW-w64-runtime.txt SHA256 6d9584e2d10c2b7c55275309f63055622cf479396cdd81f0270b82cfb1074d1d
@@ -117557,6 +117602,70 @@ copy of the Program in return for a fee.
 
 
 ==============================================================================
+NOTICE TEXT SHA256 5ab4f2a26b9f497f8fcd1107941ee79d8f0f54a46f73d16144940a6774191e1c
+
+# HACCU Desktop — licences and corresponding source
+
+The HACCU-Sources download covers the Linux and Windows packages. Both include Chromium.
+The Windows installer includes WiX and the MinGW-w64 helper. Chromium runs inside WSL.
+Entries for a platform do not imply those files are installed on the other.
+
+The companion directory **HACCU-Sources** belongs alongside the installers.
+Start with SHA256SUMS to check the files. You may use, modify and rebuild
+covered software under its own licence. Nothing in HACCU Desktop's terms
+restricts modification for your own use or reverse engineering to debug
+such changes under the applicable library licences.
+
+## Linux and Windows
+
+- See LICENSE and NOTICE.md for first-party terms. The inventory identifies
+  the exact component versions and links each notice to its SHA-256 heading
+  in the text download. External models are not part of the installers.
+- The unmodified FFmpeg command used for transcription is Ubuntu
+  7:6.1.1-3ubuntu5 (GPL-2.0-or-later), not the Chromium shared library.
+  Its source, signature and Debian build files are in common/ffmpeg and
+  installed under /opt/local-llm-desktop/sources/ffmpeg in Linux or WSL.
+  On Ubuntu with the package build dependencies installed, extract with
+  dpkg-source -x ffmpeg_6.1.1-3ubuntu5.dsc and run dpkg-buildpackage -us -uc
+  in the extracted tree. The GPL and package copyright are included.
+- common/native includes the Mozilla Public License 2.0 source archives
+  for cssparser 0.35.0, cssparser-color 0.3.0 and the build dependency
+  cssparser-macros 0.6.1. Extract each .crate using tar -xzf.
+  Upstream: https://github.com/servo/rust-cssparser
+- NVIDIA CUDA runtime and cuBLAS libraries are application-only components.
+  The Apache licence does not extend to them. The NVIDIA CUDA Toolkit
+  licence, including its redistribution restrictions, is reproduced in
+  the notice bundle under licenses/CUDA-EULA.txt. The driver is not included.
+
+## Chromium (Linux and Windows via WSL)
+
+See linux/browser for Chromium 159.0.8154.107 source and build instructions,
+including Blink/WebKit, FFmpeg, Hunspell and Symphonia. The browser's
+LICENSE, CREDITS.txt and additional notices are also installed under
+/opt/local-llm-desktop/licenses/chromium. The upstream credits include
+cross-platform acknowledgements; not every named dependency ships here.
+
+## Windows
+
+See windows for the MinGW-w64 notices, Microsoft Reciprocal License and
+WiX 3.14.1 wrapper source archive. These are also supplied in the Windows
+installation directory. The Windows installer does not distribute Microsoft
+Edge, the WSL installer or the Ubuntu image.
+
+
+## Apple Silicon
+
+Use all parts of HACCU-Apple-Sources from the same release. Verify the
+published SHA256SUMS before extraction, then run `shasum -a 256 -c SHA256SUMS`
+inside HACCU-Apple-Sources. See notices/ for the component licences,
+including the shared application dependencies in notices/shared/. The
+application also contains these in Contents/Resources/Notices. Use the
+browser sources with their matching revision changes, not just the base
+archive. The Linux guest includes Ubuntu arm64 components and its own
+kernel. See BUILD-AND-RELEASE.md for the host and guest build sequence.
+
+
+==============================================================================
 NOTICE TEXT SHA256 5b37224c080cdcc97c871ada971c224e9926370fe74f11b539aa1cf9f3b1aca1
 
 The MIT License (MIT)
@@ -120985,58 +121094,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-
-
-==============================================================================
-NOTICE TEXT SHA256 77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c
-
-# HACCU Desktop — licences and corresponding source
-
-This notice download covers both standard packages. Both include Chromium.
-The Windows installer includes WiX and the MinGW-w64 helper. Chromium runs inside WSL.
-Entries for a platform do not imply those files are installed on the other.
-
-The companion directory **HACCU-Sources** belongs alongside the installers.
-Start with SHA256SUMS to check the files. You may use, modify and rebuild
-covered software under its own licence. Nothing in HACCU Desktop's terms
-restricts modification for your own use or reverse engineering to debug
-such changes under the applicable library licences.
-
-## Both packages
-
-- See LICENSE and NOTICE.md for first-party terms. The inventory identifies
-  the exact component versions and links each notice to its SHA-256 heading
-  in the text download. External models are not part of the installers.
-- The unmodified FFmpeg command used for transcription is Ubuntu
-  7:6.1.1-3ubuntu5 (GPL-2.0-or-later), not the Chromium shared library.
-  Its source, signature and Debian build files are in common/ffmpeg and
-  installed under /opt/local-llm-desktop/sources/ffmpeg in Linux or WSL.
-  On Ubuntu with the package build dependencies installed, extract with
-  dpkg-source -x ffmpeg_6.1.1-3ubuntu5.dsc and run dpkg-buildpackage -us -uc
-  in the extracted tree. The GPL and package copyright are included.
-- common/native includes the Mozilla Public License 2.0 source archives
-  for cssparser 0.35.0, cssparser-color 0.3.0 and the build dependency
-  cssparser-macros 0.6.1. Extract each .crate using tar -xzf.
-  Upstream: https://github.com/servo/rust-cssparser
-- NVIDIA CUDA runtime and cuBLAS libraries are application-only components.
-  The Apache licence does not extend to them. The NVIDIA CUDA Toolkit
-  licence, including its redistribution restrictions, is reproduced in
-  the notice bundle under licenses/CUDA-EULA.txt. The driver is not included.
-
-## Chromium (Linux and Windows via WSL)
-
-See linux/browser for Chromium 159.0.8154.107 source and build instructions,
-including Blink/WebKit, FFmpeg, Hunspell and Symphonia. The browser's
-LICENSE, CREDITS.txt and additional notices are also installed under
-/opt/local-llm-desktop/licenses/chromium. The upstream credits include
-cross-platform acknowledgements; not every named dependency ships here.
-
-## Windows
-
-See windows for the MinGW-w64 notices, Microsoft Reciprocal License and
-WiX 3.14.1 wrapper source archive. These are also supplied in the Windows
-installation directory. The Windows installer does not distribute Microsoft
-Edge, the WSL installer or the Ubuntu image.
 
 
 ==============================================================================
@@ -140866,6 +140923,18 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+
+==============================================================================
+NOTICE TEXT SHA256 fd495b1bdd024995c6b3bd612584a4e37513250317bb5a6586f62c7756f9aff1
+
+Copyright © 2022 The Cheerio contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 ==============================================================================

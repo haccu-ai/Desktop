@@ -1,6 +1,12 @@
+import { validExportName } from "./native-export-path.mjs";
+import { appleHandoff, appleTargets, appleURL } from "./apple/handoff.mjs";
+import { chooseHostDirectory, reconcileFolders } from "./apple/folders.mjs";
+import { appleHost } from "./apple/bridge.mjs";
+import { chooseExport } from "./apple/export.mjs";
 import { reportSite, appTargetIds } from "../lib/share-destinations.mjs";
 import { copyReportFile, launchRegisteredApp, dispatchShare, uncertainDesktopError, revealSource, sourceTarget, namedAttachment, targetIds } from "./share-targets.mjs";
-import { gzipSync } from "node:zlib";
+import { encodedRequest, decodeNativeResult } from "./windows-dialog-codec.mjs";
+export { encodedRequest, decodeNativeResult };
 import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
 
@@ -26,64 +32,6 @@ const normalUrl = (value) => {
 const subjectValid = (value) =>
   typeof value === "string" && value.length <= 1000 && !/[\0\r\n]/.test(value);
 const absolute = (path) => typeof path === "string" && isAbsolute(path) && !path.includes("\0");
-// Also used by the chat import's own Windows requests (import-desktop.mjs).
-export const encodedRequest = (script, request) => {
-  if (typeof script !== "string" || !script.length) throw fail("MIRA_NATIVE_DIALOG_INVALID");
-  const requestBytes = Buffer.from(JSON.stringify(request), "utf8").toString("base64");
-  // Suppress PowerShell module-import progress before the decoder autoloads
-  // ConvertFrom-Json. The supervisor preserves both native output streams.
-  const source = "$ProgressPreference = 'SilentlyContinue'; $miraRequest = ConvertFrom-Json -InputObject " +
-    `([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${requestBytes}')));${script}`;
-  // Keep the packaged helper within the supervisor command budget. The request
-  // remains JSON data, separate from the compressed, trusted script.
-  const packed = Buffer.byteLength(source, "utf16le") > 18432
-    ? source.slice(0, -script.length) +
-      "$stream = [IO.MemoryStream]::new([Convert]::FromBase64String('" +
-      gzipSync(Buffer.from(script)).toString("base64") +
-      "'));$gzip = [IO.Compression.GZipStream]::new($stream,[IO.Compression.CompressionMode]::Decompress);" +
-      "& ([ScriptBlock]::Create([IO.StreamReader]::new($gzip).ReadToEnd()))"
-    : source;
-  const encoded = Buffer.from(packed, "utf16le").toString("base64");
-  if (!encoded || encoded.length > 24576) throw fail("MIRA_NATIVE_DIALOG_INVALID");
-  return encoded;
-};
-export const decodeNativeResult = (bytes, operationId, mode) => {
-  let value;
-  try {
-    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  } catch {
-    throw fail("MIRA_NATIVE_DIALOG_INVALID");
-  }
-  const keys =
-    mode === "ui"
-      ? ["version", "operationId", "status", "path", "code"]
-      : ["version", "operationId", "status", "code"];
-  if (
-    !value ||
-    Object.keys(value).sort().join(",") !== [...keys].sort().join(",") ||
-    value.version !== 1 ||
-    value.operationId !== operationId ||
-    value.code !== null
-  )
-    throw fail("MIRA_NATIVE_DIALOG_INVALID");
-  if (
-    mode === "ui" &&
-    ![
-      ["selected", true],
-      ["cancelled", false],
-    ].some(
-      ([status, selected]) =>
-        value.status === status &&
-        (selected
-          ? typeof value.path === "string" && /^[A-Za-z]:[\\/]/.test(value.path)
-          : value.path === null),
-    )
-  )
-    throw fail("MIRA_NATIVE_DIALOG_INVALID");
-  if (mode === "desktop" && !["handed-off", "cancelled"].includes(value.status))
-    throw fail("MIRA_NATIVE_DIALOG_INVALID");
-  return Object.freeze(value);
-};
 const appendCleanupError = (error, cleanup) => {
   const errors = error.cleanupErrors || [];
   errors.push(cleanup);
@@ -179,19 +127,14 @@ export function createNativeFiles({
     const [supervisor, script] = loadWindowsDialog ? await loadWindowsDialog() : [undefined, dialogScript];
     return chooseWindowsFile(appProcess, script, { ...options, supervisor });
   }
-  async function chooseDirectory({ signal } = {}) {
+  async function chooseDirectory({ signal, readOnly } = {}) {
+    if (appleHost) return chooseHostDirectory({signal,readOnly});
     if (!loadWindowsDialog && platform === "linux") return appProcess.runLinuxDirectoryChooser({ signal });
     return windowsPicker({ kind: "directory", signal });
   }
   async function chooseSave({ fileName, signal } = {}) {
-    if (
-      typeof fileName !== "string" ||
-      !fileName ||
-      fileName.length > 255 ||
-      /[\0\r\n\\<>:"|?*]/.test(fileName) ||
-      [".", ".."].includes(fileName)
-    )
-      throw fail("MIRA_SAVE_CHOOSER_FILENAME_INVALID");
+    if (!validExportName(fileName)) throw fail("MIRA_SAVE_CHOOSER_FILENAME_INVALID");
+    if (appleHost) return chooseExport(fileName,signal);
     if (!loadWindowsDialog && platform === "linux") return appProcess.runLinuxSaveChooser({ fileName, signal });
     return windowsPicker({ kind: "save", fileName, signal });
   }
@@ -200,9 +143,12 @@ export function createNativeFiles({
     assertFileAction(action, { artifactId });
     const selected = await chooseSave({ fileName, signal });
     if (selected.cancelled) return Object.freeze({ savedAs: false });
-    const bound = bindSelectedDestination(action, { artifactId, destination: selected.path });
-    if (bound !== action) throw fail();
-    return writer.write({ action, artifactId, destination: selected.path, signal });
+    try {
+      const bound = bindSelectedDestination(action, { artifactId, destination: selected.path });
+      if (bound !== action) throw fail();
+      return await writer.write({ action, artifactId, destination: selected.path, signal,
+        ...(selected.grant ? {grant:selected.grant} : {}) });
+    } finally { selected.close?.(); }
   }
   async function withArtifact(action, artifactId, signal, handoff, desktopSource) {
     if (typeof extendArtifactHandoff !== "function")
@@ -276,18 +222,25 @@ export function createNativeFiles({
     );
   }
   async function openFile({ action, artifactId, fileName = null, signal } = {}) {
+    if (appleHost && action?.kind === "source-location") {
+      // The verified source lives on a private guest disk, not in Finder.
+      assertFileAction(action);
+      throw fail("MIRA_SHARE_UNAVAILABLE");
+    }
     if (action?.kind === "source-location")
       return revealSource({ action, assertFileAction, platform, appProcess, loadWindowsUrlHost, desktop });
     assertFileAction(action, { artifactId });
     return withArtifact(action, artifactId, signal, async (path, _lease, host) =>
+      appleHost ? appleHandoff("open",_lease,fileName,"",signal) :
       platform === "linux"
         ? appProcess.runLinuxOpenFile({ path, signal })
         : desktop("open-file", path, null, signal, host),
       { fileName });
   }
-  async function openUrl({ action, url, signal } = {}) {
+  async function openUrl({ action, url, signal, onRetire } = {}) {
     const normalized = normalUrl(url);
     assertFileAction(action, { url: normalized });
+    if (appleHost) return appleURL(normalized,signal,onRetire);
     if (loadWindowsUrlHost) {
       const [supervisor, script] = await loadWindowsUrlHost();
       assertFileAction(action, { url: normalized });
@@ -301,6 +254,7 @@ export function createNativeFiles({
     if (!subjectValid(subject)) throw fail("MIRA_DESKTOP_MAIL_INVALID");
     assertFileAction(action, { artifactId });
     return withArtifact(action, artifactId, signal, async (path, lease, host) => {
+      if (appleHost) return appleHandoff("mail",lease,fileName,subject,signal);
       if (platform === "linux") return appProcess.runLinuxMail({ path, subject, signal });
       if (loadWindowsShare) {
         const targets = await shareTargets(signal);
@@ -335,6 +289,7 @@ export function createNativeFiles({
     throw uncertainDesktopError(fail());
   }
   async function shareTargets(signal) {
+    if (appleHost) return appleTargets(signal);
     if (loadWindowsShare) return (await windowsShare({kind:"share-list"},signal)).targets.filter(id => targetIds.includes(id) || appTargetIds.includes(id) || ["sheet-phone","sheet-whatsapp","sheet-outlook"].includes(id));
     return [...(await appProcess.shareTargets(signal)).keys()];
   }
@@ -346,7 +301,8 @@ export function createNativeFiles({
     const send = async lease => {
       const bridge = loadWindowsShare && windowsShare;
       const prepare = action?.kind === "conversation-export" && (url || app)
-        ? () => copyReportFile({lease,fileName,signal,appProcess,windowsShare:bridge}) : null;
+        ? () => appleHost ? appleHandoff("clipboard",lease,fileName,"",signal)
+          : copyReportFile({lease,fileName,signal,appProcess,windowsShare:bridge}) : null;
       if (app) return launchRegisteredApp({destination,signal,lease,shareTargets,windowsShare:bridge,prepare});
       if (url) {
         // Never change a requested native handoff into a browser launch (or vice versa).
@@ -364,9 +320,14 @@ export function createNativeFiles({
         signal?.throwIfAborted();
         lease.assertCurrent();
         if (prepare) await prepare();
+        if (appleHost) return dispatchShare(() => appleURL(url,signal));
         return dispatchShare(() => platform === "linux"
           ? appProcess.runLinuxOpenUrl({url, signal})
           : desktop("open-url", url, null, signal, host));
+      }
+      if (appleHost) {
+        if (destination !== "email") throw fail("MIRA_SHARE_UNAVAILABLE");
+        return appleHandoff("mail",lease,fileName,subject,signal);
       }
       const path = await namedAttachment(lease.path,fileName).catch(cause => {
         throw Object.assign(new Error("Could not prepare attachment", {cause}), {code:"MIRA_SHARE_ATTACHMENT"});
@@ -443,5 +404,6 @@ $programs = @($owned | Sort-Object -Unique)
     if(reply.operationId!==operationId||!Array.isArray(reply.programs)||reply.programs.some(name=>typeof name!=="string")) throw fail();
     return reply.programs;
   }
-  return Object.freeze({ ...(loadWindowsImportDesktop?{listWindowsPrograms}:{}), shareTargets, shareFile, chooseDirectory, chooseSave, saveArtifact, openFile, openUrl, mailFile });
+  return Object.freeze({ ...(appleHost ? {reconcileFolders, privateRuntimeRoot:"/run/haccu"} : {}), ...(loadWindowsImportDesktop?{listWindowsPrograms}:{}),
+    shareTargets, shareFile, chooseDirectory, chooseSave, saveArtifact, openFile, openUrl, mailFile });
 }

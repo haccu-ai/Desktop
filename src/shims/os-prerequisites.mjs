@@ -3,13 +3,15 @@ import { open } from "node:fs/promises";
 import { createHash } from "node:crypto";
 
 const EXECUTABLE = "/usr/bin/bwrap";
-const BYTES = 72160;
+const BYTES = process.arch === "arm64" ? 67816 : 72160;
 // Exact distribution builds qualified for the existing Host Shield contract.
 // Package/version claims alone never grant executable authority.
-const PACKAGES = Object.freeze({
+const PACKAGES = Object.freeze(process.arch === "arm64" ? {
+  "cd6b143283b464baf078ab09ca19dadc5bcc2423b833c4f9dd7e83f9ba1b640b": "0.9.0-1ubuntu0.3",
+} : process.arch === "x64" ? {
   "52231e1caf55bcbc667b269f49c63599a6f7db4767ae6a039580d0ff853db712": "0.9.0-1ubuntu0.1",
   "e318903862396f96de3df57264e0158682b952fd3fb53ac23d876413e7b30f71": "0.9.0-1ubuntu0.3",
-});
+} : {});
 const fail = (cause) => Object.assign(new Error("HOST_SANDBOX_UNAVAILABLE"), { code: "HOST_SANDBOX_UNAVAILABLE", cause });
 
 async function inspect(signal) {

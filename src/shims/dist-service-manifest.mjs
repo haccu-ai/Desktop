@@ -1,10 +1,11 @@
+import { runtime as runtimeTarget } from "../lib/runtime-target.mjs";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { lstat, readdir, readlink } from "node:fs/promises";
 import { join, posix, isAbsolute, relative, sep } from "node:path";
 import { createRequire } from "node:module";
 
-const COMPONENT = "documents-service-linux-x86_64";
+const COMPONENT = runtimeTarget.components.documents;
 const HEX = /^[0-9a-f]{64}$/;
 const isDigest = (value) => typeof value === "string" && HEX.test(value);
 const lexical = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -71,7 +72,7 @@ export function validateServiceManifest(value, id) {
     recipe.v !== 1 ||
     recipe.component !== COMPONENT ||
     recipe.platform !== "linux" ||
-    recipe.arch !== "x86_64" ||
+    recipe.arch !== runtimeTarget.abi ||
     recipe.nodeVersion !== "v22.24.0" ||
     recipe.npmVersion !== "10.9.9"
   )

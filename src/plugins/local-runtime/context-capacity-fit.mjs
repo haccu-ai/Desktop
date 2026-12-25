@@ -1,3 +1,5 @@
+import { impossibleWeights } from "./weight-limit.mjs";
+import { setTimeout as delay } from "node:timers/promises";
 import { projectorFailure, assertPlannedProjector, withProjector } from "./projector-fit.mjs";
 import { reserveFailure } from "./reserve-diagnostic.mjs";
 import { reusableProfile } from "./remembered-models.mjs";
@@ -73,6 +75,9 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
     const initial = await snapshot({ facts, devices, selectedDeviceIds, token, signal });
     const result = (profiles, state = initial) => Object.freeze({ expectedProjector: state.projector?.file ?? null, admission: state.admission, profiles, basis: "CP", facts: state.facts, devices: state.devices, selectedDeviceIds: Object.freeze([...selectedDeviceIds]), topology: state.topology, ownedMemory: state.ownedMemory });
     if (!initial.admission.admitted) return result(assessCycleAProfiles({ facts: initial.facts }).profiles);
+    if (impossibleWeights(initial.facts, initial.ram?.totalBytes, initial.devices)) {
+      throw Object.assign(new Error("LOCAL_MODEL_TOO_LARGE"), {code:"LOCAL_MODEL_TOO_LARGE"});
+    }
     const saved = reusableProfile(remembered, initial);
     if (saved) return { ...result([saved]), rememberedProfile: saved.id };
     const cap = Math.floor(initial.facts.nativeContext / 256) * 256, floor = Math.min(8192, cap);
@@ -186,9 +191,17 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
   async function recheck({ qualification, expectedProjector, facts, devices, selectedDeviceIds, context, basis, stage, signal, token } = {}) {
     // Current-primary recheck path: coherent with the loaded primary's
     // selection, so it is allowed to keep the auxiliary topology basis.
-    const current = await snapshot({ facts, devices, selectedDeviceIds, token, signal, primaryBasis: true });
+    const observe = () => snapshot({ facts, devices, selectedDeviceIds, token, signal, primaryBasis: true });
+    let current = await observe();
+    // A shared backend can retain temporary warm-up buffers. Re-observe
+    // *all* inputs once at the boundary; never retry the load or lower the reserve.
+    if (basis === "CP" && stage === "POST_LOAD" && !current.practical &&
+        current.admission.admitted && current.ram?.sharedStartupBytes > 0 && selectedDeviceIds?.length) {
+      await delay(2000, undefined, { signal });
+      current = await observe();
+    }
     if (current.projector) assertPlannedProjector(expectedProjector, current.projector.file);
-    if (!current.admission.admitted || (stage !== "IDENTITY" && !current.practical) || (basis === "CP" && (!aligned(context) || (stage === "PRE_LOAD" && !qualification)))) unavailable();
+    if (!current.admission.admitted || (basis === "CP" && (!aligned(context) || (stage === "PRE_LOAD" && !qualification)))) unavailable();
     if (qualification?.snapshot) assertPlannedProjector(qualification.snapshot.projector?.file ?? null, current.projector?.file);
     if (qualification?.snapshot && qualification.snapshot.projector?.key !== current.projector?.key) unavailable();
     if (basis === "CP" && stage === "PRE_LOAD" && !fitsBudgets(qualification.rows, current.budgets)) unavailable();
@@ -196,6 +209,7 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
       const host = current.ram.freeBytes >= current.budgets.ram.reserve + current.budgets.ram.topologyAllowance;
       if (!host) throw reserveFailure(current);
     }
+    if (stage !== "IDENTITY" && !current.practical) unavailable();
     return current;
   }
   // Auxiliary specialist decoder fit (CAPACITY_BINDING C3): the same existing

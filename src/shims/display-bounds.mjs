@@ -65,9 +65,9 @@ export async function resolvePrimaryWorkArea({ platform = process.platform, runF
 // treat an edge-to-edge request as an implicit maximise). Never grows the
 // candidate. `frame` is window-manager title bar height outside the
 // requested size. The saved-geometry minimum yields to the work area.
-const MARGIN = 20;
-const MIN_WIDTH = 640;
-const MIN_HEIGHT = 600;
+export const MARGIN = 20;
+export const MIN_WIDTH = 640;
+export const MIN_HEIGHT = 600;
 export function fitFirstRunSize({ width, height }, workArea, { frame = 0 } = {}) {
   if (!workArea || !(workArea.width > 0) || !(workArea.height > 0)) return { width, height };
   // Scale the exterior, not just the client. Cinnamon adds its title bar;

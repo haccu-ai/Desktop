@@ -152,6 +152,7 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
     } catch (error) {
       if (operation?.record.cancelRequested) return expectedCancellation(operation.record, error) ? { status: 200, body: { cancelled: true } } : retainCleanupDebt(error);
       if (retired || signal?.aborted) return stale();
+      if (error?.code === "LOCAL_MODEL_TOO_LARGE") return {status:409,body:{error:{code:error.code,message:ui("model.wontFitReason")}}};
       if (error?.code === "LOCAL_MODEL_MEMORY_INSUFFICIENT") return insufficientMemory();
       if (error?.message === "LOCAL_MODEL_TRANSACTION_BUSY") return { status: 409, body: { error: { code: error.message, message: ui("model.unavailable") } } };
       return { status: 409, body: { error: { code: "LOCAL_MODEL_CONTEXT_UNAVAILABLE", message: ui("model.unavailable") } } };
@@ -273,7 +274,7 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
     if (hasLiveReply?.()) return replyBusy();
     operation?.progress({ phase: "checking-model", context: null });
     let facts;
-    try { facts = await inspectCycleAModel(selected, { runFacts, signal: controller.signal }); }
+    try { facts = await inspectCycleAModel(selected, { runFacts, signal: controller.signal, explicitPick: !remembered }); }
     catch (error) {
       if (!remembered || error.code !== "ENOENT") throw error;
       return {status:400, body:{error:{code:"LOCAL_MODEL_FILE_MISSING",message:"That model file has moved or been removed. Use Add new… to locate it."}}};

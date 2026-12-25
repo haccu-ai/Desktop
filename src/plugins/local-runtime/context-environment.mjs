@@ -3,11 +3,12 @@ import { homedir, arch, cpus, freemem, platform, release, totalmem } from "node:
 import { createHash } from "node:crypto";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { inspectCycleAModel } from "./model-facts.mjs";
-import { readCycleADevices, readCycleATopologySupplement, readCycleAOwnedMemory } from "./gpu-facts.mjs";
+import { sharesHostMemory, readCycleADevices, readCycleATopologySupplement, readCycleAOwnedMemory } from "./gpu-facts.mjs";
 import { assessCycleAResources } from "./profile-policy.mjs";
 import { sameLiveFileFacts } from "./selection-state.mjs";
 
 const GiB = 1024 ** 3;
+export const hostReserveBytes = total => Math.max(4 * GiB, total * .1);
 const MiB = 1024 ** 2;
 const integer = (value, minimum = 0) => Number.isSafeInteger(value) && value >= minimum;
 const fail = (code) => { throw new Error(code); };
@@ -16,7 +17,7 @@ const fail = (code) => { throw new Error(code); };
 // nonnegative integer line is parsed, multiplied by 1024 and capped at
 // os.totalmem(). Absent or invalid input falls back to the conservative
 // os.freemem(); SwapFree is never counted as free RAM.
-async function observeHostRam() {
+export async function observeHostRam() {
   const totalBytes = totalmem();
   let freeBytes;
   try {
@@ -55,7 +56,7 @@ function sameStableDevice(expected, actual) {
   return expected.id === actual.id && expected.name === actual.name && expected.description === actual.description && expected.type === actual.type && expected.totalBytes === actual.totalBytes;
 }
 
-export async function readCapacityResources({ facts, devices, selectedDeviceIds, runFacts, payloadPid, signal, ram = undefined, config, auxiliaryReservations = { epoch: 0, upperHostBytes: 0 } } = {}) {
+export async function readCapacityResources({ facts, devices, selectedDeviceIds, runFacts, payloadPid, signal, ram = undefined, planning = false, config, auxiliaryReservations = { epoch: 0, upperHostBytes: 0 } } = {}) {
   if (!facts || !integer(facts.nativeContext, 1) || facts.nativeContext > 0xffffffff || !integer(facts.fileBytes) || !config) fail("PHASE3_CYCLE_B_CAPACITY_INVALID");
   const freshFacts = await inspectCycleAModel(facts.canonicalFile, { runFacts, signal });
   if (!sameLiveFileFacts(freshFacts, facts)) fail("PHASE3_CYCLE_A_FILE_DRIFT");
@@ -67,20 +68,24 @@ export async function readCapacityResources({ facts, devices, selectedDeviceIds,
     readCycleAOwnedMemory(freshDevices, { payloadPid: typeof payloadPid === "function" ? payloadPid() : payloadPid, signal })
   ]);
   if (!Number.isFinite(topology?.factor) || topology.factor < 0) fail("gpu_environment_changed");
-  const observedRam = ram ? ram() : await observeHostRam();
+  const observedRam = ram ? await ram(signal) : await observeHostRam();
   if (!integer(observedRam?.freeBytes) || !integer(observedRam?.totalBytes, 1) || observedRam.freeBytes > observedRam.totalBytes || !Number.isSafeInteger(auxiliaryReservations?.epoch) || auxiliaryReservations.epoch < 0 || !integer(auxiliaryReservations?.upperHostBytes)) fail("PHASE3_CYCLE_B_CAPACITY_INVALID");
   const availableRam = Object.freeze({ ...observedRam, freeBytes: Math.max(0, observedRam.freeBytes - auxiliaryReservations.upperHostBytes) });
   const topologyAllowance = Math.max(0, selected.length - 1) * 256 * MiB * Math.max(1, topology.factor);
-  const hostReserve = Math.max(4 * GiB, availableRam.totalBytes * .1);
+  const hostReserve = hostReserveBytes(availableRam.totalBytes);
   // Native estimate rows are keyed by the vendor device name, while later
   // freshness checks use the stable device ID.  Both names must identify the
   // same immutable budget; otherwise every GPU estimate is rejected.
   const gpus = new Map();
   for (const device of selected) {
-    const budget = Object.freeze({ budget: device.freeBytes, shared: device.type === 2 });
+    const budget = Object.freeze({ budget: device.freeBytes, shared: sharesHostMemory(device) });
     gpus.set(device.id, budget); gpus.set(device.name, budget);
   }
-  const budgets = Object.freeze({ host: Math.max(0, availableRam.freeBytes - hostReserve - topologyAllowance), gpus, ram: Object.freeze({ ...availableRam, reserve: hostReserve, topologyAllowance }) });
+  // Budget transient shared-memory startup costs when offering sizes.
+  // Rechecks use actual free memory and never debit the same buffers twice.
+  const startup = planning && selected.some(sharesHostMemory) ? observedRam.sharedStartupBytes ?? 0 : 0;
+  if (!integer(startup)) fail("PHASE3_CYCLE_B_CAPACITY_INVALID");
+  const budgets = Object.freeze({ host: Math.max(0, availableRam.freeBytes - hostReserve - topologyAllowance - startup), gpus, ram: Object.freeze({ ...availableRam, reserve: hostReserve, topologyAllowance }) });
   const { admission } = assessCycleAResources({ facts: freshFacts, devices: freshDevices, selectedDeviceIds, topologyFactor: topology.factor, ownedMemory, ram: availableRam });
   return Object.freeze({ facts: freshFacts, devices: freshDevices, selectedDeviceIds: Object.freeze([...selectedDeviceIds]), ram: availableRam, topology, ownedMemory, admission, practical: admission.admitted && budgets.host > 0, budgets, config, resource: Object.freeze({ ...auxiliaryReservations }) });
 }

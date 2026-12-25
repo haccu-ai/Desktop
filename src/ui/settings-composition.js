@@ -39,7 +39,7 @@ export function createSettingsPages({
   const modelProvidersUi = createModelProvidersUi({ createHouseSelect,
     api, ui, uiHtml, modelsSvg, createRightPaneElement, createRightPaneAction, createRightPaneField,
     attachSecretToggle, createRightPaneLayout, setRightPaneModifier, enrolRightPaneElement,
-    configureMenuSurface, positionRowMenu, chooseLocal: (button, id) => modelSelectorUi.browseForModel(button, id),
+    configureMenuSurface, positionRowMenu, chooseLocal: (button, id, reason) => reason ? modelSelectorUi.showModelSetupRequiredMessage(reason) : modelSelectorUi.browseForModel(button, id),
     showAppMessage: (...args) => showAppMessage(...args),
     isActive: () => settingsShellUi?.isActive("models") ?? false,
     onCatalogueChanged: async () => {

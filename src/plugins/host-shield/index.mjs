@@ -41,7 +41,7 @@ export const descriptor = Object.freeze({
 const err = (code, status = 403) => Object.assign(new Error(code), { code, status });
 
 export function createHostShield({ dataRoot, incarnation, assertIncarnation = () => {}, retirementSignal,
-  assertUiAction = () => {}, controlRoots = [], resolveHostRun, chooseDirectory, runHostCommand,
+  assertUiAction = () => {}, controlRoots = [], resolveHostRun, chooseDirectory, reconcileFolders, runHostCommand,
   verifyCommandPrerequisite = verifyHostCommandPrerequisite } = {}) {
   if (
     typeof dataRoot !== "string" ||
@@ -65,6 +65,7 @@ export function createHostShield({ dataRoot, incarnation, assertIncarnation = ()
     joinEffects: effects.join,
   });
   registry = createLocationRegistry({
+    reconcileFolders,
     file: join(dataRoot, "host-shield", "locations.json"),
     controlRoots,
     assertIncarnation,
@@ -91,7 +92,10 @@ export function createHostShield({ dataRoot, incarnation, assertIncarnation = ()
         await registry.initialize();
         await registry.refresh({});
         return Object.freeze({});
-      })();
+      })().catch(error => {
+        if (reconcileFolders && registry.snapshot().available) initialized = undefined;
+        throw error;
+      });
     return initialized;
   }
   async function policyFor(conversationId) {

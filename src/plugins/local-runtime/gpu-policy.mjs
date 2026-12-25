@@ -1,3 +1,4 @@
+import { sharesHostMemory } from "./gpu-facts.mjs";
 import { createHash } from "node:crypto";
 import { mkdir as nodeMkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -19,7 +20,7 @@ export function recommendGpuSet(devices, explicitIds) {
   if (devices.length <= 1) return devices.map((device) => device.id);
   // ggml type 2 is integrated: shared system RAM is not dedicated VRAM.
   // As in llama.cpp, prefer discrete GPUs unless the user explicitly chose.
-  const dedicated = devices.filter(device => device.type !== 2);
+  const dedicated = devices.filter(device => !sharesHostMemory(device));
   if (dedicated.length) devices = dedicated;
   const largest = Math.max(...devices.map((device) => device.totalBytes)); const freest = Math.max(...devices.map((device) => device.freeBytes));
   const qualified = devices.filter((device) => device.totalBytes >= Math.max(4 * GiB, largest * .5) && device.freeBytes >= Math.max(4 * GiB, freest * .5));

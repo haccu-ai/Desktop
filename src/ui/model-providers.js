@@ -41,9 +41,7 @@ function providerAction(label, action, surface = "default") {
   });
   return button;
 }
-function scalarField(placeholder, type = "text") {
-  return createRightPaneField(placeholder, type);
-}
+const scalarField = (placeholder, type = "text") => createRightPaneField(placeholder, type);
 function secretField(placeholder) {
   const control = document.createElement("span");
   control.className = "local-ui-right-pane-secret-control";
@@ -382,7 +380,7 @@ function renderFixedProvider(provider, activeLogin = null, flow, targets = []) {
   return section;
 }
 const connectMenu = (entries,label=ui("modelProviders.login")) => providerConnectMenu({label, entries, createRightPaneAction, providerActionColumn, positionRowMenu, showAppMessage});
-const compatibleRows = createCompatibleRows({connectMenu,
+const compatibleRows = createCompatibleRows({isActive,connectMenu,
   api, ui, content:modelsSettingsContent, showAppMessage, chooseLocal, requestLayout, createRightPaneElement, enrolRightPaneElement,
   providerAction, providerActionColumn, providerRow, scalarField, secretField, createHouseSelect, chooseHostedModel,
   providerConnected, refreshModelProviders, onModelSelectionChanged
@@ -412,6 +410,7 @@ async function refreshModelProviders() {
     compatibleRows.render(state.compatible, remembered, targets.find(row => row.identity === currentModelIdentity())?.target,
       sampling, targets.find(item => item.target.provider === "local-runtime"));
     if (advanced.open) onCatalogueChanged();
+    return remembered;
   } catch (error) {
     if (generation !== refreshGeneration || !isActive()) return;
     modelsSettingsContent.replaceChildren(status);

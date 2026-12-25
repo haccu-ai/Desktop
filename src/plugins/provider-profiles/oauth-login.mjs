@@ -90,8 +90,9 @@ export function createOAuthLogin({ providers, openVendorUrl, restoreFocus }) {
     operations.assertCurrent();
     if (current?.status === "running" || current?.opening) throw profileError("PROVIDER_OPERATION_BUSY", 409);
     const previous = current, controller = new AbortController();
-    const op = { id: randomUUID(), providerId, controller, signal: AbortSignal.any([controller.signal, operations.signal]),
+    const op = { id: randomUUID(), handoff: new AbortController(), providerId, controller, signal: AbortSignal.any([controller.signal, operations.signal]),
       status: "running", events: [], prompt: null, method: providerId === "openai-chatgpt" ? "browser" : null, invalid: false, opening: null };
+    op.browserSignal = AbortSignal.any([op.signal, op.handoff.signal]);
     current = op;
     let task;
     try {
@@ -106,9 +107,13 @@ export function createOAuthLogin({ providers, openVendorUrl, restoreFocus }) {
     previous?.focus?.abort();
     if (previous?.status === "complete") previous.controller.abort();
     const timer = setTimeout(() => stop(op), 15 * 60 * 1000); timer.unref?.();
-    const finish = status => {
+    const finish = async status => {
+      // Do not let a late Cancel change the result after provider commit.
+      const settled = op.invalid ? "failed" : op.signal.aborted ? "cancelled" : status;
       clearTimeout(timer); op.prompt?.reject(conflict());
-      op.status = op.invalid ? "failed" : op.signal.aborted ? "cancelled" : status;
+      op.handoff.abort();
+      if (op.releaseBrowser) await op.releaseBrowser();
+      op.status = settled;
       // A settled attempt hands control back to the app, regardless of the
       // browser launcher. Cancellation ends login, not the desktop handoff.
       if (restoreFocus && current === op && !operations.signal.aborted) {
@@ -123,7 +128,7 @@ export function createOAuthLogin({ providers, openVendorUrl, restoreFocus }) {
         if (op.opening) operations.track(Promise.all([first, op.opening]).then(reclaim).catch(() => {}));
       }
     };
-    op.task = operations.track(Promise.resolve(task).then(() => finish("complete"), error => { op.revocationPending = error?.code === "PROVIDER_REVOCATION_PENDING"; finish("failed"); }));
+    op.task = operations.track(Promise.resolve(task).then(() => finish("complete"), error => { op.revocationPending = error?.code === "PROVIDER_REVOCATION_PENDING"; return finish("failed"); }));
     return Object.freeze({ id: op.id });
   }
   return Object.freeze({
@@ -152,7 +157,7 @@ export function createOAuthLogin({ providers, openVendorUrl, restoreFocus }) {
     },
     async cancel(id, providerId = "openai-codex") {
       const op = requireOperation(id, false, providerId);
-      if (op.status === "running") stop(op);
+      if (op.status === "running" && !op.handoff.signal.aborted) stop(op);
       await op.task;
       if (op.opening) await Promise.allSettled([op.opening]);
       operations.assertCurrent(); return dto(op);
@@ -165,7 +170,8 @@ export function createOAuthLogin({ providers, openVendorUrl, restoreFocus }) {
       const url = event.type === "auth_url" ? vendorUrl(event.url, authorizePath(providerId)) : vendorUrl(event.verificationUri, "/codex/device");
       const task = Promise.resolve().then(async () => {
         operations.assertCurrent(); op.signal.throwIfAborted();
-        await openVendorUrl(url, { signal: op.signal });
+        op.browserSignal.throwIfAborted();
+        await openVendorUrl(url, { signal: op.browserSignal, onRetire: release => {op.releaseBrowser = release;} });
         operations.assertCurrent(); op.signal.throwIfAborted(); return Object.freeze({ opened: true });
       });
       const tracked = task.finally(() => { if (op.opening === tracked) op.opening = null; });

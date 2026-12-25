@@ -121,3 +121,18 @@ export async function recheckStoredSelectionCurrent({ selection, expectedRaw, re
 export function stableRecoveryDevices(devices) {
   return stableDevices(devices);
 }
+
+// Verify current hardware and reload headroom before touching PREPARED or
+// unloading a working baseline. The saved receipt contains no live memory.
+export async function reconfigurationDevices({ readyCandidate, runFacts, capacity, token, execution, signal, check }) {
+  const {candidate,facts} = readyCandidate;
+  const devices = await readCycleADevices({runFacts,signal});
+  check();
+  if (JSON.stringify(stableRecoveryDevices(devices)) !== JSON.stringify(candidate.recovery.devices))
+    throw new Error("MIRAGE_STALE");
+  if (candidate.v < 2 || !facts || candidate.devices.some(id => !devices.some(device => device.id === id)))
+    throw new Error("MIRAGE_EXECUTION_INTENT_INVALID");
+  if (candidate.devices.length && execution.acceleration.mechanism !== "none")
+    await capacity.checkReload(token,execution.qualification.extraHostUpperBytes,signal);
+  return devices;
+}

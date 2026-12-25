@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+case "$1" in bound|renew) ;; *) exit 0;; esac
+ip addr replace "$ip/${mask:-24}" dev eth0
+if [ -n "${router:-}" ]; then ip route replace default via "${router%% *}" dev eth0;fi
+for ns in ${dns:-}; do
+  case "$ns" in *[!0-9.]*|'') continue;; esac
+  echo "nameserver $ns"
+done >/etc/resolv.conf

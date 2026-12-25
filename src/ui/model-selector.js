@@ -499,7 +499,7 @@ export function createModelSelector({
     }
     catch (error) {
       // Persona reconnect already owns its local picker and provider list.
-      if (!personaBrowse && error.code === "LOCAL_MODEL_MEMORY_INSUFFICIENT") await showModelSetupRequiredMessage(error.code);
+      if (!personaBrowse && ["LOCAL_MODEL_MEMORY_INSUFFICIENT","LOCAL_MODEL_TOO_LARGE"].includes(error.code)) await showModelSetupRequiredMessage(error.code);
       else await showAppMessage(error.message);
     }
     finally { if (trigger) trigger.disabled = false; }
@@ -592,5 +592,5 @@ export function createModelSelector({
     if (id === resolvedActiveId) { rememberMountedChoice(identity); reconcile({activeId:id}); }
   }
   connectModelCatalogue(personaChoices);
-  return { capabilityKey: () => capabilityKey, bindingInfo, bindingInfoForProvider, describeBinding, choosePersonaLocal, primaryIdentity: () => draftDefaultIdentity, usePrimaryModel, replaceChatModel, modelMenu, modelSubmenu, modelDialog, modelLoading, showLoadingDialog, pickerStatus, hydrate, refreshTargets, refreshLocalExecutionBinding, prepareLocalExecutionChange, reconcile, resolveComposerModel, armDraftModelLease, updateDraftModelLease, clearDraftModelLease, currentResolution: () => resolved, clearMountedIdentity, mountedIdentity, hasConfiguredModel, modalities: () => resolved.metadata?.input?.includes("image") ? { vision: true, audio: false, video: false } : modelModalities, generationDefaults: () => modelGenerationDefaults, activeContext: () => resolved.metadata?.contextWindow || activeModelContext, activeModelName: () => activeModelFullName, responseModelNames: () => responseModelNames, modelFullName, compactModelName, openModelMenu, openModelProvidersPage, showModelSetupRequired, needsInitialModel, needsRestoreChoice, browseForModel, onHostedSelectionChanged };
+  return { showModelSetupRequiredMessage, capabilityKey: () => capabilityKey, bindingInfo, bindingInfoForProvider, describeBinding, choosePersonaLocal, primaryIdentity: () => draftDefaultIdentity, usePrimaryModel, replaceChatModel, modelMenu, modelSubmenu, modelDialog, modelLoading, showLoadingDialog, pickerStatus, hydrate, refreshTargets, refreshLocalExecutionBinding, prepareLocalExecutionChange, reconcile, resolveComposerModel, armDraftModelLease, updateDraftModelLease, clearDraftModelLease, currentResolution: () => resolved, clearMountedIdentity, mountedIdentity, hasConfiguredModel, modalities: () => resolved.metadata?.input?.includes("image") ? { vision: true, audio: false, video: false } : modelModalities, generationDefaults: () => modelGenerationDefaults, activeContext: () => resolved.metadata?.contextWindow || activeModelContext, activeModelName: () => activeModelFullName, responseModelNames: () => responseModelNames, modelFullName, compactModelName, openModelMenu, openModelProvidersPage, showModelSetupRequired, needsInitialModel, needsRestoreChoice, browseForModel, onHostedSelectionChanged };
 }

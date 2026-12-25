@@ -1,5 +1,6 @@
+import { auxiliaryMemory, availableAuxiliaryBytes } from "./auxiliary-memory.mjs";
 import { projectorPlanner } from "./projector-fit.mjs";
-import { assertNativeConfigAbsent, readCapacityResources } from "./context-environment.mjs";
+import { assertNativeConfigAbsent, hostReserveBytes as reserveFor, readCapacityResources } from "./context-environment.mjs";
 import { createCapacityFit } from "./context-capacity-fit.mjs";
 import { assertCycleAModelFactsCurrent, inspectCycleAModel } from "./model-facts.mjs";
 import { createHash } from "node:crypto";
@@ -23,7 +24,7 @@ function fitOperation(signal, controller) {
   return Object.freeze({ signal: local.signal, dispose() { for (const [source, listener] of listeners) source.removeEventListener("abort", listener); } });
 }
 
-export function createContextCapacity({ resolveProjector, runFacts, runFit, payloadPid, helperCwd, readResources = readCapacityResources, checkConfig = assertNativeConfigAbsent } = {}) {
+export function createContextCapacity({ resolveProjector, runFacts, runFit, ram, payloadPid, helperCwd, readResources = readCapacityResources, checkConfig = assertNativeConfigAbsent } = {}) {
   if (typeof runFacts !== "function" || typeof runFit !== "function" || typeof helperCwd !== "string" || !helperCwd) fail("PHASE3_CYCLE_B_CAPACITY_INVALID");
   const companion = resolveProjector && projectorPlanner(resolveProjector, runFacts);
   let held, heldSettlement;
@@ -120,7 +121,7 @@ export function createContextCapacity({ resolveProjector, runFacts, runFit, payl
   };
   const snapshot = async ({ facts, devices, selectedDeviceIds, token, signal, primaryBasis = false }) => {
     valid(token, signal); const config = await assertConfig({ token, signal });
-    const resource = resourceState(); const result = await track(token, readResources({ facts, devices, selectedDeviceIds, runFacts, payloadPid, signal, config, auxiliaryReservations: resource }));
+    const resource = resourceState(); const result = await track(token, readResources({ ram, planning: !primaryBasis, facts, devices, selectedDeviceIds, runFacts, payloadPid, signal, config, auxiliaryReservations: resource }));
     // The auxiliary admission basis is the current primary's topology
     // allowance: it is kept/updated only from the coherent
     // current-primary publication/recheck path.  Unrelated browsing
@@ -232,10 +233,12 @@ export function createContextCapacity({ resolveProjector, runFacts, runFit, payl
     accelerationReservation = undefined;
     resourceEpoch += 1;
   };
-  const observeAuxiliary = (lease, { ownedRssBytes, ownedPeakBytes, freeRamBytes } = {}) => {
+  const observeAuxiliary = (lease, measurement = {}) => ram
+    ? ram(controller.signal).then(host => checkAuxiliary(lease, measurement, host))
+    : checkAuxiliary(lease, measurement);
+  const checkAuxiliary = (lease, { ownedRssBytes, ownedPeakBytes, freeRamBytes }, host) => {
     const state = resourceState();
-    const totalRamBytes = totalmem();
-    const hostReserveBytes = Math.ceil(Math.max(4 * 1024 ** 3, totalRamBytes * .1));
+
     const topologyAllowanceBytes = primaryResourceBasis?.topologyAllowanceBytes ?? 0;
     const otherReservations = state.upperHostBytes - (lease?.upperHostBytes ?? 0);
     // The owned high-water mark is fenced against the same admitted envelope
@@ -244,7 +247,12 @@ export function createContextCapacity({ resolveProjector, runFacts, runFit, payl
     // observation.  An observer that reports only the current sample floors
     // the peak at that sample — the HWM is never below the current RSS.
     const peak = ownedPeakBytes ?? ownedRssBytes;
-    if (retired || reservations.get(lease?.key) !== lease || !Number.isSafeInteger(ownedRssBytes) || ownedRssBytes < 0 || !Number.isSafeInteger(peak) || peak < 0 || !Number.isSafeInteger(freeRamBytes) || freeRamBytes < 0 || !Number.isSafeInteger(totalRamBytes) || totalRamBytes < 1 || !Number.isSafeInteger(topologyAllowanceBytes) || topologyAllowanceBytes < 0 || ownedRssBytes > lease.upperHostBytes || peak > lease.upperHostBytes || freeRamBytes < hostReserveBytes + topologyAllowanceBytes + otherReservations) fail("MIRA_AUXILIARY_RESOURCE_PRESSURE");
+    const memory = auxiliaryMemory(freeRamBytes, totalmem(), host);
+    const budget = availableAuxiliaryBytes({...memory, topologyAllowanceBytes, outstandingUpperBytes:otherReservations});
+    if (retired || reservations.get(lease?.key) !== lease || !Number.isSafeInteger(ownedRssBytes) || ownedRssBytes < 0 ||
+        !Number.isSafeInteger(peak) || peak < 0 || !Number.isSafeInteger(topologyAllowanceBytes) || topologyAllowanceBytes < 0 ||
+        ownedRssBytes > lease.upperHostBytes || peak > lease.upperHostBytes || !Number.isSafeInteger(budget) || budget < 0)
+      fail("MIRA_AUXILIARY_RESOURCE_PRESSURE");
     return Object.freeze({ epoch: lease.epoch, ownedRssBytes, ownedPeakBytes, freeRamBytes });
   };
   const releaseAuxiliary = async (lease, settlement) => {
@@ -259,13 +267,15 @@ export function createContextCapacity({ resolveProjector, runFacts, runFit, payl
   const readAuxiliaryAdmission = ({ transition, signal } = {}) => {
     valid(transition, signal);
     if (transition.kind !== "auxiliary_transition") fail("MIRA_AUXILIARY_RESOURCE_UNAVAILABLE");
-    const state = resourceState(); const freeRamBytes = freemem(), totalRamBytes = totalmem();
-    if (!Number.isSafeInteger(freeRamBytes) || !Number.isSafeInteger(totalRamBytes) || totalRamBytes < 1) fail("MIRA_AUXILIARY_RESOURCE_UNAVAILABLE");
-    const hostReserveBytes = Math.ceil(Math.max(4 * 1024 ** 3, totalRamBytes * .1));
+    return ram ? track(transition, ram(signal)).then(host => admissionSnapshot(transition,signal,host))
+      : admissionSnapshot(transition,signal);
+  };
+  function admissionSnapshot(transition,signal,host) {
     valid(transition, signal);
+    const state = resourceState(), memory = auxiliaryMemory(freemem(),totalmem(),host);
     const topologyAllowanceBytes = primaryResourceBasis?.topologyAllowanceBytes ?? 0;
     if (!Number.isSafeInteger(topologyAllowanceBytes) || topologyAllowanceBytes < 0) fail("MIRA_AUXILIARY_RESOURCE_UNAVAILABLE");
-    return Object.freeze({ epoch: state.epoch, reservationDigest: state.reservationDigest, freeRamBytes, totalRamBytes, hostReserveBytes, topologyAllowanceBytes, outstandingUpperBytes: state.upperHostBytes, pendingAccelerationUpperBytes: state.pendingAccelerationUpperBytes });
+    return Object.freeze({ epoch: state.epoch, reservationDigest: state.reservationDigest, ...memory, topologyAllowanceBytes, outstandingUpperBytes: state.upperHostBytes, pendingAccelerationUpperBytes: state.pendingAccelerationUpperBytes });
   };
   // CAPACITY_BINDING C2: the auxiliary specialist decoder fit on this same
   // captured capacity instance.  It owns only the current-facts check, the
@@ -281,11 +291,12 @@ export function createContextCapacity({ resolveProjector, runFacts, runFit, payl
         const facts = await track(transition, inspectCycleAModel(modelArtifact.path, { runFacts, signal: operation.signal }));
         valid(transition, operation.signal);
         if (facts.fileBytes !== modelArtifact.bytes) fail("MIRA_AUXILIARY_RESOURCE_UNAVAILABLE");
-        const admission = readAuxiliaryAdmission({ transition, signal: operation.signal });
+        const admission = await readAuxiliaryAdmission({ transition, signal: operation.signal });
+        valid(transition, operation.signal);
         // A excludes the host reserve, the captured topology allowance and
         // the complete outstanding host exclusion (pending acceleration is
         // already inside it).  Safe nonnegative arithmetic only.
-        const available = admission.freeRamBytes - admission.hostReserveBytes - admission.topologyAllowanceBytes - admission.outstandingUpperBytes;
+        const available = availableAuxiliaryBytes(admission);
         if (!Number.isSafeInteger(available) || available < 0) fail("MIRA_AUXILIARY_RESOURCE_UNAVAILABLE");
         const provisionalCap = Math.floor(available / (2 * 1048576)) * 1048576;
         const coreBudget = Math.floor(provisionalCap / 2);
@@ -307,7 +318,27 @@ export function createContextCapacity({ resolveProjector, runFacts, runFit, payl
     return latchCleanupDebt(error);
   };
   const assertPlanningIdle = (token, signal) => { valid(token, signal); if (primaryUses.size) fail("LOCAL_MODEL_TRANSACTION_BUSY"); };
-  return Object.freeze({ assertPlanningIdle, acquire, release, acquirePrimaryUse, waitForPrimaryUse, assertConfig, planProfiles, qualifyExact: qualify, recheck, prepareAuxiliaryDecoder, reserveAuxiliary, observeAuxiliary, releaseAuxiliary, reserveAcceleration, releaseAcceleration, resourceState, readAuxiliaryAdmission, markCleanupDebt, isIdle: idle, isReconfiguring: () => held?.kind === "reconfigure",
+  // Restore compares installed RAM where the primary model runs, not
+  // the supervisor's potentially smaller VM. Auxiliary processes stay local.
+  const primaryTotalRam = async () => {
+    if (!ram) return totalmem();
+    const {totalBytes} = await ram(controller.signal);
+    if (!Number.isSafeInteger(totalBytes) || totalBytes < 1) throw new Error("PHASE3_CYCLE_B_CAPACITY_INVALID");
+    return totalBytes;
+  };
+  // The optional accelerated reload must not displace a working baseline
+  // when a shared pool cannot absorb another native warm-up. The normal
+  // qualification and live reserve checks still apply after admission.
+  const checkReload = async (token, extra, signal) => {
+    valid(token, signal);
+    if (!ram || !extra) return;
+    const live = await track(token, ram(signal));
+    valid(token, signal);
+    if (!live.sharedStartupBytes) return;
+    const required = reserveFor(live.totalBytes) + resourceState().upperHostBytes + live.sharedStartupBytes + extra;
+    if (!(live.freeBytes > required)) fail("MIRA_ACCELERATION_RESOURCE_UNAVAILABLE");
+  };
+  return Object.freeze({ checkReload, primaryTotalRam, assertPlanningIdle, acquire, release, acquirePrimaryUse, waitForPrimaryUse, assertConfig, planProfiles, qualifyExact: qualify, recheck, prepareAuxiliaryDecoder, reserveAuxiliary, observeAuxiliary, releaseAuxiliary, reserveAcceleration, releaseAcceleration, resourceState, readAuxiliaryAdmission, markCleanupDebt, isIdle: idle, isReconfiguring: () => held?.kind === "reconfigure",
     clearPrimaryResourceBasis(token) { valid(token); primaryResourceBasis = null; },
     bindIdle(callback) { if (typeof callback !== "function" || idleCallback) fail("MIRA_ACCELERATION_IDLE_BINDING_INVALID"); idleCallback = callback; notifyIdle(); let live = true; return () => { if (live && idleCallback === callback) idleCallback = undefined; live = false; }; },
     beginRetire() { retired = true; controller.abort(); for (const use of primaryUses.values()) use.controller.abort(); }, async quiesce() {

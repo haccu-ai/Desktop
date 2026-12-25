@@ -123,7 +123,7 @@ export function newLocation({ displayPath, canonicalPath, included = true, now =
 
 // The durable registry is the sole mutation/refresh slot. Its public surface has no
 // generic filesystem capability: all paths arrive through the Host Shield owner.
-export function createLocationRegistry({ file, controlRoots = [], assertIncarnation = () => {}, retirementSignal, cancelEffects, joinEffects } = {}) {
+export function createLocationRegistry({ file, controlRoots = [], assertIncarnation = () => {}, retirementSignal, reconcileFolders, cancelEffects, joinEffects } = {}) {
   if (
     typeof file !== "string" ||
     !file ||
@@ -135,7 +135,7 @@ export function createLocationRegistry({ file, controlRoots = [], assertIncarnat
   let initialized = false,
     retiring = false,
     slot = null,
-    retainedDebt = null,
+    retainedDebt = null, folderDebt = null,
     revision = 0,
     available = true,
     loadError = null,
@@ -185,7 +185,7 @@ export function createLocationRegistry({ file, controlRoots = [], assertIncarnat
       available,
       revision,
       mutating: slot !== null,
-      blocked: retainedDebt !== null,
+      blocked: retainedDebt !== null || folderDebt !== null,
       registry: Object.freeze({
         version: registry.version,
         locations: Object.freeze(registry.locations.map(clone)),
@@ -195,7 +195,25 @@ export function createLocationRegistry({ file, controlRoots = [], assertIncarnat
   const serialized = async (work) => {
     ensureLive();
     if (slot) throw failure("HOST_OPERATION_BUSY");
-    slot = Promise.resolve().then(work);
+    // Keep effects fenced through native settlement, even on cancellation
+    // after the picker. A failed acknowledgement is retried on refresh.
+    slot = Promise.resolve().then(!reconcileFolders ? work : async () => {
+      let result, presentation;
+      try { result = await work(); }
+      finally {
+        if (initialized && available) {
+          try {
+            presentation = await reconcileFolders(registry.locations);
+            folderDebt = null;
+          } catch (error) { folderDebt = error; throw error; }
+        }
+      }
+      // Never substitute a host display name in policy or persistence.
+      return presentation && result?.registry ? Object.freeze({
+        ...result, blocked: snapshot().blocked,
+        registry: Object.freeze({ ...result.registry, locations: Object.freeze(presentation.map(clone)) }),
+      }) : result;
+    });
     try {
       return await slot;
     } finally {
@@ -399,7 +417,7 @@ export function createLocationRegistry({ file, controlRoots = [], assertIncarnat
   }
   async function quiesce() {
     if (slot) await Promise.allSettled([slot]);
-    if (retainedDebt) throw retainedDebt;
+    if (retainedDebt || folderDebt) throw retainedDebt ?? folderDebt;
   }
   return Object.freeze({ initialize, snapshot, refresh, mutate, pickIncluded, includePath, beginRetire, quiesce });
 }

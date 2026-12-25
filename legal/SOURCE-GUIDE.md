@@ -1,6 +1,6 @@
 # HACCU Desktop — licences and corresponding source
 
-This notice download covers both standard packages. Both include Chromium.
+The HACCU-Sources download covers the Linux and Windows packages. Both include Chromium.
 The Windows installer includes WiX and the MinGW-w64 helper. Chromium runs inside WSL.
 Entries for a platform do not imply those files are installed on the other.
 
@@ -10,7 +10,7 @@ covered software under its own licence. Nothing in HACCU Desktop's terms
 restricts modification for your own use or reverse engineering to debug
 such changes under the applicable library licences.
 
-## Both packages
+## Linux and Windows
 
 - See LICENSE and NOTICE.md for first-party terms. The inventory identifies
   the exact component versions and links each notice to its SHA-256 heading
@@ -45,3 +45,15 @@ See windows for the MinGW-w64 notices, Microsoft Reciprocal License and
 WiX 3.14.1 wrapper source archive. These are also supplied in the Windows
 installation directory. The Windows installer does not distribute Microsoft
 Edge, the WSL installer or the Ubuntu image.
+
+
+## Apple Silicon
+
+Use all parts of HACCU-Apple-Sources from the same release. Verify the
+published SHA256SUMS before extraction, then run `shasum -a 256 -c SHA256SUMS`
+inside HACCU-Apple-Sources. See notices/ for the component licences,
+including the shared application dependencies in notices/shared/. The
+application also contains these in Contents/Resources/Notices. Use the
+browser sources with their matching revision changes, not just the base
+archive. The Linux guest includes Ubuntu arm64 components and its own
+kernel. See BUILD-AND-RELEASE.md for the host and guest build sequence.

@@ -180,6 +180,7 @@ select.mira-picker--native:focus {
   font-weight:var(--mira-weight-selected);
 }
 
+.mira-picker__option:disabled,
 .mira-picker__option[data-connection-state=disconnected] {
   color:var(--muted-foreground);
 }

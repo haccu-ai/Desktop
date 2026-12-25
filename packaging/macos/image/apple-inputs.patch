@@ -1,0 +1,40 @@
+diff --git a/native/phase3-cycle-a/mira-cycle-a-facts.cpp b/native/phase3-cycle-a/mira-cycle-a-facts.cpp
+index a90dccec..1c4d79dd 100644
+--- a/native/phase3-cycle-a/mira-cycle-a-facts.cpp
++++ b/native/phase3-cycle-a/mira-cycle-a-facts.cpp
+@@ -80 +80 @@ static int inspect_devices(bool qualify) {
+-        // the common selector must never persist a transient Vulkan ordinal as identity.
++        // the common selector must never persist a transient backend ordinal as identity.
+@@ -82,2 +82,3 @@ static int inspect_devices(bool qualify) {
+-        if (!has_id && std::strncmp(props.name, "Vulkan", 6) != 0) continue;
+-        if (qualify && std::strncmp(props.name, "Vulkan", 6) == 0 &&
++        const bool metal = std::strncmp(props.name, "MTL", 3) == 0;
++        if (!has_id && !metal && std::strncmp(props.name, "Vulkan", 6) != 0) continue;
++        if (qualify && (metal || std::strncmp(props.name, "Vulkan", 6) == 0) &&
+diff --git a/scripts/materialize-pi.py b/scripts/materialize-pi.py
+index cb5ee00b..cbbd18b7 100644
+--- a/scripts/materialize-pi.py
++++ b/scripts/materialize-pi.py
+@@ -12 +12,5 @@ ROOT = Path(__file__).resolve().parents[1]
+-COMPONENT = "pi-runtime-linux-x86_64"
++def target():
++    return json.loads(subprocess.check_output([
++        "node", "--input-type=module", "-e",
++        "import { runtime } from './src/lib/runtime-target.mjs'; console.log(JSON.stringify(runtime))",
++    ], cwd=ROOT, text=True))
+@@ -24,0 +29,2 @@ def produce(output):
++    runtime = target()
++    component = runtime["components"]["pi"]
+@@ -50,2 +56,2 @@ def produce(output):
+-        recipe = dict(v=1, component=COMPONENT, packageJsonSha256=sha(project / "package.json"), packageLockSha256=sha(project / "package-lock.json"),
+-                      piVersion=version, canonicalMaterializerSha256=sha(Path(__file__)), platform="linux", arch="x86_64",
++        recipe = dict(v=1, component=component, packageJsonSha256=sha(project / "package.json"), packageLockSha256=sha(project / "package-lock.json"),
++                      piVersion=version, canonicalMaterializerSha256=sha(Path(__file__)), platform="linux", arch=runtime["abi"],
+@@ -53 +59 @@ def produce(output):
+-        ident = dict(v=1, component=COMPONENT, recipeKey=key(recipe), inventoryDigest=key(dict(v=1, files=files)), archiveSha256=sha(archive))
++        ident = dict(v=1, component=component, recipeKey=key(recipe), inventoryDigest=key(dict(v=1, files=files)), archiveSha256=sha(archive))
+@@ -55,2 +61,2 @@ def produce(output):
+-        name = f"{COMPONENT}-{aid}.tar.gz"
+-        manifest = dict(schema="mira-vendor-artifact-v1", component=COMPONENT, artifactId=aid, recipeIdentity=recipe, recipeKey=key(recipe),
++        name = f"{component}-{aid}.tar.gz"
++        manifest = dict(schema="mira-vendor-artifact-v1", component=component, artifactId=aid, recipeIdentity=recipe, recipeKey=key(recipe),

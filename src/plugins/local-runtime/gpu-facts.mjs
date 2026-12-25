@@ -23,24 +23,27 @@ export async function readCycleADevices({ runFacts, signal } = {}) {
   // automatic choice. Never count a physical CUDA card twice or undo a mask.
   const cuda = devices.filter(d => /^CUDA\d+$/.test(d.name));
   const filtered = devices.flatMap(d => {
-    if (!isVulkan(d)) return [d];
+    if (!isVulkan(d) && !isMetal(d)) return [d];
     if (d.type !== 1 && d.type !== 2) return [];
     const pci = normalizePci(d.id);
     if (pci && cuda.some(c => normalizePci(c.id) === pci)) return [];
     // The probe deliberately leaves NVIDIA to CUDA. Never promote an
     // untested Vulkan mirror, even if CUDA is absent or masked.
-    if (/NVIDIA/i.test(d.description)) return [];
+    if (isVulkan(d) && /NVIDIA/i.test(d.description)) return [];
     if (d.id) return [d];
     // A bridge without PCI can only distinguish unique named adapters.
-    if (devices.filter(v => virtualAdapter(v) && v.description === d.description).length !== 1) return [];
-    return [Object.freeze({ ...d, id: "vk:" + createHash("sha256").update(d.description).digest("hex") })];
+    if (devices.filter(v => virtualAdapter(v) && isMetal(v) === isMetal(d) && v.description === d.description).length !== 1) return [];
+    return [Object.freeze({ ...d, id: (isMetal(d) ? "metal:" : "vk:") + createHash("sha256").update(d.description).digest("hex") })];
   });
   if (new Set(filtered.map(d => d.id)).size !== filtered.length) throw new Error("PHASE3_CYCLE_A_GPU_VENDOR_INVALID");
   return Object.freeze(filtered);
 }
 
 const isVulkan = device => /^Vulkan\d+$/.test(device.name);
-const virtualAdapter = device => !device.id && isVulkan(device) && typeof device.description === "string" && Boolean(device.description.trim());
+const isMetal = device => /^MTL\d+$/.test(device.name);
+// The arm64 Metal backend reports GPU (1) even though its memory is unified.
+export const sharesHostMemory = device => device.type === 2 || isMetal(device);
+const virtualAdapter = device => !device.id && (isVulkan(device) || isMetal(device)) && typeof device.description === "string" && Boolean(device.description.trim());
 
 function nvidiaQuery(args, { signal, spawnImpl = spawn } = {}) {
   if (signal?.aborted) return Promise.resolve(null);
@@ -85,7 +88,8 @@ const normalizePci = (value) => {
 export async function readCycleADisplayLabels(devices, options = {}) {
   const labels = new Map();
   if (!Array.isArray(devices) || devices.length === 0) return labels;
-  for (const device of devices) if (isVulkan(device)) labels.set(device.id, device.description.replace(/^Microsoft Direct3D12 \((.*)\)$/, "$1") || device.name);
+  for (const device of devices) if (isMetal(device)) labels.set(device.id, device.description || device.name);
+  else if (isVulkan(device)) labels.set(device.id, device.description.replace(/^Microsoft Direct3D12 \((.*)\)$/, "$1") || device.name);
   if (labels.size === devices.length) return labels;
   const rows = csv(await nvidiaQuery(queryGpu, options), 3).map(([index, , pci]) => ({ index: exactInteger(index), pci: normalizePci(pci) }));
   const pciCounts = new Map();

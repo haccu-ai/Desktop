@@ -3,15 +3,15 @@
   "generatedAt": "2026-12-17T00:00:00.000Z",
   "scope": "source-application",
   "generatedFrom": {
-    "catalogueSha256": "398cc9767d0a941a005c5dad9b3136886372cf63ba7a931693f137f0525f5da9",
-    "productConfigSha256": "3229f6bdc78aa09c914fdc642d3dbaf03c94c75468af68ca9f9d34060c4fb99c",
+    "catalogueSha256": "da399b43401880959fddfc1b5ba3ad1d1ab9c38f956edfd0b975cb8c8eac88d4",
+    "productConfigSha256": "60d268f09644f25ff0fc0813d58bd8e50cfc6d275621e070d7be899cb1d552c3",
     "legalInputModuleSha256": "c7371e80fd6f0ae03f4a7ede56e60a9b57c95e7b2d8e2345a80ae6990b1429e2",
     "legalComponentsSha256": "9f332be9ed369bfafb3a04f4f815cd38b2277f9eafd0a08d470c49c95dc1748d",
     "noticeGeneratorSha256": "fb0ed45103dcdaace5e9f6836200a6b3b3f524b48dce34ffb61799c748945dea"
   },
-  "noticesSha256": "9b966ef056646a1a9e9c2250219f3909ad6b7519e048a0376b96066cb27ca7c4",
+  "noticesSha256": "d00971ef12152e9b636d22e091a563901f1fb50424460b32cbe2dd93c19265de",
   "summary": {
-    "components": 380,
+    "components": 385,
     "declarationOnly": 8,
     "unknownDeclaration": 2,
     "releaseReviewRequired": true
@@ -118,11 +118,6 @@
       "sha256": "dfe206e988bd661d82200683bf1894b4df6b20259efbdd890bf36ee9c17f13fb"
     },
     {
-      "id": "platform-guide",
-      "path": "legal/SOURCE-GUIDE.md",
-      "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
-    },
-    {
       "id": "upstream-pi",
       "path": "legal/upstream/pi-1.11.0-LICENSE",
       "sha256": "4780a6e9d4b2213784027092b8f305d49059728495fab1ddb93f3c6fb8b283c7"
@@ -144,8 +139,18 @@
     },
     {
       "id": "documents",
-      "path": "vendor/manifests/documents-service-linux-x86_64/b905bd021058dfcb0b0337974f49e7cec08f42ad62602de5031d9abe2e25c84b.json",
-      "sha256": "608e29c0aa761a92efe90c6286a41455a66da9f1c6c3de7c10ac679dc9190c65"
+      "path": "vendor/manifests/documents-service-linux-x86_64/712d0d2bd35c5b3bc72f5954f174ccbfa70f51aa9035d8fbb456a99ca371196d.json",
+      "sha256": "67ee3b1fba337a84f786fbc006921c6952cc6c2c5b6f2f4146c98e8266be7d89"
+    },
+    {
+      "id": "haccu-license",
+      "path": "LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "id": "platform-guide",
+      "path": "legal/SOURCE-GUIDE.md",
+      "sha256": "5ab4f2a26b9f497f8fcd1107941ee79d8f0f54a46f73d16144940a6774191e1c"
     }
   ],
   "components": [
@@ -1508,21 +1513,131 @@
     {
       "id": "documents:node_modules/domutils",
       "family": "documents",
-      "name": "domutils",
-      "version": "3.2.2",
+      "name": "@haccu/dom-adapter",
+      "version": "1.0.0",
       "scope": "bundled",
       "location": "node_modules/domutils",
-      "license": "BSD-2-Clause",
+      "license": "Apache-2.0",
       "metadata": {
         "binding": "documents",
         "path": "node_modules/domutils/package.json",
-        "sha256": "9a04689cc67f52e9f7323e0dd4d18c8cbe68744c3373ad524d133ddf12bf99ab"
+        "sha256": "ae9dd77b0ff20787621393e05c358924cb377f6ec8ba7a80ca4cd71ee1ec238e"
+      },
+      "evidence": "upstream_notice",
+      "notices": [
+        {
+          "binding": "haccu-license",
+          "path": "LICENSE",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "id": "documents:node_modules/domutils-current",
+      "family": "documents",
+      "name": "domutils",
+      "version": "4.1.2",
+      "scope": "bundled",
+      "location": "node_modules/domutils-current",
+      "license": "BSD-2-Clause",
+      "metadata": {
+        "binding": "documents",
+        "path": "node_modules/domutils-current/package.json",
+        "sha256": "58459872675820055ecc502e108fe1ab6238fe93300d6046b0cc4f01d3ad0eaa"
       },
       "evidence": "bundled_notice",
       "notices": [
         {
           "binding": "documents",
-          "path": "node_modules/domutils/LICENSE",
+          "path": "node_modules/domutils-current/LICENSE",
+          "sha256": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164"
+        }
+      ]
+    },
+    {
+      "id": "documents:node_modules/domutils-current/node_modules/dom-serializer",
+      "family": "documents",
+      "name": "dom-serializer",
+      "version": "3.2.0",
+      "scope": "bundled",
+      "location": "node_modules/domutils-current/node_modules/dom-serializer",
+      "license": "MIT",
+      "metadata": {
+        "binding": "documents",
+        "path": "node_modules/domutils-current/node_modules/dom-serializer/package.json",
+        "sha256": "03988f2d2101f55fe7b90c5a781b57704638dee0f9cf1ab9a22835a9915c0f6f"
+      },
+      "evidence": "bundled_notice",
+      "notices": [
+        {
+          "binding": "documents",
+          "path": "node_modules/domutils-current/node_modules/dom-serializer/LICENSE",
+          "sha256": "fd495b1bdd024995c6b3bd612584a4e37513250317bb5a6586f62c7756f9aff1"
+        }
+      ]
+    },
+    {
+      "id": "documents:node_modules/domutils-current/node_modules/domelementtype",
+      "family": "documents",
+      "name": "domelementtype",
+      "version": "3.0.0",
+      "scope": "bundled",
+      "location": "node_modules/domutils-current/node_modules/domelementtype",
+      "license": "BSD-2-Clause",
+      "metadata": {
+        "binding": "documents",
+        "path": "node_modules/domutils-current/node_modules/domelementtype/package.json",
+        "sha256": "6aef69cf18e284cbda52541d945e839b99163f537f4d53c0764bb2d1be2b179e"
+      },
+      "evidence": "bundled_notice",
+      "notices": [
+        {
+          "binding": "documents",
+          "path": "node_modules/domutils-current/node_modules/domelementtype/LICENSE",
+          "sha256": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164"
+        }
+      ]
+    },
+    {
+      "id": "documents:node_modules/domutils-current/node_modules/domhandler",
+      "family": "documents",
+      "name": "domhandler",
+      "version": "6.0.1",
+      "scope": "bundled",
+      "location": "node_modules/domutils-current/node_modules/domhandler",
+      "license": "BSD-2-Clause",
+      "metadata": {
+        "binding": "documents",
+        "path": "node_modules/domutils-current/node_modules/domhandler/package.json",
+        "sha256": "2132f2aabc2f6628cb99040c66a2a4378e30a1df05130e7c706eea7576c38ffe"
+      },
+      "evidence": "bundled_notice",
+      "notices": [
+        {
+          "binding": "documents",
+          "path": "node_modules/domutils-current/node_modules/domhandler/LICENSE",
+          "sha256": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164"
+        }
+      ]
+    },
+    {
+      "id": "documents:node_modules/domutils-current/node_modules/entities",
+      "family": "documents",
+      "name": "entities",
+      "version": "9.0.0",
+      "scope": "bundled",
+      "location": "node_modules/domutils-current/node_modules/entities",
+      "license": "BSD-2-Clause",
+      "metadata": {
+        "binding": "documents",
+        "path": "node_modules/domutils-current/node_modules/entities/package.json",
+        "sha256": "91021df30616d21086a8b43877198c33f83fcbb8f8b74bdf5127f1fabac5e0eb"
+      },
+      "evidence": "bundled_notice",
+      "notices": [
+        {
+          "binding": "documents",
+          "path": "node_modules/domutils-current/node_modules/entities/LICENSE",
           "sha256": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164"
         }
       ]
@@ -2350,14 +2465,14 @@
       "id": "documents:node_modules/hono",
       "family": "documents",
       "name": "hono",
-      "version": "4.13.18",
+      "version": "4.13.26",
       "scope": "bundled",
       "location": "node_modules/hono",
       "license": "MIT",
       "metadata": {
         "binding": "documents",
         "path": "node_modules/hono/package.json",
-        "sha256": "f3ed9132a8ab4858548b1495923a49fd99015b359897c1200ffd827b06f902ac"
+        "sha256": "0bfd5afe405483e30f3c8bebae9007503bd1961454094522202ffb2b67d0ec22"
       },
       "evidence": "bundled_notice",
       "notices": [
@@ -3735,14 +3850,14 @@
       "id": "documents:node_modules/parse5",
       "family": "documents",
       "name": "parse5",
-      "version": "7.3.0",
+      "version": "8.1.1",
       "scope": "bundled",
       "location": "node_modules/parse5",
       "license": "MIT",
       "metadata": {
         "binding": "documents",
         "path": "node_modules/parse5/package.json",
-        "sha256": "8196284780fe95c3245a40e3c17b45fc85ef709f1211775987d037e5e873fe95"
+        "sha256": "5e2bd278cac688c2a192434c3ff7a56c4b239224e89b6d865c937b1f9052b931"
       },
       "evidence": "bundled_notice",
       "notices": [
@@ -3801,14 +3916,14 @@
       "id": "documents:node_modules/parse5/node_modules/entities",
       "family": "documents",
       "name": "entities",
-      "version": "6.0.1",
+      "version": "9.0.0",
       "scope": "bundled",
       "location": "node_modules/parse5/node_modules/entities",
       "license": "BSD-2-Clause",
       "metadata": {
         "binding": "documents",
         "path": "node_modules/parse5/node_modules/entities/package.json",
-        "sha256": "2b110e5a5a7a7bcbc843b885105a952630299cb1a7817b4b321d69479cfa7086"
+        "sha256": "91021df30616d21086a8b43877198c33f83fcbb8f8b74bdf5127f1fabac5e0eb"
       },
       "evidence": "bundled_notice",
       "notices": [
@@ -5524,7 +5639,7 @@
       "version": "4da1883c95d7d3397ccca4395fb1794df50702361dfb3864e42d4045d33243d2",
       "scope": "bundled",
       "location": "payload",
-      "license": "MIT AND BSD-3-Clause AND LicenseRef-NVIDIA-CUDA AND Apache-2.0 AND LicenseRef-Vulkan-Shader-Notices AND LicenseRef-Mesa-Notices",
+      "license": "MIT AND BSD-3-Clause AND LicenseRef-NVIDIA-CUDA",
       "metadata": {
         "binding": "llama",
         "path": "bin/llama-server",
@@ -5544,8 +5659,18 @@
         },
         {
           "binding": "llama",
+          "path": "licenses/glslang-NOTICES.txt",
+          "sha256": "2f82ef53a1ea8353a6819a971b436231f1e5531c3d12eb1d3ba2961498a444b6"
+        },
+        {
+          "binding": "llama",
           "path": "licenses/llama.cpp-LICENSE",
           "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+        },
+        {
+          "binding": "llama",
+          "path": "licenses/mesa-NOTICES.txt",
+          "sha256": "67ca0312907e6507eba227c67a6e3f3bb709d6d7516fd41f610436e4a8f5bb81"
         },
         {
           "binding": "llama",
@@ -5554,23 +5679,13 @@
         },
         {
           "binding": "llama",
-          "path": "licenses/glslang-NOTICES.txt",
-          "sha256": "2f82ef53a1ea8353a6819a971b436231f1e5531c3d12eb1d3ba2961498a444b6"
-        },
-        {
-          "binding": "llama",
-          "path": "licenses/spirv-tools-NOTICES.txt",
-          "sha256": "d7269d93243fc6fcac5ac894aab01008c9861d0bbcea75ccb7d00d5ffe825083"
-        },
-        {
-          "binding": "llama",
           "path": "licenses/spirv-headers-NOTICES.txt",
           "sha256": "9b5b8cc26825bfcd5cca4ac1e725fcb90ccb2ca3ebf1c76ad43f25171f3aa8c2"
         },
         {
           "binding": "llama",
-          "path": "licenses/mesa-NOTICES.txt",
-          "sha256": "67ca0312907e6507eba227c67a6e3f3bb709d6d7516fd41f610436e4a8f5bb81"
+          "path": "licenses/spirv-tools-NOTICES.txt",
+          "sha256": "d7269d93243fc6fcac5ac894aab01008c9861d0bbcea75ccb7d00d5ffe825083"
         }
       ]
     },
@@ -8579,7 +8694,7 @@
       "metadata": {
         "binding": "platform-guide",
         "path": "legal/SOURCE-GUIDE.md",
-        "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
+        "sha256": "5ab4f2a26b9f497f8fcd1107941ee79d8f0f54a46f73d16144940a6774191e1c"
       },
       "evidence": "bundled_notice",
       "notices": [
@@ -8636,14 +8751,14 @@
       "metadata": {
         "binding": "platform-guide",
         "path": "legal/SOURCE-GUIDE.md",
-        "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
+        "sha256": "5ab4f2a26b9f497f8fcd1107941ee79d8f0f54a46f73d16144940a6774191e1c"
       },
       "evidence": "bundled_notice",
       "notices": [
         {
           "binding": "platform-guide",
           "path": "legal/SOURCE-GUIDE.md",
-          "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
+          "sha256": "5ab4f2a26b9f497f8fcd1107941ee79d8f0f54a46f73d16144940a6774191e1c"
         }
       ]
     },
@@ -8658,7 +8773,7 @@
       "metadata": {
         "binding": "platform-guide",
         "path": "legal/SOURCE-GUIDE.md",
-        "sha256": "77da1b3277830257366c7b6aac62f4ed9a020b014a03a570fe153f1eb9f19a4c"
+        "sha256": "5ab4f2a26b9f497f8fcd1107941ee79d8f0f54a46f73d16144940a6774191e1c"
       },
       "evidence": "bundled_notice",
       "notices": [

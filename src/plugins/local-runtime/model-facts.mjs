@@ -25,9 +25,18 @@ async function driveFacts(members) {
   return readFile("/proc/self/mountinfo","utf8").catch(() => "");
 }
 
-export async function inspectCycleAModel(selectedPath, { runFacts, signal } = {}) {
+export async function inspectCycleAModel(selectedPath, { runFacts, signal, explicitPick = false } = {}) {
   if (typeof runFacts !== "function") fail("PHASE3_CYCLE_A_MODEL_FACTS_HELPER_MISSING");
+  const {canonical, members, before} = await modelMembers(selectedPath, explicitPick);
+  return inspectMembers({canonical, members, before}, { runFacts, signal });
+}
+
+export async function modelMembers(selectedPath, explicitPick = false) {
   const resolved = await realpath(selectedPath);
+  // Only a fresh native pick may introduce a new target. Stored paths
+  // are already canonical; a link substituted later isn't that model.
+  if (!explicitPick && resolved !== selectedPath)
+    throw Object.assign(new Error("LOCAL_MODEL_FILE_MISSING"), {code:"ENOENT"});
   const match = split.exec(basename(resolved));
   let members = [resolved];
   let canonical = resolved;
@@ -50,6 +59,10 @@ export async function inspectCycleAModel(selectedPath, { runFacts, signal } = {}
     return Object.freeze({ path, dev: entry.dev, ...(drive ? {drive} : {}),
       ino: entry.ino, size: entry.size, mtimeMs: entry.mtimeMs });
   });
+  return { canonical, members, before, changes:beforeStats.map(entry => entry.ctimeMs) };
+}
+
+export async function inspectMembers({ canonical, members, before }, { runFacts, signal }) {
   const result = await runFacts(["model", canonical], { signal });
   let facts; try { facts = JSON.parse(result.stdout); } catch { fail(); }
   if (!facts || facts.v !== 1 || typeof facts.description !== "string" || typeof facts.architecture !== "string" || typeof facts.pooling !== "string" || typeof facts.hasDecoder !== "boolean" || typeof facts.hasEncoder !== "boolean" || typeof facts.attentionCausal !== "boolean" || !integer(facts.nativeContext, 1) || !integer(facts.tensorBytes) || !integer(facts.layerCount) || !integer(facts.expertCount)) fail();

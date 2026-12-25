@@ -1,3 +1,4 @@
+import { runtime as runtimeTarget } from "../lib/runtime-target.mjs";
 import { registerHooks } from "node:module";
 import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -25,7 +26,7 @@ let installed;
 // here prevents callers from treating it as another Pi installation or from
 // resolving it through the ambient working directory.
 export function resolveVerifiedDocumentsPayload(verifiedDocuments) {
-  if (!verifiedDocuments || !Object.isFrozen(verifiedDocuments) || verifiedDocuments.component !== "documents-service-linux-x86_64" ||
+  if (!verifiedDocuments || !Object.isFrozen(verifiedDocuments) || verifiedDocuments.component !== runtimeTarget.components.documents ||
     typeof verifiedDocuments.root !== "string" || !isAbsolute(verifiedDocuments.root) ||
     typeof verifiedDocuments.artifactId !== "string" || !/^[0-9a-f]{64}$/.test(verifiedDocuments.artifactId)) throw new Error("VENDOR_DOCUMENTS_RESOLUTION_UNVERIFIED");
   return Object.freeze({ root: verifiedDocuments.root, artifactId: verifiedDocuments.artifactId });
@@ -33,7 +34,7 @@ export function resolveVerifiedDocumentsPayload(verifiedDocuments) {
 
 export function installCanonicalPiResolution({ repoRoot, verifiedPi, includeTests = false }) {
   const root = resolve(repoRoot);
-  if (!verifiedPi || !Object.isFrozen(verifiedPi) || !Object.isFrozen(verifiedPi.manifest) || verifiedPi.component !== "pi-runtime-linux-x86_64" || verifiedPi.artifactId !== verifiedPi.manifest.artifactId || !/^[0-9a-f]{64}$/.test(verifiedPi.artifactId) || !isAbsolute(verifiedPi.root)) throw new Error("VENDOR_PI_RESOLUTION_UNVERIFIED");
+  if (!verifiedPi || !Object.isFrozen(verifiedPi) || !Object.isFrozen(verifiedPi.manifest) || verifiedPi.component !== runtimeTarget.components.pi || verifiedPi.artifactId !== verifiedPi.manifest.artifactId || !/^[0-9a-f]{64}$/.test(verifiedPi.artifactId) || !isAbsolute(verifiedPi.root)) throw new Error("VENDOR_PI_RESOLUTION_UNVERIFIED");
   if (installed) {
     if (installed.artifactId !== verifiedPi.artifactId || installed.payloadRoot !== verifiedPi.root || installed.repoRoot !== root) throw new Error("VENDOR_PI_RESOLUTION_CONFLICT");
     return installed;

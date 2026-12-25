@@ -22,7 +22,7 @@ function vendorCacheRoot(cacheRoot, repoRoot) {
   catch (error) { if (error.code !== "ENOENT") throw error; }
   return resolve(join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "mira/vendor/v1"));
 }
-function requirePlatform(platform = process.platform) { if (platform !== "linux" || process.arch !== "x64") fail("MIRA_PLATFORM_UNSUPPORTED"); }
+function requirePlatform(platform = process.platform) { if (platform !== "linux") fail("MIRA_PLATFORM_UNSUPPORTED"); }
 function pathsFor(repoRoot, manifests, cacheRoot) {
   const root = vendorCacheRoot(cacheRoot, repoRoot), llama = join(root, COMPONENTS.llama, manifests.llama.artifactId, "payload");
   return Object.freeze({ llama: join(llama, "bin/llama-server"), fit: join(llama, "bin/llama-fit-params"), facts: join(llama, "bin/mira-cycle-a-facts"), supervisor: resolve(repoRoot, "build/phase2-supervisor/bin/mira-process-supervisor"), pi: join(root, COMPONENTS.pi, manifests.pi.artifactId, "payload"), llamaArtifactId: manifests.llama.artifactId, piArtifactId: manifests.pi.artifactId, ...(manifests.documents ? { documents: join(root, COMPONENTS.documents, manifests.documents.artifactId, "payload"), documentsArtifactId: manifests.documents.artifactId } : {}), ...(manifests.downloader ? { downloader: join(root, COMPONENTS.downloader, manifests.downloader.artifactId, "payload/bin/llama"), downloaderArtifactId: manifests.downloader.artifactId, modelCacheRoot: root === join(repoRoot, "vendor-cache") ? resolve(join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "mira/models/v1")) : join(dirname(dirname(root)), "models/v1") } : {}) });

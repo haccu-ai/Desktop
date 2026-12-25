@@ -41,6 +41,8 @@ On Projects, Portfolios or Shared Sources, open **+ → Export**. Project and po
 
 Use **+ → Import** on the corresponding page to restore that kind of item. Importing a portfolio can include its projects. Importing a shared library does not import the projects linked to it. In Settings, **Import** offers **From a backup file from this app** and **From another app**.
 
+For a multi-file Claude export, tick **Automatically check my Downloads folder for exported files** before opening the links, or choose the files yourself. On Mac, approve access to Downloads when prompted.
+
 To match your chats with your projects, HACCU uses Claude in Chrome, an official browser extension from Anthropic. Sign in with your Claude account when prompted. A paid Claude plan is required.
 
 When matching Claude chats to projects, **Show setup steps** reveals installation instructions if the extension was detected. Use **Copy**, then click the Claude toolbar icon (under Extensions if hidden) and paste the instructions into the extension panel. After choosing the project map, wait for the spinner in the drop box to clear. Review the project list before continuing.
@@ -81,7 +83,7 @@ Open **Settings → MCP Servers** to manage tool servers.
 
 ## Web search
 
-HACCU Desktop uses its own search window on Windows and Linux. On Windows, the app and search use separate Chromium profiles inside WSL. If you used Edge for search before the update, sign in again for search if needed. It remembers your Google sign-in in its search profile and returns result titles and links to the chat.
+HACCU Desktop uses its own search window on Windows, Linux and Mac. On Windows, the app and search use separate Chromium profiles inside WSL. If you used Edge for search before the update, sign in again for search if needed. It remembers your Google sign-in in its search profile and returns result titles and links to the chat.
 
 Ordinary web searches and public page reads run without a HACCU Desktop permission prompt at any shield level. To ask first, untick **Always allow** for the relevant web tool in **Settings → Tools**. To use your Google account, choose **File → Google sign-in for search…** or use **Settings → General**. HACCU closes the window automatically after authentication has been detected and continues any waiting search. Google may still request verification.
 
@@ -97,7 +99,7 @@ For local and OpenAI-compatible models, the cog opens settings for the model sho
 
 The reasoning menu uses the loaded model’s supported levels reported through its provider/runtime. Choices are stored for that model; a model that does not advertise compatible reasoning controls will not gain invented levels.
 
-On **Local models**, choose **Add new → Model Library** to register a folder or **Add new → Choose File** to register a file. Neither copies nor loads the model. Use the top picker and cog to configure a model without changing the one running. In **Selected local model**, choose a model and select **Connect**. The row changes to **Active local model** once that model has loaded. Choosing another model in this row now switches to it automatically. **Disconnect** releases the loaded model without removing it from the list. For a model with an image companion, keep them together in their own subfolder. In **Model settings**, **Context size** defaults to **Auto**, the largest size the diagnostics found viable. You can also choose an available size yourself. In a folder shared by several models, HACCU Desktop uses a uniquely matching companion rather than guessing.
+On **Local models**, choose **Add new → Model Library** to register a folder or **Add new → Choose File** to register a file. Neither loads the model. On Mac, HACCU keeps a private copy of the selected model files. The list updates while you view Local models when you add or remove files in your model library. Use the top picker and cog to configure a model without changing the one running. In **Selected local model**, choose a model and select **Connect**. The row changes to **Active local model** once that model has loaded. Choosing another model in this row now switches to it automatically. **Disconnect** releases the loaded model without removing it from the list. For a model with an image companion, keep them together in their own subfolder. In **Model settings**, **Context size** defaults to **Auto**, the largest size the diagnostics found viable. You can also choose an available size yourself. In a folder shared by several models, HACCU Desktop uses a uniquely matching companion rather than guessing.
 
 Open Settings → Models → Advanced to choose the chat model or assign a model to a particular task. Auto follows the chat model when it supports the task. The picker shows which model Auto will use.
 

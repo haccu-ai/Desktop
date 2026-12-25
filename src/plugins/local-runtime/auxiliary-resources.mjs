@@ -1,3 +1,5 @@
+import { availableAuxiliaryBytes } from "./auxiliary-memory.mjs";
+import { matchesExecutionTarget, executionClassKeys } from "../../shims/execution-target.mjs";
 import { createHash } from "node:crypto";
 
 const fail = (code = "MIRA_AUXILIARY_RESOURCE_UNAVAILABLE") => { throw Object.assign(new Error(code), { code }); };
@@ -16,8 +18,8 @@ const embeddingExpected = value => deeplyFrozen(value) && exact(value, ["artifac
   exact(value.artifactIds, ["llama"]) && digest(value.artifactIds.llama) &&
   exact(value.modelDigests, ["embedding-model"]) && digest(value.modelDigests["embedding-model"]) &&
   Array.isArray(value.argvBasis) && value.argvBasis.every(item => typeof item === "string") &&
-  exact(value.executionClass, ["arch", "argvTemplateDigest", "backend", "capacityRule", "maximumContext", "minimumContext", "platform"]) &&
-  value.executionClass.platform === "linux" && value.executionClass.arch === "x64" && value.executionClass.backend === "llama-cpu" &&
+  exact(value.executionClass, executionClassKeys) &&
+  matchesExecutionTarget(value.executionClass) && value.executionClass.backend === "llama-cpu" &&
   digest(value.executionClass.argvTemplateDigest) && value.executionClass.capacityRule === "qualified-whole-child-v1" &&
   Number.isSafeInteger(value.executionClass.minimumContext) && value.executionClass.minimumContext > 0 &&
   value.executionClass.maximumContext === value.executionClass.minimumContext &&
@@ -138,9 +140,10 @@ export function createAuxiliaryResourceBinding({ capacity, assertIncarnation = (
     async reserveRuntime({ transition, owner, class: kind, executionClassDigest } = {}, signal) {
       if (retiring || retainedDebt || !transition || transitions.get(transition) !== transition || transition.class !== kind || transition.epoch !== capacity.resourceState().epoch) throw fail();
       signal?.throwIfAborted(); assertIncarnation();
-      const admission = capacity.readAuxiliaryAdmission({ transition: transition.token, signal });
+      const sample = capacity.readAuxiliaryAdmission({ transition: transition.token, signal });
+      const admission = sample instanceof Promise ? await sample : sample;
       const request = { transition, owner, class: kind, executionClassDigest,
-        upperHostBytes: admission.hostReserveBytes, retainTransition: true };
+        upperHostBytes: admission.runtimeAllowanceBytes ?? admission.hostReserveBytes, retainTransition: true };
       runtimeBudgets.add(request);
       return api.reserve(request, signal);
     },
@@ -166,13 +169,17 @@ export function createAuxiliaryResourceBinding({ capacity, assertIncarnation = (
       assertIncarnation();
       let capacityLease;
       try {
-        const admission = capacity.readAuxiliaryAdmission({ transition: transition.token, signal });
+        const sample = capacity.readAuxiliaryAdmission({ transition: transition.token, signal });
+        const admission = sample instanceof Promise ? await sample : sample;
+        if (sample instanceof Promise) {
+          signal?.throwIfAborted(); assertIncarnation();
+          if (retiring || retainedDebt || transitions.get(transition) !== transition || transition.epoch !== capacity.resourceState().epoch) throw fail();
+        }
         // outstandingUpperBytes is the capacity snapshot's complete host
         // exclusion, including any separately reported pending acceleration
         // reservation.  Subtract it once; the separate field is evidence,
         // not a second resource charge.
-        const available = admission.freeRamBytes - admission.hostReserveBytes -
-          admission.topologyAllowanceBytes - admission.outstandingUpperBytes;
+        const available = availableAuxiliaryBytes(admission);
         if (!Number.isSafeInteger(available) || available < upperHostBytes) throw fail();
         capacityLease = capacity.reserveAuxiliary({ transition: transition.token, owner, class: kind, upperHostBytes, executionClassDigest });
       } catch (error) {
@@ -290,8 +297,9 @@ export function createAuxiliaryResourceBinding({ capacity, assertIncarnation = (
       if (retiring || retainedDebt || transition.epoch !== capacity.resourceState().epoch) throw fail("MIRA_AUXILIARY_DECODER_INVALID");
       signal?.throwIfAborted(); assertIncarnation();
       if (!Number.isSafeInteger(result?.context) || result.context < 8192 || result.context > 8192 || !Number.isSafeInteger(result.coreEstimateBytes) || result.coreEstimateBytes < 1) throw fail("MIRA_AUXILIARY_DECODER_INVALID");
-      const admission = capacity.readAuxiliaryAdmission({ transition: transition.token, signal });
-      const upperHostBytes = result.coreEstimateBytes + admission.hostReserveBytes;
+      const sample = capacity.readAuxiliaryAdmission({ transition: transition.token, signal });
+      const admission = sample instanceof Promise ? await sample : sample;
+      const upperHostBytes = result.coreEstimateBytes + (admission.runtimeAllowanceBytes ?? admission.hostReserveBytes);
       if (!Number.isSafeInteger(upperHostBytes) || upperHostBytes < 1) throw fail("MIRA_AUXILIARY_DECODER_INVALID");
       return Object.freeze({ ...result, upperHostBytes, executionClassDigest: createHash("sha256").update(canonical({ mode: "live-native-fit", llamaArtifactId, class: transition.class, model: modelArtifact.sha256, projector: projectorArtifact.sha256, context: result.context })).digest("hex") });
     },

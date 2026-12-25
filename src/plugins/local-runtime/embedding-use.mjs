@@ -1,3 +1,4 @@
+import { executionTarget } from "../../shims/execution-target.mjs";
 import { createHash } from "node:crypto";
 import { freemem } from "node:os";
 import { holdEmbeddingModel } from "./embedding-input.mjs";
@@ -137,7 +138,7 @@ export function createEmbeddingUse({ auxiliary, runFacts, startAuxiliary, llamaA
       const facts = await inspectCycleAModel(request.modelArtifact.path, { runFacts, signal: startup.signal }); assertLive(); startup.signal.throwIfAborted();
       if (!Number.isSafeInteger(facts?.nativeContext) || facts.nativeContext < 1) throw fail("MIRA_EMBEDDING_CONTEXT_INVALID");
       const argvBasis = Object.freeze(["--host", "127.0.0.1", "--no-agent", "--no-ui-mcp-proxy", "--jinja", "--offline", "--device", "none", "--n-gpu-layers", "0", "--model", `sha256:${request.modelArtifact.sha256}`, "--ctx-size", String(facts.nativeContext), "--embedding", "--pooling", "mean", "--parallel", "1"]);
-      const executionClass = freeze({ platform: "linux", arch: "x64", backend: "llama-cpu", argvTemplateDigest: createHash("sha256").update(canonical(argvBasis)).digest("hex"), minimumContext: facts.nativeContext, maximumContext: facts.nativeContext, capacityRule: "qualified-whole-child-v1" });
+      const executionClass = freeze({ ...executionTarget, backend: "llama-cpu", argvTemplateDigest: createHash("sha256").update(canonical(argvBasis)).digest("hex"), minimumContext: facts.nativeContext, maximumContext: facts.nativeContext, capacityRule: "qualified-whole-child-v1" });
       const expected = freeze({ class: "embedding", artifactIds: { llama: llamaArtifactId }, modelDigests: { "embedding-model": request.modelArtifact.sha256 }, projectorDigest: null, argvBasis, executionClass, inputEnvelope: { maxBatchItems: 16, dimension: 384, nativeContext: facts.nativeContext } });
       value.reservation = qualification === null
         ? await auxiliary.reserveRuntime({ transition, owner: "embedding", class: "embedding", executionClassDigest: createHash("sha256").update(canonical(executionClass)).digest("hex") }, requestSignal)

@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+cd /image/opt/haccu
+export PATH=/image/opt/haccu/node/bin:/usr/bin:/bin
+export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+/image/usr/bin/socat VSOCK-LISTEN:7151,fork TCP4:127.0.0.1:"$MIRA_UI_PORT" </dev/null &
+relay=$!
+/image/usr/bin/socat VSOCK-LISTEN:7153,fork TCP4:127.0.0.1:1455 </dev/null &
+login=$!
+# Serial input is a shutdown signal only, never an interpreter.
+exec 3<&0
+node src/launcher.mjs --no-browser </dev/null 3<&- &
+app=$!
+while kill -0 "$app" 2>/dev/null; do
+  if read -r -t 1 message <&3 && [ "$message" = STOP ]; then
+    kill -TERM "$app" || :
+    break
+  fi
+done
+status=0
+wait "$app" || status=$?
+kill "$login" || :
+wait "$login" || :
+kill "$relay" || :
+wait "$relay" || :
+echo HACCU_RUNTIME_EXIT="$status"
+exit "$status"

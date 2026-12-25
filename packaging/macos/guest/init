@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/bin:/bin
+# A real mount root is required by bubblewrap's pivot_root.
+busybox mkdir /newroot
+mount -t tmpfs tmpfs /newroot
+busybox cp -a /usr /etc /lib /bin /home /proc /sys /dev /tmp /modules /image /startup /session /network /newroot/
+exec busybox switch_root /newroot /startup

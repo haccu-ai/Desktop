@@ -112,7 +112,7 @@ async function hasMailAccount(home) {
 }
 // Artifact storage uses the extensionless leaf "content". Only give the
 // disposable copy a shell association. Never rename the source.
-function desktopSourceName(fileName) {
+export function desktopSourceName(fileName) {
   const name = fileName || "source";
   const visible = /^(?:\.|(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]) *(?:\.|$))/iu.test(name)
     ? "source-" + name : name;

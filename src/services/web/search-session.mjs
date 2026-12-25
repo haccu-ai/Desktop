@@ -5,7 +5,7 @@ import { createSearchSetup } from "../../plugins/projects-rag/search-setup.mjs";
 import { mkdir, mkdtemp, rm, lstat, readFile, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { join } from 'node:path';
-import { resolveDesktopBrowser } from '../../shims/desktop-window.mjs';
+import { resolveSearchBrowser } from '../../shims/search-session-transport.mjs';
 import { createSearchBrowserProcess } from '../../shims/search-browser-process.mjs';
 
 export function createSearchSession(options) {
@@ -20,7 +20,7 @@ export function createSearchSession(options) {
     const info = await lstat(profile);
     if (!info.isDirectory() || (info.uid !== process.getuid() || (info.mode & 0o077))) throw Error('Invalid search profile');
     const captureExpression = await readFile(new URL('./inspect-google.js',import.meta.url),'utf8');
-    const executable = await resolveDesktopBrowser();
+    const executable = await resolveSearchBrowser();
     const directory = await mkdtemp(join(root,'request-'));
     let settlement, started=false;
     try {

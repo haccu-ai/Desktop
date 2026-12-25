@@ -65,6 +65,7 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
   const { assertFileAction, writer, bindSelectedDestination, resolveDesktopArtifact, extendArtifactHandoff } = createFileActionAdapter({ dataRoot, controlRoots,
     getProjectsRag: () => projectsRag, getChatImport: () => chatImport, getImportGuide: () => importGuide });
   const nativeFiles = createNativeFiles({ appProcess: app, platform: loadWindowsUrlHost ? "wsl" : "linux", writer, bindSelectedDestination, resolveDesktopArtifact, assertFileAction, loadWindowsImportDesktop, loadWindowsShare, loadWindowsDialog, loadWindowsUrlHost, extendArtifactHandoff });
+  if (nativeFiles.privateRuntimeRoot) controlRoots.push(nativeFiles.privateRuntimeRoot);
   const piHelpers = Object.freeze({ MIN_ANSWER_TOKENS, clampThinkingLevel, thinkingBudgetForLevel, clampThinkingBudgetToAnswerRoom, validateToolArguments, convertToLlm, estimateTokens });
   const imageProvider = imageProviders({openrouter:openrouterProvider()});
   const streamImage = ({ model, context, options }) => streamSimple(model, context, options).result();
@@ -84,7 +85,7 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
   const uiActions = createHostUiActions({ assertIncarnation });
   const hostShield = createHostShield({ dataRoot, incarnation: incarnationId, assertIncarnation, retirementSignal, assertUiAction: uiActions.consume, controlRoots,
     resolveHostRun: (ref) => requireOwner("conversationProduct").resolveHostRun(ref),
-    chooseDirectory: (options) => nativeFiles.chooseDirectory(options),
+    chooseDirectory: options => nativeFiles.chooseDirectory({...options,readOnly:false}), reconcileFolders: nativeFiles.reconcileFolders,
     runHostCommand: (ticket, options) => app.runHostCommand(ticket, options) });
   let modelArtifacts;
   if (artifacts.downloader && artifacts.paths.modelCacheRoot) try { modelArtifacts = createModelArtifacts({ cacheRoot: artifacts.paths.modelCacheRoot, config: JSON.parse(readFileSync(join(repoRoot, "config", "model-downloads.json"), "utf8")), downloader: artifacts.downloader, appProcess: app }); } catch { fail("MIRA_COMPOSITION_ORDER_INVALID"); }
@@ -168,7 +169,7 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
       invalidateIdle: (providerId) => requireOwner("conversationProduct").invalidateProvider(providerId),
       invalidateRoleBindings: (providerId) => { requireOwner("mirabile").invalidateProvider(providerId); },
       fetchFn: fetch,
-      openVendorUrl: (url, options) => nativeFiles.openUrl({ action: vendorLoginAction, url, signal: options?.signal }),
+      openVendorUrl: (url, options) => nativeFiles.openUrl({ action: vendorLoginAction, url, signal: options?.signal, onRetire: options?.onRetire }),
       restoreFocus: signal => restoreLoginFocus(app, loadWindowsUrlHost, signal) });
     return providerService;
   };

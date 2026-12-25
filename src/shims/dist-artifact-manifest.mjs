@@ -1,3 +1,4 @@
+import { runtime as runtimeTarget } from "../lib/runtime-target.mjs";
 import { readCheckedFileSync } from "../lib/checked-read.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync, lstatSync } from "node:fs";
@@ -5,7 +6,7 @@ import { dirname, join } from "node:path";
 
 import { validateServiceManifest } from "./dist-service-manifest.mjs";
 
-export const COMPONENTS = Object.freeze({ llama: "llama-runtime-linux-x86_64-cuda", pi: "pi-runtime-linux-x86_64", documents: "documents-service-linux-x86_64", downloader: "llama-downloader-linux-x86_64" });
+export const COMPONENTS = runtimeTarget.components;
 const HEX = /^[0-9a-f]{64}$/;
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 export const jsonHash = (value) => sha256(Buffer.from(JSON.stringify(value), "utf8"));
@@ -26,19 +27,23 @@ function canonicalJson(path) {
 function validateManifest(manifest, component, id) {
   if (!keysAre(manifest, ["schema", "component", "artifactId", "recipeIdentity", "recipeKey", "identity", "archive", "files"]) || manifest.schema !== "mira-vendor-artifact-v1" || manifest.component !== component || manifest.artifactId !== id) invalid();
   const recipe = manifest.recipeIdentity;
-  const llamaKeys = ["v", "component", "llamaPin", "publicModelFactsPatchSha256", "factsHelperSourceSha256", "factsHelperCmakeSha256", "canonicalBuilderSha256", "platform", "arch", "backend", "cxxVersionDigest", "cmakeVersionDigest", "buildToolVersionDigest", "cudaVersionDigest", "cudaArchitectures", "packagerSha256", "stockUiInputDigest", "runtimeLibraries", "shaderSourcesSha256", "wslVulkanBuilderSha256", "projectorHelperSha256"];
+  const arm = runtimeTarget.arch === "arm64";
+  const llamaKeys = arm ? ["v", "component", "llamaPin", "platform", "arch", "backend", "publicModelFactsPatchSha256", "factsHelperSourceSha256", "factsHelperCmakeSha256", "canonicalBuilderSha256", "packagerSha256", "stockUiInputDigest", "sysrootDigest"] : ["v", "component", "llamaPin", "publicModelFactsPatchSha256", "factsHelperSourceSha256", "factsHelperCmakeSha256", "canonicalBuilderSha256", "platform", "arch", "backend", "cxxVersionDigest", "cmakeVersionDigest", "buildToolVersionDigest", "cudaVersionDigest", "cudaArchitectures", "packagerSha256", "stockUiInputDigest", "runtimeLibraries", "shaderSourcesSha256", "wslVulkanBuilderSha256", "projectorHelperSha256"];
   const piKeys = ["v", "component", "packageJsonSha256", "packageLockSha256", "piVersion", "canonicalMaterializerSha256", "platform", "arch", "nodeVersion", "npmVersion"];
   const downloaderKeys = ["v", "component", "llamaPin", "platform", "arch", "buildRecipeSha256", "buildDriverSha256", "packagerSha256", "uiInputDigest", "opensslArchiveSha256", "licenseInputDigest", "systemLibraries"];
-  if (!keysAre(recipe, component === COMPONENTS.llama ? llamaKeys : component === COMPONENTS.downloader ? downloaderKeys : piKeys) || recipe.v !== 1 || recipe.component !== component || recipe.platform !== "linux" || recipe.arch !== "x86_64") invalid();
+  if (!keysAre(recipe, component === COMPONENTS.llama ? llamaKeys : component === COMPONENTS.downloader ? downloaderKeys : piKeys) || recipe.v !== 1 || recipe.component !== component || recipe.platform !== "linux" || recipe.arch !== runtimeTarget.abi) invalid();
   for (const [key, value] of Object.entries(recipe)) if (/Sha256$|Digest$/.test(key) && !HEX.test(value)) invalid();
-  if (component === COMPONENTS.llama) {
+  if (component === COMPONENTS.llama && arm) {
+    if (recipe.llamaPin !== "3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41" || recipe.backend !== "cpu" ||
+        llamaKeys.filter(key => /Sha256$|Digest$/.test(key)).some(key => typeof recipe[key] !== "string")) invalid();
+  } else if (component === COMPONENTS.llama) {
     if (recipe.llamaPin !== "3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41" || recipe.backend !== "cuda+vulkan" || !Array.isArray(recipe.cudaArchitectures) || !recipe.cudaArchitectures.length || recipe.cudaArchitectures.some((x) => typeof x !== "string") || !Array.isArray(recipe.runtimeLibraries)) invalid();
     const libraries = [["lib/libcudart.so.12", "12.9.79"], ["lib/libcublas.so.12", "12.9.1.4"], ["lib/libcublasLt.so.12", "12.9.1.4"], ["lib/libnccl.so.2", "2.27.6"]];
     if (recipe.runtimeLibraries.length !== libraries.length) invalid();
     for (const [index, library] of recipe.runtimeLibraries.entries()) if (!keysAre(library, ["path", "version", "sha256"]) || library.path !== libraries[index][0] || library.version !== libraries[index][1] || !HEX.test(library.sha256)) invalid();
   } else if (component === COMPONENTS.downloader) {
     if (recipe.llamaPin !== "cd959bae99ff4bed22bef2604f45241c09bbb8c8" || !Array.isArray(recipe.systemLibraries)) invalid();
-    const expected = [["libc.so.6", "libc6", "2.39-0ubuntu8.9"], ["libgcc_s.so.1", "libgcc-s1", "14.2.0-4ubuntu2~24.04.1"], ["libgomp.so.1", "libgomp1", "14.2.0-4ubuntu2~24.04.1"], ["libm.so.6", "libc6", "2.39-0ubuntu8.9"], ["libstdc++.so.6", "libstdc++6", "14.2.0-4ubuntu2~24.04.1"]];
+    const expected = arm ? [["libc.so.6", "libc6", "2.39-0ubuntu8.14"], ["libgcc_s.so.1", "libgcc-s1", "14.2.0-4ubuntu2~24.04.2"], ["libm.so.6", "libc6", "2.39-0ubuntu8.14"], ["libstdc++.so.6", "libstdc++6", "14.2.0-4ubuntu2~24.04.2"]] : [["libc.so.6", "libc6", "2.39-0ubuntu8.9"], ["libgcc_s.so.1", "libgcc-s1", "14.2.0-4ubuntu2~24.04.1"], ["libgomp.so.1", "libgomp1", "14.2.0-4ubuntu2~24.04.1"], ["libm.so.6", "libc6", "2.39-0ubuntu8.9"], ["libstdc++.so.6", "libstdc++6", "14.2.0-4ubuntu2~24.04.1"]];
     if (recipe.systemLibraries.length !== expected.length) invalid();
     for (const [index, library] of recipe.systemLibraries.entries()) if (!keysAre(library, ["soname", "package", "version"]) || JSON.stringify([library.soname, library.package, library.version]) !== JSON.stringify(expected[index])) invalid();
     for (const key of downloaderKeys.filter((key) => /Sha256$|Digest$/.test(key))) if (typeof recipe[key] !== "string" || !HEX.test(recipe[key])) invalid();
@@ -57,8 +62,9 @@ function validateManifest(manifest, component, id) {
     }
   }
   for (const name of names) { let parent = dirname(name); while (parent !== ".") { if (names.has(parent)) invalid(); parent = dirname(parent); } }
-  if (component === COMPONENTS.llama && !["bin/libggml-cuda.so", "bin/libggml-vulkan.so", "lib/libvulkan_dzn.so", "lib/dzn.json", "licenses/mesa-NOTICES.txt", "bin/libggml-cpu-x64.so"].every(name => names.has(name))) invalid();
-  if (component === COMPONENTS.llama) for (const library of recipe.runtimeLibraries) if (!files.some((file) => file.path === library.path && file.sha256 === library.sha256)) invalid();
+  if (arm && component === COMPONENTS.llama && !["bin/llama-server", "bin/llama-fit-params", "bin/mira-cycle-a-facts", "bin/libggml-cpu.so", "bin/libllama.so.1", "bin/libggml.so.1", "bin/libggml-base.so.1"].every(name => names.has(name))) invalid();
+  if (!arm && component === COMPONENTS.llama && !["bin/libggml-cuda.so", "bin/libggml-vulkan.so", "lib/libvulkan_dzn.so", "lib/dzn.json", "licenses/mesa-NOTICES.txt", "bin/libggml-cpu-x64.so"].every(name => names.has(name))) invalid();
+  if (!arm && component === COMPONENTS.llama) for (const library of recipe.runtimeLibraries) if (!files.some((file) => file.path === library.path && file.sha256 === library.sha256)) invalid();
   const archive = manifest.archive;
   if (!keysAre(archive, ["releaseTag", "assetName", "sha256", "bytes"]) || !HEX.test(archive.sha256) || !Number.isSafeInteger(archive.bytes) || archive.bytes <= 0 || archive.releaseTag !== `mira-vendor-v1-${component}-${id}` || archive.assetName !== `${component}-${id}.tar.gz`) invalid();
   const identity = { v: 1, component, recipeKey: jsonHash(recipe), inventoryDigest: jsonHash({ v: 1, files }), archiveSha256: archive.sha256 };

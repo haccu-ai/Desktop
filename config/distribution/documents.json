@@ -1,14 +1,14 @@
 {
   "schema": "mira-service-dependency-v1",
   "component": "documents-service-linux-x86_64",
-  "artifactId": "b905bd021058dfcb0b0337974f49e7cec08f42ad62602de5031d9abe2e25c84b",
-  "manifestPath": "vendor/manifests/documents-service-linux-x86_64/b905bd021058dfcb0b0337974f49e7cec08f42ad62602de5031d9abe2e25c84b.json",
-  "manifestSha256": "608e29c0aa761a92efe90c6286a41455a66da9f1c6c3de7c10ac679dc9190c65",
+  "artifactId": "712d0d2bd35c5b3bc72f5954f174ccbfa70f51aa9035d8fbb456a99ca371196d",
+  "manifestPath": "vendor/manifests/documents-service-linux-x86_64/712d0d2bd35c5b3bc72f5954f174ccbfa70f51aa9035d8fbb456a99ca371196d.json",
+  "manifestSha256": "67ee3b1fba337a84f786fbc006921c6952cc6c2c5b6f2f4146c98e8266be7d89",
   "nodeVersion": "v22.24.0",
   "archive": {
-    "releaseTag": "mira-vendor-v1-documents-service-linux-x86_64-b905bd021058dfcb0b0337974f49e7cec08f42ad62602de5031d9abe2e25c84b",
-    "assetName": "documents-service-linux-x86_64-b905bd021058dfcb0b0337974f49e7cec08f42ad62602de5031d9abe2e25c84b.tar.gz",
-    "sha256": "74139433b8ace92efa22fbf5666a5d4b72331a51e1269976a142fda315eefbb3",
-    "bytes": 93610116
+    "releaseTag": "mira-vendor-v1-documents-service-linux-x86_64-712d0d2bd35c5b3bc72f5954f174ccbfa70f51aa9035d8fbb456a99ca371196d",
+    "assetName": "documents-service-linux-x86_64-712d0d2bd35c5b3bc72f5954f174ccbfa70f51aa9035d8fbb456a99ca371196d.tar.gz",
+    "sha256": "ed067082596eb330cb972abfaf309ef15ffa83e25db7f0aa5a46a2fbab05dca1",
+    "bytes": 93657518
   }
 }

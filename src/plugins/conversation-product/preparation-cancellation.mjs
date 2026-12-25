@@ -7,7 +7,12 @@ import { beginTurnProjection, finishTurnProjection } from './turn-projection.mjs
 // an assistant answer, or a replacement transcript for an unprocessed upload.
 export function recordPreparationCancellation(aggregate) {
   const { intake } = aggregate;
-  if (aggregate.committed || !aggregate.signal?.aborted || intake.requestedMode !== 'user') return 0;
+  // A refused preflight leaves the same empty browser placeholder as a
+  // cancelled preparation. Otherwise the next request would re-import the
+  // rejected prompt (and a fabricated empty answer) as semantic history.
+  const refusal = aggregate.failures?.[0];
+  const unfit = refusal?.status === 409 && refusal.code === "MIRA_SUBMISSION_CONTEXT_UNFIT";
+  if (aggregate.committed || !(aggregate.signal?.aborted || unfit) || intake.requestedMode !== 'user') return 0;
   let recorded = 0;
   for (const record of aggregate.records) {
     if (record.pendingEntryId || !record.manager) continue;

@@ -1,3 +1,4 @@
+import { runtime as runtimeTarget } from "../lib/runtime-target.mjs";
 import { constants } from "node:fs";
 import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
@@ -112,7 +113,7 @@ export function createModelArtifacts({ cacheRoot, config, downloader, appProcess
     typeof cacheRoot !== "string" ||
     !cacheRoot ||
     !downloader ||
-    downloader.component !== "llama-downloader-linux-x86_64" ||
+    downloader.component !== runtimeTarget.components.downloader ||
     typeof downloader.root !== "string" ||
     !downloader.root.startsWith("/") ||
     typeof appProcess?.runModelDownload !== "function"

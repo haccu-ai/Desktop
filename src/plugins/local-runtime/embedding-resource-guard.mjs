@@ -19,7 +19,7 @@ export async function startEmbeddingResourceGuard({ child, reservation, observe,
       const memory = await child.observeMemory({ signal: joined });
       joined.throwIfAborted();
       const freeRamBytes = await readFreeRam({ signal: joined });
-      const value = observe(reservation, {
+      const value = await observe(reservation, {
         ownedRssBytes: memory?.rssBytes ?? memory?.ownedRssBytes,
         freeRamBytes,
       });

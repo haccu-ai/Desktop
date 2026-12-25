@@ -24,6 +24,8 @@ const metadata = await readProductMetadata(root);
 const verified = await verifyInstalledVendorArtifacts({repoRoot:root});
 const ffmpeg = await resolveMediaToolArtifact(root);
 if (process.version !== 'v22.24.0') throw Error('MIRA_PACKAGE_NODE_VERSION_INVALID');
+// Root-owned DEB contents must work for an ordinary desktop or WSL account.
+process.umask(0o022);
 const stage = join(root,'build/deb-root'), app = join(stage,packageRoot);
 // Never follow a replacement symlink through destructive staging.
 for (const path of [join(root,'build'),stage]) { try { const s=await lstat(path);if(!s.isDirectory()||s.isSymbolicLink()||s.uid!==process.getuid())throw Error('MIRA_STAGE_UNSAFE'); } catch(e){if(e.code!=='ENOENT')throw e;} }
@@ -36,6 +38,7 @@ const selected = tracked.filter(p=>p.startsWith('src/')||p.startsWith('config/')
 for (const path of selected) {
   const info=await lstat(join(root,path)); if(!info.isFile()||info.isSymbolicLink())throw Error('MIRA_PACKAGE_INPUT_INVALID');
   await mkdir(dirname(join(app,path)),{recursive:true}); await cp(join(root,path),join(app,path));
+  await chmod(join(app,path), info.mode & 0o100 ? 0o755 : 0o644);
 }
 for(const [key,item] of Object.entries(verified)) {
   if(key==='paths')continue;
@@ -52,7 +55,16 @@ await mkdir(join(app,'build/phase2-supervisor/bin'),{recursive:true});await cp(v
 // Cache extraction directories are private in a maintainer cache; installed
 // immutable program directories must be traversable by ordinary users. File
 // modes/symlink bytes remain exactly as their vendor manifests specify.
-async function publicDirectories(path){for(const entry of await readdir(path,{withFileTypes:true})){if(entry.isDirectory())await publicDirectories(join(path,entry.name));}await chmod(path,0o755);}
+async function publicDirectories(path, documents = false) {
+  for (const entry of await readdir(path, { withFileTypes: true })) {
+    const file = join(path, entry.name);
+    if (entry.isDirectory()) {
+      const notices = path === app && ['licenses', 'sources'].includes(entry.name);
+      await publicDirectories(file, documents || notices);
+    } else if (documents && entry.isFile()) await chmod(file, 0o644);
+  }
+  await chmod(path, 0o755);
+}
 const browserDepends = ', ' + await stageBrowser(root, stage, app, run, { desktop });
 await publicDirectories(app);
 const choices = JSON.parse(await readFile(join(root,"config/installation-choices.json"),"utf8"));

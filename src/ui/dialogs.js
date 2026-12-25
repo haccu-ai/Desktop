@@ -243,10 +243,14 @@ export function createDialogs({ messageDialog, ui, sourceFiletypeList, sourceRem
   }
 
   function requestModelConnection(reason) {
-    if (reason === "LOCAL_MODEL_MEMORY_INSUFFICIENT") {
+    if (reason === "LOCAL_MODEL_TOO_LARGE" || reason === "LOCAL_MODEL_MEMORY_INSUFFICIENT") {
       const message = document.createElement("p");
-      message.textContent = ui("model.insufficientMemory");
-      return modelChoice([message], ui("model.chooseAnotherLocal"), ui("modelProviders.manage"), browseForModel, true);
+      const heading = reason === "LOCAL_MODEL_TOO_LARGE" && buildHeading("panel");
+      if (heading) {
+        heading.textContent = ui("model.wontFit");
+        message.textContent = ui("model.wontFitReason");
+      } else message.textContent = ui("model.insufficientMemory");
+      return modelChoice(heading ? [heading, message] : [message], ui("model.chooseAnotherLocal"), ui("modelProviders.manage"), browseForModel, true);
     }
     if (needsInitialModel()) return promptForInitialModel();
     const message = document.createElement("p");

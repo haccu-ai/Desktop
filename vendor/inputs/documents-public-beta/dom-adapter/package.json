@@ -1,0 +1,1 @@
+{"name":"@haccu/dom-adapter","version":"1.0.0","type":"module","exports":"./index.js","dependencies":{"domutils-current":"npm:domutils@4.1.2","domhandler":"5.0.3"}}

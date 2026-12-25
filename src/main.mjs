@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { resolvePiStoreAdmission } from "./runtime/pi-store-admission.mjs";
 import { createModelLibrary, prepareLibraryDirectory } from "./plugins/local-runtime/model-library.mjs";
 import { createWindowsInputPicker } from "./shims/windows-input-picker.mjs";
-import { createModelFileChooser } from "./shims/native-files.mjs";
+import { localInference } from "./shims/local-inference.mjs";
 import { AppProcess } from "./shims/app-process.mjs";
 import { RouterClient } from "./plugins/local-runtime/router-client.mjs";
 import { UiHost } from "./shims/ui-host.mjs";
@@ -190,13 +190,11 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     const internal = await app.spawnAcquired(); const router = new RouterClient(internal, () => prepareLibraryDirectory(app.dataRoot));
     onStartupStage?.("llama-health");
     await awaitRouterHealth({ app, router, abortSignal });
-    const runFacts = (args, options) => app.runCycleAModelFacts(args, options), runFit = (args, options) => app.runCycleBFit(args, options), payloadPid = () => app.payloadPid, revision = () => host?.revision;
-    const capacity = createContextCapacity({ runFacts, runFit, resolveProjector: aliases.resolveProjector, payloadPid, helperCwd: dirname(app.binary) });
-    const runModelPicker = createModelFileChooser({
-      appProcess: app,
-      loadWindowsDialog,
-    });
-    library = createModelLibrary({ dataRoot:app.dataRoot, router, capacity, pickDirectory:runModelPicker });
+    const {runFacts, runFit, ram, runModelPicker, syncFolder} = await localInference({app, signal:abortSignal, loadWindowsDialog});
+    const payloadPid = () => app.payloadPid, revision = () => host?.revision;
+    const capacity = createContextCapacity({ runFacts, runFit, ram, resolveProjector: aliases.resolveProjector, payloadPid, helperCwd: dirname(app.binary) });
+    library = createModelLibrary({ dataRoot:app.dataRoot, router, capacity, runFacts, ram, syncFolder, pickDirectory:runModelPicker });
+    if (syncFolder) await library.refresh();
     const cycleA = createCycleABrowseService({ selectionStartup, dataRoot: app.dataRoot, runFacts, runZenity: runModelPicker, payloadPid, incarnationId, revision, capacity, onFinal: (evidence) => local.selection.issueLease(evidence), findRemembered: async id => await local.selection.rememberedModels.find(id) ?? library.find(id), planProfiles: (input) => local.selection.planProfiles(input) });
     const backgroundRestore = openDuringModelRestore && selectionStartup.decision.decision === "COMMITTED" &&
       selectionStartup.journalSnapshot.kind === "absent";

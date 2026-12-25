@@ -1,5 +1,6 @@
+import { takeExport } from "./apple/export.mjs";
 import { constants } from "node:fs";
-import { createHash } from "node:crypto";
+import { copyVerified } from "./verified-transfer.mjs";
 import { basename, dirname, isAbsolute } from "node:path";
 import { lstat, open, realpath, rename, unlink } from "node:fs/promises";
 import { createNativeExportPath } from "./native-export-path.mjs";
@@ -16,7 +17,7 @@ export function createNativeExportWriter({
   if (typeof openArtifact !== "function" || typeof assertFileAction !== "function") throw fail();
   const path = createNativeExportPath({ fsOps });
   return Object.freeze({
-    async write({ action, artifactId, destination, signal } = {}) {
+    async write({ action, artifactId, destination, signal, grant } = {}) {
       if (
         !isAbsolute(destination || "") ||
         destination.includes("\0") ||
@@ -62,6 +63,16 @@ export function createNativeExportWriter({
           source.bytes > ceiling
         )
           throw fail();
+        const check = () => {
+          signal?.throwIfAborted();
+          assertFileAction(action, { artifactId, destination });
+        };
+        const copy = consume => copyVerified(source, consume, check);
+        if (grant) {
+          await takeExport(grant, destination)(source, copy, check);
+          committed = true;
+          return Object.freeze({savedAs:true});
+        }
         const canonicalParent = await fsOps.realpath(dirname(destination));
         if (
           !isAbsolute(canonicalParent) ||
@@ -86,30 +97,14 @@ export function createNativeExportWriter({
         const tempStat = await temp.stat({ bigint: true });
         if (!tempStat.isFile()) throw fail();
         tempIdentity = Object.freeze({ dev: tempStat.dev, ino: tempStat.ino });
-        const hash = createHash("sha256"),
-          buffer = Buffer.alloc(65536);
-        let offset = 0;
-        while (offset < source.bytes) {
-          signal?.throwIfAborted();
-          assertFileAction(action, { artifactId, destination });
-          const { bytesRead } = await source.handle.read(
-            buffer,
-            0,
-            Math.min(buffer.length, source.bytes - offset),
-            offset,
-          );
-          if (!bytesRead) throw fail();
-          hash.update(buffer.subarray(0, bytesRead));
+        await copy(async (buffer,offset) => {
           let written = 0;
-          while (written < bytesRead) {
-            const result = await temp.write(buffer, written, bytesRead - written, offset + written);
+          while (written < buffer.length) {
+            const result = await temp.write(buffer, written, buffer.length - written, offset + written);
             if (!result.bytesWritten) throw fail();
             written += result.bytesWritten;
           }
-          offset += bytesRead;
-        }
-        const tail = await source.handle.read(Buffer.alloc(1), 0, 1, offset);
-        if (tail.bytesRead || hash.digest("hex") !== source.sha256) throw fail();
+        });
         await temp.sync();
         signal?.throwIfAborted();
         assertFileAction(action, { artifactId, destination });

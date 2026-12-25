@@ -78,6 +78,7 @@ async function digestOf(path, signal) {
 }
 export async function inventory({ importDesktop, signal }) {
   const folder = await importDesktop.downloadsFolder({ signal });
+  if (!folder.path) return null;
   const names = await readdir(folder.path).catch(() => null);
   return names && new Set(names.filter((name) => /\.zip$/iu.test(name)));
 }
@@ -95,6 +96,13 @@ export async function checkDownloads({ manifest, importDesktop, resolvePublic, s
   const cards = cardsOf(manifest);
   const unzipper = createRequire(import.meta.url)(resolvePublic("unzipper"));
   const folder = await importDesktop.downloadsFolder({ signal });
+  // A display-only Downloads hint is not authority to scan that directory.
+  // Route unresolved slots to the existing picker, not a false "missing".
+  if (!folder.path) return {
+    folder, found: [], missing: [], manifestPath: null,
+    needsChoice: cards.filter(card => !slots.has(card.batchIndex))
+      .map(({batchIndex,category,part}) => ({batchIndex,category,part})),
+  };
   const made = Date.parse(manifest.created_at);
   const found = [], missing = [], needsChoice = [], candidates = new Map();
   let manifestPath = null;
@@ -236,24 +244,43 @@ export async function choosePart({ manifest, batchIndex, job, slots, name, strea
 // stay inside the adapter. Rebinding a previous pick uses the same check.
 export function downloadsFor(manifest) {
   const slots = new Map(), baseline = new Map();
-  let last;
+  let last, grant;
+  async function release() {
+    baseline.clear();
+    if (grant) await grant.release?.();
+    grant = undefined;
+  }
+  // No consent by default, including replay/recovery and direct API callers.
+  // Returning a display-only folder keeps the established explicit picker.
+  async function scope(automatic, desktop, signal) {
+    if (automatic !== true) {
+      await release();
+      return {downloadsFolder:async () => ({display:""})};
+    }
+    if (!desktop.authoriseDownloads) return desktop;
+    grant ??= await desktop.authoriseDownloads({signal});
+    return {downloadsFolder:async () => grant};
+  }
   return {
+    release,
     cards: () => cardsOf(manifest),
     complete: () => slots.size === manifest.total_files,
     completedHashes: () => Array.from(slots.values(), file => file.sha256),
-    async open(batchIndex, importDesktop, openGuide, signal) {
+    async open(batchIndex, importDesktop, openGuide, signal, automatic) {
       const link = linkOf(manifest, batchIndex);
       const expired = () => cardsOf(manifest).some(card => card.expired);
       if (expired()) return { opened:false, expired:true };
-      const before = await inventory({ importDesktop, signal });
+      const before = await inventory({ importDesktop:await scope(automatic,importDesktop,signal), signal });
       if (expired()) return { opened:false, expired:true };
       const result = await openGuide("claude-link", { link, signal });
       baseline.set(batchIndex, before);
       return result;
     },
-    async check({ job, importDesktop, resolvePublic, signal, history }) {
-      const checked = await checkDownloads({ manifest, importDesktop, resolvePublic, signal, baseline, history, slots });
-      return last = await bindDownloads({ manifest, job, slots, checked, signal, resolvePublic, baseline });
+    async check({ job, importDesktop, resolvePublic, signal, history, automatic }) {
+      const checked = await checkDownloads({ manifest, importDesktop:await scope(automatic,importDesktop,signal), resolvePublic, signal, baseline, history, slots });
+      last = await bindDownloads({ manifest, job, slots, checked, signal, resolvePublic, baseline });
+      if (slots.size === manifest.total_files) await release();
+      return last;
     },
     async choose({ batchIndex, job, name, stream, signal, resolvePublic }) {
       if (!last || ![...last.needsChoice, ...last.missing].some(item => item.batchIndex === batchIndex)) fail("MIRA_CHAT_IMPORT_INPUT");
@@ -262,6 +289,7 @@ export function downloadsFor(manifest) {
       const checked = { found: [], folder: { display: last.downloads }, missing: pending(last.missing), needsChoice: pending(last.needsChoice) };
       // Reconcile all accounts together, not a transient tie while restoring a set of picks.
       last = await bindDownloads({ manifest, job, slots, checked, signal, resolvePublic, baseline, partial: slots.size < manifest.total_files });
+      if (slots.size === manifest.total_files) await release();
       return { name, parts: last };
     },
   };

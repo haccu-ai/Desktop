@@ -1,0 +1,58 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/bin:/bin
+mount -t devtmpfs devtmpfs /dev
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+exec </dev/hvc0 >/dev/hvc0 2>&1
+trap 'busybox sync; poweroff -f' EXIT
+for module in virtiofs vsock vmw_vsock_virtio_transport_common vmw_vsock_virtio_transport; do
+  busybox insmod "/modules/$module.ko"
+done
+mount -t squashfs -o ro,nodev,nosuid /dev/vda /image
+mount --bind /image/usr/lib/aarch64-linux-gnu /usr/lib/aarch64-linux-gnu
+busybox chmod 1777 /tmp
+busybox mkdir -p /run /var/run /dev/shm /etc/ssl/certs
+busybox chmod 1777 /dev/shm
+busybox ln -s /proc/self/fd /dev/fd
+for value in $(cat /proc/cmdline); do
+  case "$value" in
+    HACCU_TIME=*) busybox date -s "@${value#*=}" >/dev/null ;;
+    HACCU_PORT=*) export MIRA_UI_PORT="${value#*=}" ;;
+    HACCU_INIT=1) fresh=1 ;;
+  esac
+done
+# Only an exclusively created, never used disk can carry this boot flag.
+if [ "${fresh:-0}" = 1 ]; then
+  /usr/bin/mke2fs -t ext4 -q -m 0 -E lazy_itable_init=1,lazy_journal_init=1,nodiscard /dev/vdb
+fi
+mount -t ext4 -o nodev,nosuid /dev/vdb /home
+if [ "${fresh:-0}" = 1 ]; then
+  busybox mkdir -m 700 /home/localai
+  busybox chown 1000:1000 /home/localai
+  busybox sync
+  echo HACCU_DISK_READY
+fi
+test -d /home/localai
+ip link set lo up
+if [ -e /sys/class/net/eth0 ]; then
+  ip link set eth0 up
+  busybox udhcpc -i eth0 -s /network -n -t 3 -T 2 -q </dev/null >/dev/null 2>&1 &
+fi
+busybox mkdir -p /run/haccu/imports
+mount -t virtiofs -o ro,nodev,nosuid,noexec haccu-imports /run/haccu/imports
+busybox mkdir -p /mnt/haccu-models /mnt/haccu-folders
+mount -t virtiofs -o nodev,nosuid,noexec haccu-folders /mnt/haccu-folders
+mount -t virtiofs -o ro,nodev,nosuid,noexec haccu-models /mnt/haccu-models
+busybox chmod 644 /dev/vsock
+# Do not put the per-boot capability on the cmdline, in logs or in descendant environments.
+busybox stty -echo
+echo HACCU_BRIDGE_READY
+read -r -t 20 credential
+test "${#credential}" -eq 64
+umask 077
+printf '%s' "$credential" >/run/haccu/access
+unset credential
+busybox chown 1000:1000 /run/haccu/access
+/image/usr/bin/socat UNIX-LISTEN:/run/haccu/host,fork,mode=0600,user=1000 VSOCK-CONNECT:2:7152 </dev/null &
+su localai -s /bin/sh -c 'cd /home/localai && exec /session'

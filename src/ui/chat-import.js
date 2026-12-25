@@ -189,10 +189,10 @@ function createHost(store, label) {
     // An export's manifest and the Downloads folder (D18), and the import's guide links (D19).
     mapSetup: (job, signal) => call(`/${job}/map-setup`, { signal }),
     manifest: (job, signal) => call(`/${job}/manifest`, { signal }),
-    manifestLink: (job, batchIndex, signal) => post(`/${job}/manifest/link`, { batchIndex }, signal),
+    manifestLink: (job, batchIndex, signal, automatic = false) => post(`/${job}/manifest/link`, { batchIndex, automatic }, signal),
     choosePart: (job, index, file, signal) => call(`/${job}/files?path=${encodeURIComponent(file.name)}&batchIndex=${index}`, { method: "PUT", raw: file, signal }),
-    async manifestCheck(job, previous, check, signal) {
-      let parts = await post(`/${job}/manifest/check`, {}, signal);
+    async manifestCheck(job, previous, check, signal, automatic = false) {
+      let parts = await post(`/${job}/manifest/check`, { automatic }, signal);
       if (!previous?.size) return parts;
       check();
       for (const { batchIndex } of [...parts.missing, ...parts.needsChoice]) {

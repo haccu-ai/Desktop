@@ -4,6 +4,9 @@ import { randomUUID } from "node:crypto";
 import { access, mkdir, readlink, realpath, rename, stat, symlink, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import { join } from "node:path";
+import { libraryRefresh } from "./library-refresh.mjs";
+import { modelMembers } from "./model-facts.mjs";
+import { createWeightHints } from "./weight-limit.mjs";
 import { modelId } from "./remembered-models.mjs";
 import { createModelRegistration } from "./model-registration.mjs";
 
@@ -44,8 +47,13 @@ const option = (args, flag) => {
   const index = args.indexOf(flag);
   return index < 0 ? null : args[index + 1];
 };
-export function createModelLibrary({ dataRoot, router, pickDirectory, capacity }) {
+export function createModelLibrary({ dataRoot, router, pickDirectory, capacity, runFacts, ram, syncFolder }) {
+  const preference = () => target(preferencePath(dataRoot), null);
+  const refresh = libraryRefresh({router, capacity, preference, syncFolder});
+  const annotate = createWeightHints({runFacts,ram});
   async function entries(rows) {
+    const root = dataRoot && await preference();
+    const inside = file => !root || file.startsWith(root.endsWith("/") ? root : root+"/");
     const items = [];
     for (const row of rows) {
       if (row.source !== "models_dir") continue;
@@ -54,8 +62,19 @@ export function createModelLibrary({ dataRoot, router, pickDirectory, capacity }
       if (!path || /-(?!00001)\d{5}-of-\d{5}\.gguf$/i.test(path)) continue;
       try {
         const file = await realpath(path);
+        if (!inside(file)) continue;
+        if (/-00001-of-\d{5}\.gguf$/i.test(file)) {
+          try { await modelMembers(file); } catch { continue; }
+        }
         const projectorPath = option(args, "--mmproj");
-        items.push({ id:modelId(file), name:row.id, file, projector:projectorPath && await realpath(projectorPath) });
+        let projector;
+        if (projectorPath) {
+          try {
+            const resolved = await realpath(projectorPath);
+            if (inside(resolved)) projector = resolved;
+          } catch (error) { if (!unavailablePath(error)) throw error; }
+        }
+        items.push({ id:modelId(file), name:row.id, file, projector });
       } catch (error) { if (!unavailablePath(error)) throw error; }
     }
     return items;
@@ -63,6 +82,7 @@ export function createModelLibrary({ dataRoot, router, pickDirectory, capacity }
   const inventory = async signal => entries(await router.models({ signal }));
   let choosing = false, registration;
   return {
+    refresh,
     // The same native chooser as the folder picker, in file mode.
     registerFile(rememberedModels, signal) {
       registration ??= createModelRegistration({ rememberedModels, pickFile: pickDirectory });
@@ -72,7 +92,7 @@ export function createModelLibrary({ dataRoot, router, pickDirectory, capacity }
       if (choosing) throw new Error("A folder chooser is already open.");
       choosing = true;
       try {
-        const selection = await pickDirectory({signal, directory:true});
+        const selection = await pickDirectory({signal, directory:true, currentLibrary:await preference()});
         if (!selection.stdout) return {cancelled:true};
         const path = await realpath(selection.stdout);
         if (!(await stat(path)).isDirectory()) throw new Error("Choose a folder.");
@@ -85,13 +105,29 @@ export function createModelLibrary({ dataRoot, router, pickDirectory, capacity }
           try { await router.reloadModels({signal}); }
           catch (error) { await point(preference, previous); await router.reloadModels(); throw error; }
         } finally { await capacity.release(token); }
+        // The durable preference now identifies the accepted nomination.
+        // The same reconciliation runs at startup after an interrupted choice.
+        if (syncFolder) await refresh();
         return {cancelled:false};
       } finally { choosing = false; }
     },
     async list(remembered) {
-      const result = new Map(remembered.map(item => [item.id,item]));
-      for (const {id,name} of await inventory()) result.set(id,{...result.get(id),id,name});
-      return [...result.values()];
+      if (!choosing && dataRoot) await refresh();
+      const folder = dataRoot && await preference();
+      // The vendor offers one model per immediate subdirectory. A file
+      // explicitly picked by the user need not be one of those candidates.
+      const result = new Map();
+      for (const item of remembered) {
+        if (folder && item.file?.startsWith(folder + "/")) {
+          try { await modelMembers(item.file); } catch { continue; }
+        }
+        result.set(item.id,item);
+      }
+      const prior = new Map(remembered.map(item => [item.id,item]));
+      for (const {id,name,file} of await inventory()) result.set(id,{...prior.get(id),id,name,file});
+      const rows = [...result.values()].map(row => ({...row}));
+      await annotate(rows);
+      return rows.map(({file,...item}) => item);
     },
     async find(id) { return (await inventory()).find(item => item.id === id); },
     async projector(file, signal) { return (await inventory(signal)).find(item => item.file === file)?.projector; }

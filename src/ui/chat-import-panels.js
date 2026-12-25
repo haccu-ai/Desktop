@@ -190,8 +190,10 @@ export function createPanels({ ui, createRightPaneElement, createRightPaneAction
       list.append(heading);
     }
     if (cards.length && cards.every(card => card.expired)) expire();
-    element.append(paragraph(text(`${at}.text`, { path: downloads })), list, instruction, result);
-    return { element, showCheck: ({ found, missing, needsChoice, expired }) => {
+    const consent = buildChoice({row:"option"});
+    consent.append(text(`${at}.automatic`));
+    element.append(paragraph(text(`${at}.text`, { path: downloads })), consent, list, instruction, result);
+    return { element, automatic: () => consent.querySelector("input").checked, showCheck: ({ found, missing, needsChoice, expired }) => {
       if (expired) expire();
       for (const item of missing) choices.get(item.batchIndex)(null, true);
       for (const item of needsChoice) choices.get(item.batchIndex)();

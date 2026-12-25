@@ -75,7 +75,7 @@ export const createLocalModelHttp = ({ host, guard, send }) => {
 
   const remembered = async (req, res) => {
     guard(req);
-    return send(res,200,JSON.stringify(await host.local.library.list(await host.local.selection.rememberedModels.list())),{"content-type":"application/json","cache-control":"no-store"});
+    return send(res,200,JSON.stringify(await host.local.library.list(await host.local.selection.rememberedModels.list({includeFile:true}))),{"content-type":"application/json","cache-control":"no-store"});
   };
 
   const disconnect = async (req, res) => {

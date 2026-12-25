@@ -152,7 +152,9 @@ export async function createProductSession({ modelRuntime, cwd, agentDir, sessio
     continue(options) {
       return run((operation) => scoped(operation, options.mode, options.local, () => runContinuation(session, operation, conversation.requestContext, options)));
     },
-    compact(customInstructions) { return run(() => session.compact(customInstructions)); },
+    compact(customInstructions) {
+      return run(operation => compactForSubmission(session, customInstructions, operation));
+    },
     // R03-F: narrow public-SDK wrappers; no raw session/settings object escapes.
     getContextUsage() { assertCurrent(); return session.getContextUsage(); },
     nativeContextSettings: Object.freeze({ compaction: nativeCompaction, branchSummary: nativeBranchSummary }),
@@ -240,5 +242,22 @@ export async function createProductSession({ modelRuntime, cwd, agentDir, sessio
     try { await handle.dispose(); }
     catch (cleanup) { throw new AggregateError([error, cleanup], "MIRA_PRODUCT_SESSION_CONSTRUCTION_FAILED"); }
     throw error;
+  }
+}
+
+// Pi 1.11 reports a missing cut as an untyped rejection. Only the automatic
+// make-room request maps that refusal to the existing larger-context path.
+// Never retry, alter history, or consume a provider or cancellation failure.
+export async function compactForSubmission(session, instructions, operation) {
+  try { return await session.compact(instructions); }
+  catch (cause) {
+    operation.signal.throwIfAborted();
+    operation.assertCurrent();
+    if (cause instanceof Error && !cause.code &&
+        (cause.message === "Nothing to compact (session too small)" || cause.message === "Already compacted")) {
+      throw Object.assign(new Error("MIRA_SUBMISSION_CONTEXT_UNFIT", {cause}),
+        {code:"MIRA_SUBMISSION_CONTEXT_UNFIT",status:409});
+    }
+    throw cause;
   }
 }

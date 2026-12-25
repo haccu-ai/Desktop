@@ -10,11 +10,15 @@ import { resolveMediaToolArtifact } from '../src/shims/dist-media-tool.mjs';
 import { readProductMetadata } from './product-metadata.mjs';
 import { generateNotices } from './generate-third-party-notices.mjs';
 const hash=async p=>{const h=createHash('sha256');for await(const b of createReadStream(p))h.update(b);return h.digest('hex');};
-export async function inventoryTree(root) {
+export async function inventoryTree(root, { forInstall = false } = {}) {
   const rows=[];
   async function walk(relative='') {for(const name of (await readdir(join(root,relative))).sort()){
     const path=relative?`${relative}/${name}`:name;if(path==='release-files.json')continue;
     const info=await lstat(join(root,path));if(info.isSymbolicLink()){const target=await readlink(join(root,path));const actual=resolve(dirname(join(root,path)),target);if(!path.startsWith('vendor-cache/')||!actual.startsWith(resolve(root)+'/'))throw Error('MIRA_INSTALLED_SYMLINK');rows.push({path,type:'symlink',target});continue;}
+    if (forInstall) {
+      const required = info.isDirectory() || (info.mode & 0o111) ? 0o055 : 0o044;
+      if ((info.mode & required) !== required) throw Error('MIRA_PACKAGE_ACCESS_INVALID: ' + path);
+    }
     if(info.isDirectory())await walk(path);else if(info.isFile())rows.push({path,bytes:info.size,mode:info.mode&0o777,sha256:await hash(join(root,path))});else throw Error('MIRA_INSTALLED_FILE_TYPE');
   }}await walk();return rows;
 }
@@ -43,7 +47,7 @@ export function verifyNoticeFiles(files,catalogue,spec) {
 export async function verifyInstalledTree(root,{allowCandidate=false}={}) {
   const manifest=JSON.parse(await readFile(join(root,'release-files.json'),'utf8'));
   if(manifest.schema!=='mira-installed-files-v1'||! /^[0-9a-f]{40}$/.test(manifest.source)||typeof manifest.candidate!=='boolean'||manifest.candidate&&!allowCandidate)throw Error('MIRA_RELEASE_IDENTITY_INVALID');
-  if(JSON.stringify(await inventoryTree(root))!==JSON.stringify(manifest.files))throw Error('MIRA_INSTALLED_INVENTORY_CHANGED');
+  if(JSON.stringify(await inventoryTree(root, { forInstall: true }))!==JSON.stringify(manifest.files))throw Error('MIRA_INSTALLED_INVENTORY_CHANGED');
   if(manifest.files.some(f=>/\.gguf$|(^|\/)\.git(\/|$)|^runtime\//i.test(f.path)))throw Error('MIRA_PACKAGE_PRIVATE_OR_MODEL_DATA');
   for(const path of ['browser/chromium','src/services/web/linux-search-session.mjs','src/services/web/linux-login-return.py','src/launcher.mjs','build/phase2-supervisor/bin/mira-process-supervisor','node/bin/node','bin/ffmpeg','licenses/Node.js-LICENSE','licenses/FFmpeg-copyright'])if(!manifest.files.some(f=>f.path===path))throw Error('MIRA_INSTALLED_INPUT_MISSING');
   const metadata=await readProductMetadata(root);if(metadata.packageVersion!==manifest.version)throw Error('MIRA_RELEASE_VERSION_MISMATCH');

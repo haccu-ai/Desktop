@@ -1,4 +1,4 @@
-import { localProviderGroup } from "./local-provider-row.js";
+import { watchLocalGroup } from "./local-provider-row.js";
 import { buildCardGroup, buildDropdown } from "./style-central.js";
 import { openEndpointEditor } from "./endpoint-editor.js";
 import { arrangeEndpoints } from "./compatible-presets.js";
@@ -6,7 +6,7 @@ import { createConnectedEndpointRow } from "./compatible-model-row.js";
 import { modelSettingsGear } from "./model-settings.js";
 
 export function createCompatibleRows({
-  connectMenu, api, ui, content, showAppMessage, chooseLocal, requestLayout, createRightPaneElement, enrolRightPaneElement,
+  isActive, connectMenu, api, ui, content, showAppMessage, chooseLocal, requestLayout, createRightPaneElement, enrolRightPaneElement,
   providerAction, providerActionColumn, providerRow, scalarField, secretField, createHouseSelect, chooseHostedModel,
   providerConnected, refreshModelProviders, onModelSelectionChanged
 }) {
@@ -84,9 +84,9 @@ export function createCompatibleRows({
         compatibleGroup.append(row.heading);
       } else compatibleGroup.append(disconnectedRow(label, () => profile ? reconnect(profile.id) : editEndpoint(null, draft)));
     }
-    content.append(localProviderGroup({localChoices, api, ui, providerRow, providerAction, providerActionColumn, connectMenu,
+    content.append(watchLocalGroup({localChoices, api, ui, providerRow, providerAction, providerActionColumn, connectMenu,
       createHouseSelect, createRightPaneElement, host:content.parentElement, chooseLocal, refresh:refreshModelProviders,
-      onModelSelectionChanged, showAppMessage}, remembered, active, samplingProfiles));
+      onModelSelectionChanged, showAppMessage}, remembered, active, samplingProfiles, isActive));
   }
   async function connectPersona(profile, selectedModel, host) {
     if (profile && !profile.available) profile = await connection(profile.id, true);

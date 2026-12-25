@@ -2,7 +2,7 @@
 
 ## Starting from the release
 
-Use a recursive checkout and Node 22.24.0 on Linux x86-64. The published installers were built from the private engineering snapshot; this public tree omits internal tests and includes updated release documentation. The locked package metadata is preserved for artifact verification. Internal test commands in that metadata are not part of this distribution.
+Use a recursive checkout and Node 22.24.0 on Linux x86-64. The public tree omits internal tests. The instructions below cover Linux and Windows; for Mac, see Apple Silicon at the end. The locked package metadata is preserved for artifact verification. Internal test commands in that metadata are not part of this distribution.
 
 To obtain the exact runtime inputs without a private registry, use the Linux DEB from the matching release, not an earlier build with different vendor pins. Verify it against the release SHA256SUMS, then extract without installing in a fresh temporary directory:
 
@@ -45,14 +45,14 @@ For each changed build handed to testers, increment the beta iteration once.
 If the selected Pi or llama.cpp version changed since the previous build, also
 increment the third number in `config/product.json` once, even if both changed.
 Do not reset the build counter. For example, the upgrade from `v0.1.1.78b` uses
-`version: 0.1.2`, `displayVersion: v0.1.2.82b` and `config/legal.json` version
-`0.1.2-beta.82`. Rebuilding identical source keeps its revision.
+`version: 0.1.2`, `displayVersion: v0.1.2.83b` and `config/legal.json` version
+`0.1.2-beta.83`. Rebuilding identical source keeps its revision.
 
 Refresh the product UI hash pair and regenerate notices. Commit these changes
 with the release source, then build the requested installers from that exact
 commit. See #354 below. Use the display version without the initial `v` in
-delivery names, e.g. `HACCUDesktop_0.1.2.82b_amd64.deb` and
-`HACCUDesktop_0.1.2.82b_amd64.msi`. Read internal artifact names with
+delivery names, e.g. `HACCUDesktop_0.1.2.83b_amd64.deb` and
+`HACCUDesktop_0.1.2.83b_amd64.msi`. Read internal artifact names with
 `node scripts/product-metadata.mjs windowsArtifact` and
 `node scripts/product-metadata.mjs linuxArtifact`.
 
@@ -144,8 +144,8 @@ For example, from its parent directory, using a new empty output directory:
 
 ```sh
 mkdir release-assets
-7z a -mx=0 -v1800m release-assets/HACCU-Sources-0.1.2.82b.7z HACCU-Sources
-7z x release-assets/HACCU-Sources-0.1.2.82b.7z.001 -oreadback
+7z a -mx=0 -v1800m release-assets/HACCU-Sources-0.1.2.83b.7z HACCU-Sources
+7z x release-assets/HACCU-Sources-0.1.2.83b.7z.001 -oreadback
 diff -qr HACCU-Sources readback/HACCU-Sources
 (cd readback/HACCU-Sources && sha256sum -c SHA256SUMS)
 ```
@@ -202,7 +202,7 @@ On actual Windows 11/WSL2: build the WiX MSI around the verified internal WSL DE
 Build the DEB and Windows wrapper from the same HACCU Desktop commit. For a launchable Windows test installer, run `node scripts/stage-linux-package.mjs` without `--candidate`, then run `bash packaging/windows/build-msi.sh`. This stages the wrapper inputs; it does not produce the MSI on Linux. Transfer the entire contents of `build/windows-wsl-input` to a fresh Windows directory. With WiX 3.14 installed, run the following in Windows PowerShell from that directory, using a new output path outside the inputs:
 
 ```powershell
-.\build.ps1 -InputDir $PWD.Path -BuildRoot "$env:USERPROFILE\HACCU-82b-output"
+.\build.ps1 -InputDir $PWD.Path -BuildRoot "$env:USERPROFILE\HACCU-83b-output"
 ```
 
 Verify the extracted MSI’s embedded LinuxPackageFile against the internal DEB hash, then rename the MSI for delivery. The installed runtime rejects candidate-only payloads. The Windows launcher supplies the installed Windows host path, which lets the shared app use the packaged WinForms dialog for local GGUF selection and translate the chosen drive path with WSL. Linux uses its existing chooser. Both pass the selection to the same model and GPU setup.
@@ -213,7 +213,7 @@ For a runtime installed outside the wrapper's default `runtime` directory, pass 
 
 ## Release gate
 
-**Release packaging (Mantis #354).** Standard testing and distribution: one Linux .deb with Chromium included, and the standard Windows MSI. Offline installers are CLOSED by owner decision, 17 December 2026. Do not build, test or distribute them. Windows setup requires internet access. Do not substitute a Linux archive or require a separate browser installation. Verify online installation on Ubuntu and Mint starting with Firefox alone, preserving the default browser. Test standard Windows online. Record hashes, sizes, fresh installs, local replies and upgrade retention in #354. The current optional browser recommendation alone does not satisfy #463.
+**Release packaging (Mantis #354).** Standard testing and distribution: one Linux .deb with Chromium included, the standard Windows MSI and an Apple Silicon DMG. Offline installers are CLOSED by owner decision, 17 December 2026. Do not build, test or distribute them. Windows setup requires internet access. Do not substitute a Linux archive or require a separate browser installation. Verify online installation on Ubuntu and Mint starting with Firefox alone, preserving the default browser. Test standard Windows online. Record hashes, sizes, fresh installs, local replies and upgrade retention in #354. The current optional browser recommendation alone does not satisfy #463.
 
 Resolve the public-beta first-party permissions, actual shipped component notices and corresponding-source obligations, complete dependency and secret-history triage, pass installed Linux/Windows acceptance and owner UAT, freeze the final source/package hashes, complete the required whole-source review and confirm both repositories/active branches synchronized. Then await the owner's separate publication instruction. No claim of every-model support or speed certification is needed; MTP/separate-draft expansion remains later work.
 
@@ -223,7 +223,7 @@ The DEB uses dpkg version comparison and debconf before unpacking. A frontend th
 
 ## Desktop search
 
-Both installers use the shared search broker with HACCU Desktop’s own search profile. Linux uses the same Chromium-family executable selection as the app window. Windows runs the bundled Chromium under the Linux supervisor in WSL2 with WSLg. Verify setup and a second launch with the same profile. Do not transfer Edge cookies. Verify two searches by different personas in one chat, including both returned links.
+The Linux and Windows installers use the shared search broker with HACCU Desktop’s own search profile. Linux uses the same Chromium-family executable selection as the app window. Windows runs the bundled Chromium under the Linux supervisor in WSL2 with WSLg. Verify setup and a second launch with the same profile. Do not transfer Edge cookies. Verify two searches by different personas in one chat, including both returned links.
 
 ### Standard Linux DEB (#463)
 
@@ -298,3 +298,24 @@ by apt. For an affected build, review the fix, refresh the entire matched set
 and executable/notice pins, recheck sandbox, display, search, existing profile
 and default browser, and ship the corrected Linux package promptly or withdraw
 the affected download. Do not silently fetch a browser during user setup.
+
+### Apple Silicon (arm64, macOS 14 or later)
+
+Build from the release commit, not a user installation. The DMG contains a Swift host, Chromium 162.0.8238.0 (Mac_Arm snapshot 1782178, revision 7e3cdb99e343b187ab90878a1acc56417f2eae90), Node v22.24.0 and native Metal/CPU inference. An isolated Linux arm64 guest uses Ubuntu Noble kernel 6.8.0-163-generic (6.8.0-163.163). No model or user profile belongs in the image.
+
+1. Use a clean Linux build directory with Bash, Node 22, Python 3, clang/lld 18, CMake, Ninja, Git, GNU tar, cpio and squashfs-tools with zstd. Set `W` to the absolute checkout path. Check `packaging/macos/image/inputs.sha256` and the Apple source delivery for the pinned kernel, packages, Node, libraries and licenses. Run `bash "$W/packaging/macos/image/inputs.sh"` to apply the Apple-specific changes in staging only. Extract the ARM libc, Linux headers, GCC 13, libstdc++ and OpenSSL development and runtime packages under `sysroot/`. Set `LLAMA_REPO` to a local llama.cpp Git repository containing both commits named in `image/cross-build.sh` and run that script. Cross-compile `native/process-supervisor/main.cpp` for aarch64-linux-gnu with the same sysroot, C++17 and lld into `fixture/build/phase2-supervisor/bin/mira-process-supervisor`.
+2. Stage the verified ARM Node, Pi, documents-service, Ubuntu root and FFmpeg dependencies. The layout is defined by `image/{closure,stage,inventory}.py` and `image/initrd.sh`; point `PAYLOADS` at the Pi and documents artifacts. Run `bash "$W/packaging/macos/image/assemble.sh"`. Verified, unchanged dependency trees can be reused instead of rematerializing them: check Pi and documents payloads against their manifests and check the system libraries, boot modules, configuration and certificates with `image/closure-lock.py`. Always restage the application, startup scripts, metadata and search helpers from the release tree and regenerate the guest filesystem and initrd.
+3. On Apple Silicon with Xcode command-line tools, unpack the patched server source from step 1 as `llama/` and copy `apple-inputs/native/phase3-cycle-a` as `driver/` under a clean `metal/` directory. Provide CMake in `metal/cmake/data/bin` and run `packaging/macos/build-metal.sh` with Bash from `metal/`. In the staging root, place verified macOS Node at `macnode/node`, the extracted Chromium snapshot at `chromium/chrome-mac/Chromium.app` (sign the staged browser inside out with `sign-browser.sh`), the release source delivery's `notices/` as `Notices/`, and `src/branding/desktop.png` as `desktop.png`. Transfer `Image`, `runtime.sq`, `session.initrd`, `Info.plist` and `search/` with their SHA-256 inventory and verify it. Use absolute paths for the staging root and new destination.
+4. Run the following with `W` pointing to the release checkout on the Mac, `stage` to the staging root and `output` to a new app directory:
+
+```bash
+bash "$W/packaging/macos/bundle.sh" "$stage" "$output"
+codesign --verify --deep --strict "$output/HACCU Desktop.app"
+hdiutil create -volname "HACCU Desktop" -srcfolder "$output" -format UDZO HACCUDesktop_0.1.2.83b_arm64.dmg
+codesign --force --sign - --timestamp=none HACCUDesktop_0.1.2.83b_arm64.dmg
+codesign --verify --strict HACCUDesktop_0.1.2.83b_arm64.dmg
+hdiutil verify HACCUDesktop_0.1.2.83b_arm64.dmg
+shasum -a 256 HACCUDesktop_0.1.2.83b_arm64.dmg
+```
+
+These signatures are ad hoc, not Developer ID or notarisation. Test the mounted and copied app on real hardware, including an actual local reply, retained profile and clean shutdown. A local build launch does not establish Gatekeeper acceptance of an internet download.
