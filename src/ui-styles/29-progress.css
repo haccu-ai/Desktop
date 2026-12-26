@@ -43,6 +43,7 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   .mira-pulse { animation:local-ui-provider-connection-pulse 2s ease-in-out infinite; }
+  .mira-pulse--reply { animation-name:var(--mira-reply-pulse); }
   .mira-pulse--busy[aria-busy="true"],
   [data-state="loading"] .mira-pulse--during-load,
   [data-local-ui-turn-active="true"] > .mira-pulse--during-turn {
@@ -51,4 +52,14 @@
 }
 .mira-pulse--during-load {
   font-weight:var(--mira-weight-regular);
+}
+
+/* Retain the small spinner's footprint while the provider reports real progress. */
+@supports (opacity: attr(aria-valuenow type(<number>), 0)) {
+  .mira-spinner.mira-spinner--measured {
+    animation:none;
+    border:none;
+    background:conic-gradient(currentColor calc(attr(aria-valuenow type(<number>)) * 1%), var(--mira-color-action-outline) 0);
+    mask:radial-gradient(closest-side, transparent 68%, black 72%);
+  }
 }

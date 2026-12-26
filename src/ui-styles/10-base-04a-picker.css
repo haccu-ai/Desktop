@@ -227,3 +227,5 @@ select.mira-picker--native:focus {
 .mira-picker__stock-value {
   gap:0;
 }
+
+.mira-heading--disclosure > .mira-picker__chevron { margin-inline-start:var(--mira-inset-disclosure); }

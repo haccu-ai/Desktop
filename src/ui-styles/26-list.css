@@ -293,3 +293,15 @@ button[data-conversation-row].mira-row--with-actions>.actions {
 .mira-row--bulk-choice>.mira-picker__field {justify-self:end;width:fit-content}
 .mira-row--file-choice {grid-template-columns:minmax(0,1fr) 26px 22px}
 .mira-dialog-actions[data-list-submit][hidden] {display:none}
+
+.mira-heading--disclosure + .mira-list:where(:not(.mira-list--tree-children)) { margin-block-start:var(--mira-gap-toolbar); }
+
+.mira-report-form__perspectives>.mira-list {margin-block-start:var(--mira-gap-toolbar)}
+
+.mira-report-form__materials>.mira-list {margin-block-start:var(--mira-gap-toolbar)}
+
+.mira-row--entry.mira-row--tag-result,.mira-row--columns.mira-row--tag-result {grid-template-columns:minmax(0,1fr) 3.5em 26px 22px;column-gap:var(--mira-gap-action-group);cursor:pointer}
+
+.mira-row--entry.mira-row--tag-header {grid-template-columns:minmax(0,1fr) auto 22px;column-gap:var(--mira-gap-action-group)}
+
+.mira-row--tag-header:not(:first-child) {margin-block-start:var(--mira-gap-toolbar)}

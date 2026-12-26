@@ -228,7 +228,7 @@ export async function createProductSession({ modelRuntime, cwd, agentDir, sessio
     if (session.sessionManager !== sessionManager || session.modelRuntime !== cacheReplay.view ||
       session.model !== model || !sameNames(session.getActiveToolNames(), toolNames)) fail("MIRA_PRODUCT_BINDING_INVALID");
     stream = installOperationStream({ session, cacheReplay, samplingFor, operationAccess: conversation.operationAccess,
-      requestContext: conversation.requestContext, contextPolicy, observeNativeRequest: conversation.observeNativeRequest });
+      requestContext: conversation.requestContext, contextPolicy, onPromptProgress: conversation.onPromptProgress, observeNativeRequest: conversation.observeNativeRequest });
     presentation = installContextPresentation({ session, operationAccess: conversation.operationAccess });
     unsubscribe = session.subscribe(conversation.onSessionEvent);
     // rpc is the SDK's headless embedded mode; this does not start an RPC transport.

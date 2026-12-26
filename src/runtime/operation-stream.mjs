@@ -12,7 +12,7 @@ export function requireCanonicalRequestModel(model, canonical) {
 }
 
 // One installation per actual AgentSession. No global current model or provider map.
-export function installOperationStream({ session, operationAccess, requestContext, contextPolicy, observeNativeRequest, cacheReplay, samplingFor }) {
+export function installOperationStream({ session, operationAccess, requestContext, contextPolicy, onPromptProgress, observeNativeRequest, cacheReplay, samplingFor }) {
   const agent = session?.agent;
   if (!agent || installations.has(agent)) throw failure("MIRA_STREAM_BINDING_INVALID");
   for (const fn of [agent.streamFunction, operationAccess?.requireCurrent, requestContext?.getStore, requestContext?.run, contextPolicy?.admitFinalPayload]) requireFunction(fn);
@@ -66,6 +66,15 @@ export function installOperationStream({ session, operationAccess, requestContex
     signal.throwIfAborted();
     const request = Object.freeze({ operation, operationId: operation.operationId, kind, signal });
     const originalOptions = Object.freeze({ ...sampled });
+    // Ask only our local server for prefill measurements. Pi remains the only SSE reader.
+    const report = kind === "semantic" && operation.model.provider === "llama.cpp" && onPromptProgress;
+    const progressOptions = report ? { async onProviderStreamEvent(chunk, model) {
+      await sampled.onProviderStreamEvent?.(chunk, model);
+      if (chunk?.prompt_progress && !signal.aborted) {
+        try { operation.assertCurrent(); report(operation, chunk.prompt_progress); }
+        catch { /* A retired turn or unavailable UI cannot affect inference. */ }
+      }
+    } } : {};
     const incomingPayload = options.onPayload;
     if (incomingPayload !== undefined) requireFunction(incomingPayload);
     let replaySource;
@@ -74,7 +83,8 @@ export function installOperationStream({ session, operationAccess, requestContex
       requireCanonicalRequestModel(providerModel, operation.model);
       const replacement = incomingPayload === undefined ? undefined : await Reflect.apply(incomingPayload, options, [payload, providerModel]);
       operation.assertCurrent(); signal.throwIfAborted();
-      const selectedPayload = replacement === undefined ? payload : replacement;
+      const selected = replacement === undefined ? payload : replacement;
+      const selectedPayload = report && selected?.stream === true ? { ...selected, return_progress: true } : selected;
       // llama owns parsing its model reasoning; Pi owns thinking kwargs/levels.
       const finalPayload = operation.model.provider === "llama.cpp" && operation.model.reasoning && operation.model.compat?.thinkingFormat === "chat-template"
         ? { ...selectedPayload, reasoning_format: "auto" } : selectedPayload;
@@ -91,7 +101,7 @@ export function installOperationStream({ session, operationAccess, requestContex
     const lifetime = register(operation);
     try {
       return await requestContext.run(request, async () => {
-        const sent = guardProviderPayload(model, context, { ...sampled, signal, onPayload, ...(observer ? { fetch: observer.fetch, onResponse: observer.onResponse } : {}) }, () => failure("MIRA_PAYLOAD_ADMISSION_DUPLICATE"));
+        const sent = guardProviderPayload(model, context, { ...sampled, ...progressOptions, signal, onPayload, ...(observer ? { fetch: observer.fetch, onResponse: observer.onResponse } : {}) }, () => failure("MIRA_PAYLOAD_ADMISSION_DUPLICATE"));
         if (kind === "semantic" && !observer) replaySource = cacheReplay?.prepare(operation.model, context, sent, originalOptions);
         else cacheReplay?.invalidate();
         const resultStream = await Reflect.apply(sdkStream, agent, [operation.model, context, sent]);

@@ -21,7 +21,7 @@ function buildSortMenu({title, value, onChange}) {
 // Returns {head, rows, refresh} where refresh re-reflects the master from the current selection.
 export function buildSection({key, title, groups, order, picks, createHouseSelect, onOrder, onSelect}) {
   const head = buildListRow("thread");
-  head.classList.add("local-ui-review-tag-head");
+  head.classList.add("local-ui-review-tag-head", "mira-row--tag-header");
   head.dataset.group = key;
   const caption = document.createElement("strong");
   caption.textContent = title;

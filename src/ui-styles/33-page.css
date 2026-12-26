@@ -321,23 +321,23 @@ details[open]>.mira-heading--disclosure>.mira-picker__chevron {
   grid-template-columns:minmax(0,1fr);
   min-width:0;
 }
-.mira-page--workspace>.mira-dialog__body:is(:has(>.mira-form__sections>:is(.mira-list--section,.mira-form--drop-section):not([hidden])),:has(>.mira-form__sections>.mira-form__panel:not([hidden])>:is(.mira-report-form,.local-ui-review-panel--tags))) {
+.mira-page--workspace>.mira-dialog__body:is(:has(>.mira-form__sections>:is(.mira-list--section,.mira-form--drop-section):not([hidden])),:has(>.mira-form__sections>.mira-form__panel:not([hidden])>:is(.mira-report-form,.mira-review--tags))) {
   box-sizing:border-box;
   height:100%;
   display:flex;
   flex-direction:column;
 }
-.mira-page--workspace>.mira-dialog__body:is(:has(>.mira-form__sections>:is(.mira-list--section,.mira-form--drop-section):not([hidden])),:has(>.mira-form__sections>.mira-form__panel:not([hidden])>:is(.mira-report-form,.local-ui-review-panel--tags)))>.mira-form__sections {
+.mira-page--workspace>.mira-dialog__body:is(:has(>.mira-form__sections>:is(.mira-list--section,.mira-form--drop-section):not([hidden])),:has(>.mira-form__sections>.mira-form__panel:not([hidden])>:is(.mira-report-form,.mira-review--tags)))>.mira-form__sections {
   flex:1 1 0;
   min-height:0;
   grid-template-rows:auto minmax(0,1fr);
 }
-.mira-page--workspace>.mira-dialog__body>.mira-form__sections>:is(.mira-list--section,.mira-form--drop-section,.mira-form__panel:has(>.mira-report-form,>.local-ui-review-panel--tags)):not([hidden]) {
+.mira-page--workspace>.mira-dialog__body>.mira-form__sections>:is(.mira-list--section,.mira-form--drop-section,.mira-form__panel:has(>.mira-report-form,>.mira-review--tags)):not([hidden]) {
   display:flex;
   flex-direction:column;
   min-height:0;
 }
-.mira-page--workspace>.mira-dialog__body>.mira-form__sections>:is(.mira-list--section,.mira-form--drop-section,.mira-form__panel:has(>.mira-report-form,>.local-ui-review-panel--tags)):not([hidden])>.mira-list {
+.mira-page--workspace>.mira-dialog__body>.mira-form__sections>:is(.mira-list--section,.mira-form--drop-section,.mira-form__panel:has(>.mira-report-form,>.mira-review--tags)):not([hidden])>.mira-list {
   flex:1 1 0;
   min-height:var(--mira-list-height-short);
   max-height:none;
@@ -376,24 +376,3 @@ details[open]>.mira-heading--disclosure>.mira-picker__chevron {
   --mira-send-hover:var(--mira-color-surface-emphasis);
   --mira-send-foreground:var(--mira-control-foreground);
 }
-
-/* Reserve the same first line even where no breadcrumb is present. */
-.mira-page,.mira-page--settings {--mira-pane-intro:14px}
-.mira-page__shell--reading>.mira-page__heading {
-  min-height:57px;
-  padding-block-start:var(--mira-pane-intro);
-}
-.mira-page__shell--reading:has(.mira-page__intro:not([hidden]))>.mira-page__heading {min-height:43px;padding-block-start:0}
-.mira-page__heading .mira-page__intro {
-  display:block;
-  font:var(--mira-type-caption);
-  min-height:var(--mira-pane-intro);
-}
-.mira-page__heading .mira-page__intro[hidden] {display:none}
-.mira-page__reading-passage--prompt {justify-items:end}
-.mira-page__reading-bubble {overflow-wrap:anywhere}
-.mira-page--light .mira-page__reading-bubble {background:var(--mira-reading-light)}
-.mira-page--dark .mira-page__reading-bubble {background:var(--mira-reading-dark)}
-.mira-page__shell--reading {row-gap:0}
-.mira-page__shell--reading>.mira-page__scroll {padding-inline-end:max(12px,var(--mira-scrollbar-content-gap));scrollbar-gutter:auto}
-.mira-page__shell--reading>.mira-page__footer {margin-inline:0}

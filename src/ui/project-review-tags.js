@@ -90,7 +90,7 @@ export async function showProjectTags({initialTag, host, signal, items, visitIte
     (wordFilter.length ? "Temporary search. Nothing is tagged unless you choose Apply tags." : "");
 
   const panel = document.createElement("section");
-  panel.className = "local-ui-model-panel mira-stack mira-stack--editor local-ui-review-panel local-ui-review-panel--tags";
+  panel.className = "local-ui-model-panel mira-stack mira-stack--editor local-ui-review-panel local-ui-review-panel--tags mira-review--tags";
   host.setAttribute("aria-label", "Tags");
 
   const {tagColumn,wordColumn} = buildTagFilters({signal,knownTags,tagFilter,wordFilter,change,
@@ -110,7 +110,7 @@ export async function showProjectTags({initialTag, host, signal, items, visitIte
   matchAllChoice.onchange = matchAnyChoice.onchange = () => { matchAll = matchAllChoice.checked; change(); };
   function radioLabel(input, text) { const label = document.createElement("label"); label.className = "mira-stack mira-stack--flow"; label.append(input, " " + text); return label; }
   const matchCaption = document.createElement("span"); matchCaption.textContent = "Match:";
-  const matchRow = document.createElement("div"); matchRow.className = "mira-stack mira-stack--flow local-ui-review-match";
+  const matchRow = document.createElement("div"); matchRow.className = "mira-stack mira-stack--flow local-ui-review-match mira-review__match";
   matchRow.append(matchCaption, radioLabel(matchAllChoice, "All"), radioLabel(matchAnyChoice, "Any"));
 
   const {includeLabel,enabled:includeNotes,syncInclude} = buildNotesFilter(()=>{
@@ -121,7 +121,7 @@ export async function showProjectTags({initialTag, host, signal, items, visitIte
   const total = buildStatus({tone:"muted", tag:"span", collapse:true});
   const selection = document.createElement("div"); selection.className = "mira-stack mira-stack--flow";
   selection.append(matchRow, total);
-  const controlsRow = document.createElement("div"); controlsRow.className = "mira-form-columns local-ui-review-tag-options";
+  const controlsRow = document.createElement("div"); controlsRow.className = "mira-form-columns local-ui-review-tag-options mira-review__options";
   controlsRow.append(selection, includeLabel);
 
   const report = buildButton("Build report", {type:null, variant:"primary"});
@@ -138,7 +138,7 @@ export async function showProjectTags({initialTag, host, signal, items, visitIte
 
   const message = buildStatus({collapse:true});
   const confirmHost = document.createElement("div"); confirmHost.className = "local-ui-review-confirm";
-  const list = buildList({scroll:"tall", dense:true, className:"local-ui-review-results"});
+  const list = buildList({scroll:"tall", dense:true, className:"local-ui-review-results mira-review__results"});
 
   panel.append(commandsRow, band, message, confirmHost, list);
   host.replaceChildren(panel);

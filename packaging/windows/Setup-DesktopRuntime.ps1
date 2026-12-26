@@ -273,24 +273,23 @@ $timer.Add_Tick({
             $form.Close()
             return
         }
-        $windowProcessId = 0
         $windowReceipt = Get-Content -LiteralPath $handoff.windowPath -Raw -ErrorAction SilentlyContinue
-        if ([int]::TryParse($windowReceipt, [ref]$windowProcessId) -and $windowProcessId -gt 0) {
-            # The receipt is a hint; only the live WSLg window may claim ready.
-            $window = $null
-            try { $window = Get-DesktopWslWindow } catch {}
-            if ($window -and $window.Id -eq $windowProcessId -and $window.MainWindowHandle -ne [IntPtr]::Zero) {
-                $timer.Stop()
-                $form.Close()
-                return
-            }
+        if (Test-SetupWindow $windowReceipt $handoff.process) {
+            $timer.Stop()
+            Save-SetupHandoff 'window_observed'
+            $form.Close()
+            return
         }
+        if ($windowReceipt -ceq 'unobserved') { $windowReceipt = $null }
         # Only the setup launcher returns 75, after the failed WSL child
         # has exited and the launch guard is released. Never replay setup.
         if (!$handoff.retried -and !$windowReceipt -and $handoff.process.HasExited -and $handoff.process.ExitCode -eq 75) {
             $handoff.retried = $true
+            Save-SetupHandoff 'launch_retry'
             $handoff.windowDeadline = [DateTime]::UtcNow.AddSeconds(180)
             try {
+                # A late-window marker belongs to the finished launcher only.
+                [IO.File]::Open($handoff.windowPath, 'Truncate', 'Write', 'None').Dispose()
                 $handoff.process = [Diagnostics.Process]::Start($handoff.process.StartInfo)
                 return
             } catch { } # Use the existing manual-launch recovery below.
@@ -298,9 +297,12 @@ $timer.Add_Tick({
         if ($handoff.process.HasExited -or ($handoff.windowDeadline -and [DateTime]::UtcNow -ge $handoff.windowDeadline)) {
             $timer.Stop()
             if ($handoff.process.HasExited -and $handoff.process.ExitCode -eq 0) {
+                Save-SetupHandoff 'launcher_completed'
                 $form.Close()
                 return
             }
+            if ($handoff.process.HasExited) { Save-SetupHandoff 'launcher_failed' }
+            else { Save-SetupHandoff 'window_timeout' }
             $progress.Visible = $false
             $title.Text = "$productName was installed"
             $status.Text = "The app window did not open. Try opening $productName from the Start menu."
@@ -329,6 +331,8 @@ $timer.Add_Tick({
         if ($LaunchWhenReady) {
             $status.Text = "Installation complete. Opening $productName..."
             $progress.Style = "Marquee"
+            $progressReport['desktop_shortcut'] = Update-SetupShortcut
+            Save-SetupHandoff 'launch_requested'
             $handoff.windowPath = [IO.Path]::GetTempFileName()
             $launchInfo = [Diagnostics.ProcessStartInfo]::new()
             $launchInfo.FileName = Join-Path $PSHOME "powershell.exe"
@@ -342,6 +346,7 @@ $timer.Add_Tick({
                 Release-SetupLock
                 $timer.Start()
             } catch {
+                Save-SetupHandoff 'launcher_not_started'
                 Release-SetupLock
                 $progress.Visible = $false
                 $title.Text = "$productName was installed"

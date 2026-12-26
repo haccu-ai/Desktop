@@ -245,3 +245,51 @@ function Start-SetupWorker {
     [void]$process.Start()
     $timer.Start()
 }
+
+# MSI owns both the shortcut and the user's choice. Update Explorer's view
+# after installation, without writing another link or changing desktop settings.
+function Update-SetupShortcut {
+    try {
+        $wanted = Test-DesktopShortcutRequested
+        if ($wanted -ne 1) { return 'not_requested' }
+        $desktop = [Environment]::GetFolderPath('Desktop')
+        if (!$desktop) { return 'unavailable' }
+        $link = Join-Path $desktop "$displayName.lnk"
+        if (![IO.File]::Exists($link)) { return 'missing' }
+        if (!('HaccuSetupShell' -as [type])) {
+            Add-Type -Name HaccuSetupShell -Namespace '' -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("shell32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode, ExactSpelling=true)]
+public static extern void SHChangeNotify(int change, uint flags, string item, System.IntPtr unused);
+'@
+        }
+        # SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT
+        [HaccuSetupShell]::SHChangeNotify(0x2000, 0x3005, $link, [IntPtr]::Zero)
+        return 'notified'
+    } catch { return 'unavailable' }
+}
+
+# The launcher stops watching after 30 seconds. Setup still owns its
+# bounded wait. A missing receipt must not hide a late, uniquely owned window.
+function Test-SetupWindow($Receipt, $Launcher) {
+    if (!$Receipt) { return $false }
+    $late = $Receipt -ceq 'unobserved'
+    if ($late -and $Launcher.HasExited) { return $false }
+    $windowProcessId = 0
+    if (!$late -and (![int]::TryParse($Receipt, [ref]$windowProcessId) -or $windowProcessId -le 0)) { return $false }
+    try {
+        $window = Get-DesktopWslWindow
+        return ($null -ne $window -and $window.MainWindowHandle -ne [IntPtr]::Zero -and
+            ($late -or $window.Id -eq $windowProcessId))
+    } catch { return $false }
+}
+
+function Save-SetupHandoff([string]$Stage) {
+    # Normal launches replace the launch report, not the setup timeline.
+    try {
+        $progressReport['handoff'] = $Stage
+        if ($handoff.process -and $handoff.process.HasExited) {
+            $progressReport['launch_exit'] = $handoff.process.ExitCode
+        } else { $progressReport.Remove('launch_exit') }
+        Write-DesktopCheckpoint $progressReport $stageLog $Stage -Final
+    } catch { Write-Verbose 'Handoff checkpoint unavailable' }
+}

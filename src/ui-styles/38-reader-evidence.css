@@ -1,15 +1,14 @@
 /* Evidence reader (#669): match footer, document-level notes, report preview. */
 
-.local-ui-reader-matchnav {display:flex;align-items:center;gap:var(--mira-gap-toolbar)}
-.local-ui-reader-matchnav [disabled] {opacity:.4}
+.mira-reader__matches {display:flex;align-items:center;gap:var(--mira-gap-toolbar)}
+.mira-reader__matches [disabled] {opacity:.4}
 
-.local-ui-reader-passage[data-reader-match] {border-inline-start:2px solid var(--mira-color-fine-rule);padding-inline-start:var(--mira-gap-toolbar)}
-.local-ui-reader-passage[data-reader-current] {border-inline-start-color:var(--mira-color-active-tab-outline)}
-.local-ui-reader-tagstrip[hidden],.local-ui-reader-actions [hidden] {display:none}
-.local-ui-reader-tagstrip .mira-annotation__tag-chip[data-matched] {outline:1px solid var(--mira-color-active-tab-outline)}
 
-.local-ui-reader-pane--evidence .mira-annotation__note-field {width:33%;min-width:min(14em,100%);resize:both}
-.local-ui-reader-docnotes {flex-direction:column;align-items:stretch;padding-block:var(--mira-gap-toolbar)}
-.local-ui-reader-actions {flex:none;justify-content:flex-end;flex-wrap:nowrap}
+.mira-reader__notes {flex-direction:column;align-items:stretch;padding-block:var(--mira-gap-toolbar)}
 
-.local-ui-reader-report {display:block;box-sizing:border-box;width:100%;height:100%;min-height:12em;resize:none}
+
+.mira-page__shell--reading>.mira-reader__open {
+  grid-row:3;
+  justify-self:end;
+  margin-block:var(--mira-gap-form-actions);
+}

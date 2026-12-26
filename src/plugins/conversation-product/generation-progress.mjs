@@ -8,9 +8,15 @@ export function publishGenerationProgress(aggregate, record, event, continuity) 
   try {
     let phase = "generating", tokens = 0, estimated = true;
     const now = performance.now();
-    let retry;
+    let retry, percent;
     if (aggregate.records && !aggregate.records.includes(record)) return;
-    if (event.type === "auto_retry_start") {
+    if (event.type === "prompt_progress") {
+      // llama's processed count already includes cached input. Never count this as output.
+      const { processed, total } = event.progress;
+      if (!Number.isSafeInteger(total) || total <= 0 || !Number.isSafeInteger(processed) || processed < 0 || processed > total) return;
+      phase = "prefill"; estimated = false;
+      percent = Math.floor(100 * processed / total);
+    } else if (event.type === "auto_retry_start") {
       const { attempt, maxAttempts } = event;
       if (!Number.isSafeInteger(attempt) || !Number.isSafeInteger(maxAttempts) || attempt < 1 || attempt > maxAttempts) return;
       phase = "retrying";
@@ -28,10 +34,11 @@ export function publishGenerationProgress(aggregate, record, event, continuity) 
     else if (event.type !== "compaction_end" && !(event.type === "agent_start" && aggregate.records?.length > 1)) return;
     if (!Number.isSafeInteger(tokens) || tokens < 0) return;
     const value = { v: 1, phase, tokens, estimated, ...retry };
+    if (phase === "prefill") value.percent = percent;
     if (aggregate.records?.length > 1 && record.persona) {
       value.speaker = record.persona.title; value.position = record.index + 1; value.total = aggregate.records.length;
     }
     continuity.append(sse.segment, new TextEncoder().encode(`data: ${JSON.stringify({ choices: [], mira_generation_progress: value })}\n\n`));
-    record.progressAt = now;
+    if (phase !== "prefill") record.progressAt = now;
   } catch { /* Optional progress cannot fail a conversation or replace its result. */ }
 }

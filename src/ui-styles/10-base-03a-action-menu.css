@@ -197,10 +197,10 @@
 }
 .mira-menubar__leading {
   display:flex;
-  flex:0 0 var(--mira-size-27);
+  flex:0 0 var(--mira-width-menubar-navigation);
   align-items:center;
 }
-.mira-menubar__navigation {inline-size:var(--mira-size-27)}
+.mira-menubar__navigation {inline-size:var(--mira-width-menubar-navigation)}
 .mira-menubar__history {
   order:1;
   margin-inline-start:var(--mira-gap-toolbar);

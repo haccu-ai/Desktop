@@ -20,14 +20,6 @@
   --mira-destination-color:var(--mira-share-system);
 }
 
-.local-ui-report-passages {
-  max-height:48vh;
-  overflow:auto;
-}
-.local-ui-report-passages p {
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
-}
 #local-ui-sidebar-projects {
   display:none;
 }

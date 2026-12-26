@@ -14,26 +14,7 @@ body.local-ui-reading .chat-screen {max-width:calc((100vw - var(--mira-content-l
 .local-ui-reader-body {min-height:0;overflow:auto;overflow-wrap:anywhere}
 .local-ui-reader-document p,.local-ui-reader-passage p {white-space:pre-wrap}
 .local-ui-reader-footer[hidden],.local-ui-reader-toolbar[hidden] {display:none}
-.local-ui-reader-shell>.local-ui-reader-open-link {
-  grid-row:3;
-  justify-self:end;
-  margin-block:var(--mira-gap-form-actions);
-}
 .local-ui-reader-body {grid-row:4}
-.local-ui-reader-tools {color:var(--mira-color-text-muted)}
-.local-ui-reader-tools.mira-annotation__pair {gap:0}
-.local-ui-reader-footer:has(.mira-toolbar) {
-  height:auto;
-  min-height:0;
-  max-height:40vh;
-  overflow:auto;
-  padding-inline-end:0;
-  padding-block-end:var(--mira-gap-form-actions);
-  flex-direction:column;
-  flex-wrap:nowrap;
-  align-items:stretch;
-  justify-content:flex-start;
-}
 .local-ui-reader-footer>.mira-toolbar {flex:none}
 .local-ui-reader-footer .local-ui-reader-matchnav {align-self:center}
 .local-ui-reader-footer .local-ui-reader-matchnav button svg {display:block}
@@ -45,3 +26,5 @@ body > .local-ui-reader-toggle {position:fixed;top:0;right:8px;z-index:var(--mir
 .local-ui-reader-document pre {white-space:pre-wrap;overflow-wrap:anywhere}
 .local-ui-reader-heading {grid-row:2;flex-wrap:nowrap;align-items:flex-start}
 .local-ui-reader-toolbar {grid-row:1}
+.mira-reader__tags[hidden],.local-ui-reader-actions [hidden] {display:none}
+.local-ui-reader-actions {flex:none;justify-content:flex-end;flex-wrap:nowrap}

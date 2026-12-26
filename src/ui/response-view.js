@@ -184,10 +184,10 @@ export function createResponseView({ ui, chatTabs, getActiveConversationId, cost
       status = buildStatus({tag:"div", className:"local-ui-response-pending"});
       status.classList.add(liveSpeaker ? "mira-status--speaker" : "mira-status--thinking");
       const line = document.createElement("div");
-      line.classList.add("mira-status--working");
+      line.classList.add("mira-status--working", "mira-status--delayed");
       const thinking = document.createElement("span");
-      thinking.className = "mira-pulse";
-      thinking.textContent = ui("reasoning.thinkingActive");
+      thinking.className = "mira-pulse mira-pulse--reply";
+      thinking.textContent = ui("reasoning.processingReply");
       line.append(thinking);
       const caption = document.createElement(liveSpeaker ? "strong" : "div");
       if (liveSpeaker) status.append(caption, line);
@@ -209,6 +209,19 @@ export function createResponseView({ ui, chatTabs, getActiveConversationId, cost
     if (!spinner) {
       spinner = document.createElement("span");
       spinner.className = "mira-spinner mira-spinner--sm local-ui-response-turn-spinner";
+      spinner.setAttribute("aria-hidden", "true");
+    }
+    const percent = generationProgress?.phase === "prefill" && !retryingSpeakers.size ? generationProgress.percent : null;
+    const measured = Number.isInteger(percent) && percent >= 0 && percent <= 100;
+    if (measured && spinner.getAttribute("aria-valuenow") !== String(percent)) {
+      spinner.removeAttribute("aria-hidden");
+      spinner.setAttribute("role", "progressbar");
+      spinner.setAttribute("aria-label", ui("reasoning.processingReply"));
+      spinner.setAttribute("aria-valuenow", String(percent));
+      spinner.classList.add("mira-spinner--measured");
+    } else if (!measured && spinner.hasAttribute("aria-valuenow")) {
+      spinner.classList.remove("mira-spinner--measured");
+      for (const attr of ["role", "aria-label", "aria-valuenow"]) spinner.removeAttribute(attr);
       spinner.setAttribute("aria-hidden", "true");
     }
     const host = toggle || line;

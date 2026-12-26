@@ -56,7 +56,7 @@
   width:100%;
   max-width:none;
 }
-:is([data-project-target="reports"],.local-ui-report-pane) .local-ui-report-passages,[data-project-target="add"] .local-ui-thread-manager-list {
+[data-project-target="add"] .local-ui-thread-manager-list {
   max-height:none;
 }
 

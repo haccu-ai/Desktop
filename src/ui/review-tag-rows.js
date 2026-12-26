@@ -6,7 +6,7 @@ import {noteLabel} from "./review-tag-groups.js";
 // env: {selected(id), toggle(id,on), peek(group), open(group), build(group), share(group)|undefined, stale(group), hover(group)}
 export function buildTagRow(group, env, registerCheck) {
   const row = buildListRow("review");
-  row.classList.add("local-ui-review-tag-row", "mira-card--level-1");
+  row.classList.add("local-ui-review-tag-row", "mira-row--tag-result", "mira-card--level-1");
 
   const check = buildChoice({flush: true});
   check.setAttribute("aria-label", "Select " + group.name);

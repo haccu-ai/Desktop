@@ -54,7 +54,7 @@ export function mountReaderPane(deps = {}) {
   status.className = "local-ui-reader-status mira-heading__meta";
   const openLink = styleActionButton(buildButton("Open"),"text");
   openLink.hidden = true;
-  openLink.classList.add("local-ui-reader-open-link");
+  openLink.classList.add("local-ui-reader-open-link", "mira-reader__open");
 
   toolbar.append(status);
   const scroll = document.createElement("div");
@@ -106,7 +106,7 @@ export function mountReaderPane(deps = {}) {
     state.settings = false;
     state.kind = kind; state.id = id; state.lastId = id;
     state.onScroll = onScroll || null;
-    host.classList.remove("local-ui-reader-pane--evidence");
+    host.classList.remove("local-ui-reader-pane--evidence", "mira-page--evidence");
     header.querySelector(".local-ui-reader-actions")?.remove();
     scroll.replaceChildren();
     footer.hidden = true; footer.replaceChildren();
@@ -143,6 +143,7 @@ export function mountReaderPane(deps = {}) {
     } = options;
     const session = beginSession("thread", record.id, restoreScrollTop, onScroll, options.signal);
     host.classList.toggle("local-ui-reader-pane--evidence", Boolean(evidence));
+    host.classList.toggle("mira-page--evidence", Boolean(evidence));
     title.textContent = record.name || "";
     void mountAnnotationPair({ id: JSON.stringify(["thread", String(record.id)]), kind: "thread", name: record.name || "", text: "" }, annotationSlot);
     status.textContent = "Read-only thread";
@@ -247,6 +248,7 @@ export function mountReaderPane(deps = {}) {
     const sourceItem = { id: sourceKey, kind: "source", name: source.name || "", text: "" };
     const documentLevel = Boolean(evidence) && !settings;
     host.classList.toggle("local-ui-reader-pane--evidence", documentLevel);
+    host.classList.toggle("mira-page--evidence", documentLevel);
     if (documentLevel) clearHeadingAnnotations();
     else void mountAnnotationPair(sourceItem, annotationSlot);
     status.textContent = "Reading document…";

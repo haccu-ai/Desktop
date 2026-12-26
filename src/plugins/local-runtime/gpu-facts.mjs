@@ -40,6 +40,10 @@ export async function readCycleADevices({ runFacts, signal } = {}) {
 }
 
 const isVulkan = device => /^Vulkan\d+$/.test(device.name);
+const direct3D = /^Microsoft Direct3D12 \((.*)\)$/;
+// #766: llama auto disables mmap on integrated Vulkan. Reading a Windows
+// model directly into Dozen's mapped GPU buffer can fail with EFAULT.
+export const needsMappedWeights = device => isVulkan(device) && device.type === 2 && direct3D.test(device.description);
 const isMetal = device => /^MTL\d+$/.test(device.name);
 // The arm64 Metal backend reports GPU (1) even though its memory is unified.
 export const sharesHostMemory = device => device.type === 2 || isMetal(device);
@@ -89,7 +93,7 @@ export async function readCycleADisplayLabels(devices, options = {}) {
   const labels = new Map();
   if (!Array.isArray(devices) || devices.length === 0) return labels;
   for (const device of devices) if (isMetal(device)) labels.set(device.id, device.description || device.name);
-  else if (isVulkan(device)) labels.set(device.id, device.description.replace(/^Microsoft Direct3D12 \((.*)\)$/, "$1") || device.name);
+  else if (isVulkan(device)) labels.set(device.id, device.description.replace(direct3D, "$1") || device.name);
   if (labels.size === devices.length) return labels;
   const rows = csv(await nvidiaQuery(queryGpu, options), 3).map(([index, , pci]) => ({ index: exactInteger(index), pci: normalizePci(pci) }));
   const pciCounts = new Map();

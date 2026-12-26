@@ -197,3 +197,7 @@ function Test-DesktopRuntimeInstallLocation {
     }
     return [pscustomobject]@{ status="pass"; failure_code=$null; detail="Installation location is usable"; root=$full; free_bytes=[int64]$drive.AvailableFreeSpace }
 }
+
+function Test-DesktopShortcutRequested {
+    return [Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\Software\LocalAIDesktopRuntime', 'DesktopShortcutInstalled', 0) -eq 1
+}

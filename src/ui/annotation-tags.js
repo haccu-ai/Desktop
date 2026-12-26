@@ -266,7 +266,7 @@ export function buildNotesFilter(change) {
   const includeChoice = buildChoice({flush:true});
   includeChoice.onchange = change;
   const includeLabel = document.createElement("label");
-  includeLabel.className = "mira-stack mira-stack--flow local-ui-review-include";
+  includeLabel.className = "mira-stack mira-stack--flow local-ui-review-include mira-review__include";
   includeLabel.append("Include notes", includeChoice);
   includeLabel.dataset.localUiTooltip = "Include notes and their tags in the search.";
   return {includeLabel, enabled: () => includeChoice.checked, syncInclude(items) {

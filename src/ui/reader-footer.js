@@ -15,7 +15,7 @@ function navButton(glyph, label, onClick) {
 // first / previous / n of n / next / last. The caller omits it for one hit.
 export function buildMatchNav(total, terms, go) {
   const nav = document.createElement("nav");
-  nav.className = "local-ui-reader-matchnav";
+  nav.className = "local-ui-reader-matchnav mira-reader__matches";
   nav.setAttribute("aria-label",terms.length ? "Matches for " + terms.join(", ") : "Matches");
   const position = document.createElement("span");
   position.className = "mira-heading__meta";

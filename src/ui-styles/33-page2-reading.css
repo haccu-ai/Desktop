@@ -1,0 +1,39 @@
+/* Reserve the same first line even where no breadcrumb is present. */
+.mira-page,.mira-page--settings {--mira-pane-intro:14px}
+.mira-page__shell--reading>.mira-page__heading {
+  min-height:57px;
+  padding-block-start:var(--mira-pane-intro);
+}
+.mira-page__shell--reading:has(.mira-page__intro:not([hidden]))>.mira-page__heading {min-height:43px;padding-block-start:0}
+.mira-page__heading .mira-page__intro {
+  display:block;
+  font:var(--mira-type-caption);
+  min-height:var(--mira-pane-intro);
+}
+.mira-page__heading .mira-page__intro[hidden] {display:none}
+.mira-page__reading-passage--prompt {justify-items:end}
+.mira-page__reading-bubble {overflow-wrap:anywhere}
+.mira-page--light .mira-page__reading-bubble {background:var(--mira-reading-light)}
+.mira-page--dark .mira-page__reading-bubble {background:var(--mira-reading-dark)}
+.mira-page__shell--reading {row-gap:0}
+.mira-page__shell--reading>.mira-page__scroll {padding-inline-end:max(12px,var(--mira-scrollbar-content-gap));scrollbar-gutter:auto}
+.mira-page__shell--reading>.mira-page__footer {margin-inline:0}
+
+.mira-page__reading-passage[data-reader-match] {border-inline-start:2px solid var(--mira-color-fine-rule);padding-inline-start:var(--mira-gap-toolbar)}
+
+.mira-page__reading-passage[data-reader-current] {border-inline-start-color:var(--mira-color-active-tab-outline)}
+
+.mira-page__reading-tools {color:var(--mira-color-text-muted)}
+
+.mira-page--reader .mira-page__footer:has(.mira-toolbar) {
+  height:auto;
+  min-height:0;
+  max-height:40vh;
+  overflow:auto;
+  padding-inline-end:0;
+  padding-block-end:var(--mira-gap-form-actions);
+  flex-direction:column;
+  flex-wrap:nowrap;
+  align-items:stretch;
+  justify-content:flex-start;
+}

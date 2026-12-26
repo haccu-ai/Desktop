@@ -4,6 +4,7 @@ export const textFieldClass = "mira-field";
 const fieldStyles = {
   standard: textFieldClass,
   framed: "mira-field mira-field--framed",
+  report: "mira-field mira-field--framed mira-field--report",
   resizable: "mira-field mira-field--framed mira-field--resizable",
   tagEntry: "mira-field mira-field--tag-entry",
   areaSearch: "mira-field--embedded",

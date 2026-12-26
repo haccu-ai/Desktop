@@ -1,5 +1,6 @@
 /* Status indications, selection marks and the modal backdrop. */
 :root {
+  --mira-width-menubar-navigation:var(--mira-size-27);
   --mira-inset-disclosure:var(--mira-size-2);
   --mira-offset-chip-label:var(--mira-size-1);
   --mira-height-choice-dash:var(--mira-size-2);
@@ -84,4 +85,11 @@
   --mira-reply-subheading-margin:var(--mira-space-12) 0 var(--mira-space-5);
   --mira-switch-on:var(--mira-colour-111);
   --mira-switch-ink:var(--mira-colour-eee);
+}
+
+/* Measured progress replaces both perpetual reply pulses, particularly
+   important when software compositing shares cores with local inference. */
+:root { --mira-reply-pulse:local-ui-provider-connection-pulse; }
+@supports (opacity: attr(aria-valuenow type(<number>), 0)) {
+  :root:has(.mira-spinner--measured) { --mira-reply-pulse:none; }
 }

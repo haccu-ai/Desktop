@@ -341,3 +341,10 @@
   min-width:0;
   max-width:100%;
 }
+
+.mira-choice--checkbox:indeterminate::before {
+  height:var(--mira-height-choice-dash);
+  border:0;
+  background:currentColor;
+  transform:none;
+}

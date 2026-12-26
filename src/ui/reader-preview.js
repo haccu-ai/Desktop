@@ -13,7 +13,7 @@ export function openReportPreview({title = "Report preview", text = "", onEdit, 
   const session = openReaderContent({
     id:"report-preview", title, signal,
     build({scroll, actions, status}) {
-      field = buildTextField({variant:"framed",multiline:true,label:"Report text"});
+      field = buildTextField({variant:"report",multiline:true,label:"Report text"});
       field.classList.add("local-ui-reader-report");
       field.value = state.text;
       const undo = styleActionButton(buildButton("Undo changes"),"text");
@@ -48,7 +48,7 @@ export function openArchivedReport({text,pending},signal) {
     build({scroll}) {
       for (const [label,value] of [["Saved report",text],["Draft",pending]]) {
         if (typeof value !== "string") continue;
-        const field=buildTextField({variant:"framed",multiline:true,label});
+        const field=buildTextField({variant:"report",multiline:true,label});
         field.readOnly=true;
         field.value=value;
         field.classList.add("local-ui-reader-report");

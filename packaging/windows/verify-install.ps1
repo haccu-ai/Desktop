@@ -77,7 +77,7 @@ $startMenuShortcut = Test-Path -LiteralPath (Join-Path $env:APPDATA "Microsoft\W
 $desktopShortcut = Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath("Desktop")) "$displayName.lnk")
 $dataRemovalShortcut = Test-Path -LiteralPath (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$displayName\$removeDataShortcutName.lnk")
 
-$desktopRequested = (Get-ItemPropertyValue -LiteralPath "HKCU:\Software\LocalAIDesktopRuntime" -Name DesktopShortcutInstalled -ErrorAction SilentlyContinue) -eq 1
+$desktopRequested = Test-DesktopShortcutRequested
 if (-not $startMenuShortcut -or ($desktopRequested -and -not $desktopShortcut) -or -not $dataRemovalShortcut) { throw "One or more Windows shortcuts are missing" }
 if ($null -ne $installationState -and -not $linuxPackageCurrent) { throw "The retained Linux application has not been updated to the packaged release" }
 

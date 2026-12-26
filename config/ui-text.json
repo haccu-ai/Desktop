@@ -43,6 +43,7 @@
     "maximum": "Maximum",
     "checking": "Checking…",
     "thinking": "Thinking",
+    "processingReply": "Processing reply",
     "thinkingActive": "Thinking…"
   },
   "preferences": {

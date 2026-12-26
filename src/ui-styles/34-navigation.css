@@ -216,7 +216,7 @@
   vertical-align:baseline;
 }
 @media (prefers-reduced-motion:no-preference) {
-  .mira-nav-row--running::before { animation:local-ui-provider-connection-pulse 1.4s ease-in-out infinite; }
+  .mira-nav-row--running::before { animation:var(--mira-reply-pulse) 1.4s ease-in-out infinite; }
 }
 .mira-nav-section {
   width:100%;

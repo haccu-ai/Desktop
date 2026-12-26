@@ -126,3 +126,7 @@
 .mira-status:has(> small.mira-status__help) {
   font:var(--mira-type-body);
 }
+.mira-status--delayed {
+  animation:mira-status-reveal 0s .35s backwards;
+}
+@keyframes mira-status-reveal { from { visibility:hidden; } to { visibility:visible; } }

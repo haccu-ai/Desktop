@@ -311,7 +311,7 @@ try {
     if ($display.exit_code -ne 0) { throw "wsl_gui_unavailable: WSL graphical applications are unavailable" }
     $launchStartedUtc = [DateTime]::UtcNow.AddSeconds(-2)
     # Read only the current user's app preference. Missing key follows Windows' light default.
-    $appsLight = Get-ItemPropertyValue -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction SilentlyContinue
+    $appsLight = [Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 'AppsUseLightTheme', $null)
     if ($storageChecked) { Write-DesktopCheckpoint $result $LaunchLogPath 'linux_process' }
     $linuxProcess = Start-DesktopLinuxApplication @(
         "MIRA_WINDOWS_DARK=$(if ($null -ne $appsLight -and $appsLight -eq 0) { '1' } else { '0' })",
@@ -362,7 +362,19 @@ try {
     $result.status = "pass"
     $result.detail = if ($null -ne $windowProcess) { "Application window is open" } else { "Application is running" }
     Write-LaunchResult
-    if ($SetupWindowPath -and $null -ne $windowProcess) { [IO.File]::WriteAllText($SetupWindowPath, [string]$windowProcess.Id) }
+    if ($SetupWindowPath) {
+        # No window yet is not failure. Only after successful startup checks may
+        # setup continue looking for a late WSLg window within its own deadline.
+        $receipt = if ($windowProcess) { [string]$windowProcess.Id } else { 'unobserved' }
+        try {
+            # Setup may have closed. Never recreate a discarded receipt.
+            $file = [IO.File]::Open($SetupWindowPath, 'Truncate', 'Write', 'Read')
+            try {
+                $bytes = [Text.Encoding]::ASCII.GetBytes($receipt)
+                $file.Write($bytes, 0, $bytes.Length)
+            } finally { $file.Dispose() }
+        } catch { Write-Verbose 'Setup window receipt unavailable' }
+    }
 
     if (-not $reconnectOnly) {
         while (!$linuxProcess.WaitForExit(500)) { Sync-DesktopLaunchFailure $script:launchTrace $result $LaunchLogPath }

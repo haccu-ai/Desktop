@@ -119,4 +119,12 @@
   order:-1;
   margin-inline-start:0;
 }
-.local-ui-reader-pane .mira-annotation__tag-zone { width:min(320px,100%); }
+.mira-page--reader .mira-annotation__tag-zone { width:min(320px,100%); }
+
+.mira-annotation__tag-chip > span:first-child { position:relative; inset-block-start:var(--mira-offset-chip-label); }
+
+.mira-reader__tags .mira-annotation__tag-chip[data-matched] {outline:1px solid var(--mira-color-active-tab-outline)}
+
+.mira-page--evidence .mira-annotation__note-field {width:33%;min-width:min(14em,100%);resize:both}
+
+.mira-page__reading-tools.mira-annotation__pair {gap:0}

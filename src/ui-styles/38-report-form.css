@@ -1,4 +1,3 @@
-.local-ui-report-pane:has(>.mira-report-form) {height:100%}
 .mira-report-form {
   display:flex;
   flex-direction:column;
@@ -23,17 +22,15 @@
 .mira-report-form__options {position:relative;align-items:start}
 .mira-report-form__perspectives {grid-column:1 / -1;grid-row:1}
 .mira-report-form__perspectives>summary {max-inline-size:calc((100% - var(--mira-gap-section-actions)) / 2)}
-.mira-report-form__perspectives>.mira-list {margin-block-start:var(--mira-gap-toolbar)}
-.mira-report-form__notes {gap:var(--mira-gap-toolbar);grid-column:2;grid-row:1;position:relative;z-index:1;justify-self:start}
+.mira-report-form__notes {gap:var(--mira-gap-toolbar);grid-column:2;grid-row:1;position:relative;z-index:var(--mira-z-raised);justify-self:start}
 .mira-report-form__master-slot {
   grid-column:2;
   grid-row:1;
   position:relative;
-  z-index:1;
+  z-index:var(--mira-z-raised);
   justify-self:end;
 }
 .mira-report-form__perspectives:not([open])~.mira-report-form__master-slot {visibility:hidden}
-.mira-report-form__materials>.mira-list {margin-block-start:var(--mira-gap-toolbar)}
 .mira-report-form__group {display:flex;flex-direction:column;gap:var(--mira-gap-row-stack)}
 .mira-report-form__group+.mira-report-form__group {margin-block-start:var(--mira-gap-toolbar)}
 .mira-row--columns.mira-report-form__passage {

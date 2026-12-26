@@ -62,14 +62,17 @@
           failure.message.length <= 1200 && typeof failure.target === "string" && (failure.personaId === null || typeof failure.personaId === "string")) onProviderFailure?.(failure);
       const progress = value?.mira_generation_progress;
       const retry = progress?.phase === "retrying";
+      const prefill = progress?.phase === "prefill";
+      const validPrefill = !prefill || (Number.isInteger(progress.percent) && progress.percent >= 0 && progress.percent <= 100 &&
+          progress.tokens === 0 && progress.estimated === false);
       const validAttempt = !retry || (Number.isSafeInteger(progress.attempt) && Number.isSafeInteger(progress.maxAttempts) &&
         progress.attempt >= 1 && progress.attempt <= progress.maxAttempts);
-      const keys = object(progress) ? Object.keys(progress).filter(k => !retry || (k !== "attempt" && k !== "maxAttempts")).sort().join(",") : "";
-      if (!terminalSeen && Array.isArray(value?.choices) && value.choices.length === 0 && object(progress) && validAttempt
+      const keys = object(progress) ? Object.keys(progress).filter(k => prefill ? k !== "percent" : !retry || (k !== "attempt" && k !== "maxAttempts")).sort().join(",") : "";
+      if (!terminalSeen && Array.isArray(value?.choices) && value.choices.length === 0 && object(progress) && validPrefill && validAttempt
           && (keys === 'estimated,phase,tokens,v' ||
             keys === 'estimated,phase,position,speaker,tokens,total,v' && typeof progress.speaker === 'string' && progress.speaker.length <= 160 && Number.isInteger(progress.position) && Number.isInteger(progress.total) && progress.position >= 1 && progress.position <= progress.total && progress.total <= 16) && progress.v === 1
           && Number.isSafeInteger(progress.tokens) && progress.tokens >= 0 && typeof progress.estimated === 'boolean'
-          && ['generating', 'compacting', 'retrying', 'retry-ended'].includes(progress.phase)) {
+          && ['prefill', 'generating', 'compacting', 'retrying', 'retry-ended'].includes(progress.phase)) {
         try { onProgress?.(progress); } catch { /* Presentation cannot change tool validation. */ }
       }
       if (!Array.isArray(value?.choices) || !value.choices.length) return;

@@ -1,3 +1,4 @@
+import { needsMappedWeights } from "./gpu-facts.mjs";
 import { duringStartupLoad } from "./startup-readahead.mjs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -28,6 +29,8 @@ export function candidatePresetFields({ candidate, aliasHandle }) {
   const args = candidate?.fitArgs;
   if (!/^mira-local-[a-f0-9]{24}$/.test(candidate?.routerId || "") || !Array.isArray(args) || args[0] !== "--ctx-size" || args[1] !== String(candidate.context) || args[2] !== "--n-gpu-layers" || !/^(?:-1|0|[1-9][0-9]*)$/.test(args[3] || "") || !Array.isArray(candidate.deviceNames)) fail("PHASE3_CYCLE_B_PRESET_INVALID");
   const fields = [["model", aliasHandle?.modelPath], ["ctx-size", args[1]], ["n-gpu-layers", args[3]], ["device", candidate.deviceNames.length ? candidate.deviceNames.join(",") : "none"], ["fit", "false"], ["cache-type-k", "q8_0"], ["cache-type-v", "q8_0"]];
+  if (candidate.recovery?.devices.some(device => candidate.devices.includes(device.id) && needsMappedWeights(device)))
+    fields.push(["load-mode", "mmap"]);
   if (aliasHandle.projectorPath) fields.push(["mmproj", aliasHandle.projectorPath]);
   let index = 4;
   for (const [flag, key] of [["--tensor-split", "tensor-split"], ["--override-tensor", "override-tensor"]]) if (args[index] === flag) { fields.push([key, args[index + 1]]); index += 2; }
@@ -88,7 +91,7 @@ export function assertCandidateCatalogue({ rows, candidate, aliasHandle, require
   }
   const allowed = new Set(candidatePresetFields({ candidate, aliasHandle }).map(([key]) => `--${key}`));
   for (const flag of ["--tensor-split", "--override-tensor", "--parallel", "--batch-size", "--ubatch-size", "--flash-attn", "--split-mode", "--main-gpu"]) if (!candidate.fitArgs.includes(flag) && args.includes(flag)) fail("PHASE3_CYCLE_B_CATALOGUE_MISMATCH");
-  for (const arg of args) if ((arg.startsWith("--spec-") || arg === "--mmproj") && !allowed.has(arg)) fail("PHASE3_CYCLE_B_CATALOGUE_MISMATCH");
+  for (const arg of args) if ((arg.startsWith("--spec-") || arg === "--mmproj" || arg === "--load-mode") && !allowed.has(arg)) fail("PHASE3_CYCLE_B_CATALOGUE_MISMATCH");
   if (requireLoaded && (!["loaded", "sleeping"].includes(row.status.value) || row.meta?.n_ctx !== candidate.context)) fail("PHASE3_CYCLE_B_CONTEXT_MISMATCH");
   return row;
 }

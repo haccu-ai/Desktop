@@ -579,6 +579,7 @@ Export-ModuleMember -Function `
     Write-DesktopRuntimeOwnershipMarker, `
     Import-DesktopRuntimeDistribution, `
     Install-DesktopRuntimePackage, `
+    Test-DesktopShortcutRequested, `
     Get-DesktopWslWindow
 
 . (Join-Path $PSScriptRoot "DesktopRuntimeMaintenance.ps1")

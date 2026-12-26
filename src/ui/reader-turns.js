@@ -24,7 +24,7 @@ export function copyButton(passage) {
 // from either editor repaints the strip without reopening the reader.
 function tagStrip(passage, terms, signal) {
   const strip = document.createElement("div");
-  strip.className = "mira-stack mira-stack--flow local-ui-reader-tagstrip";
+  strip.className = "mira-stack mira-stack--flow local-ui-reader-tagstrip mira-reader__tags";
   strip.setAttribute("aria-label","Tags");
   const paint = tags => {
     const matched = matchedTags(tags,terms);
@@ -58,7 +58,7 @@ export function decoratePassage(article, passage, {hit, terms, signal}) {
 // One document-level Tags/Note pair for a source; every note match shares it.
 export function documentAnnotations(item, matches, mount) {
   const wrap = document.createElement("section");
-  wrap.className = "mira-stack mira-stack--flow local-ui-reader-docnotes";
+  wrap.className = "mira-stack mira-stack--flow local-ui-reader-docnotes mira-reader__notes";
   const slot = document.createElement("div");
   slot.className = "mira-annotation__pair local-ui-reader-docnotes-pair";
   wrap.append(slot);

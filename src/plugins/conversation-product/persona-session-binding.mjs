@@ -1,3 +1,4 @@
+import { publishGenerationProgress } from "./generation-progress.mjs";
 import { handleSessionEvent } from "./session-events.mjs";
 import { promptExtensionFactory } from "./prompt.mjs";
 import { createToolExtension } from "./tool-extension.mjs";
@@ -23,6 +24,10 @@ export function createPersonaSessionBinder({ incarnation, createProductSession, 
     const conversation = Object.freeze({
       operationAccess: context.operationAccess, requestContext,
       extensionFactory: promptExtensionFactory(context.operationAccess),
+      onPromptProgress(operation, progress) {
+        if (operation !== context.record.operation || context.record.route.target.kind !== "local") return;
+        publishGenerationProgress(context.aggregate, context.record, { type: "prompt_progress", progress }, continuity);
+      },
       onSessionEvent: (event) => handleSessionEvent(context, event, { contextPolicy: miracle.contextPolicy, continuity, handoff }),
       onExtensionError: (error) => { try { context.record.operation?.markCleanupDebt(error); } catch { /* retained */ } },
       // R03-O: fence the exact operation, invoke the public product-session
