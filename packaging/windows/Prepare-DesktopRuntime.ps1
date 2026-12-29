@@ -218,12 +218,25 @@ exit 1
 }
 
 # A refused root must not even receive a failure log.
-Import-Module -Name $modulePath -Force
-$operation = Enter-DesktopRuntimeOperation Prepare
+$operation = $null
+$phase = 'prepare_module'
 try {
+    Import-Module -Name $modulePath -Force
+    $phase = 'prepare_lock'
+    $operation = Enter-DesktopRuntimeOperation Prepare
+    $phase = 'prepare_storage'
     $InstallationRoot = Get-DesktopRuntimeStorageRoot $InstallationRoot
+    $phase = 'prepare_reports'
     Initialize-DesktopReports $InstallationRoot
+    $phase = 'prepare_worker'
     Invoke-GuardedPrepare
+} catch {
+    if ($env:HACCU_SETUP_WORKER_ID -notmatch '^[a-f0-9]{32}$') { throw }
+    $code = Write-DesktopSetupFault $_ $phase
+    if ($phase -eq 'prepare_storage' -and $code -in 'windows_runtime_storage_unsafe','windows_setup_first_receipt_incomplete') { exit 4 }
+    if ($phase -eq 'prepare_lock' -and $code -eq 'windows_application_running') { exit 5 }
+    if ($phase -ne 'prepare_worker') { exit 6 }
+    exit 1
 } finally {
-    Exit-DesktopRuntimeOperation $operation
+    if ($operation) { Exit-DesktopRuntimeOperation $operation }
 }

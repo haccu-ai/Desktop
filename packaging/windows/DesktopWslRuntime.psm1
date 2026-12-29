@@ -457,6 +457,80 @@ function Test-DesktopRuntimeRootfsFile {
     return [pscustomobject]@{ status="pass"; failure_code=$null; detail="Root filesystem is verified"; sha256=$hash; bytes=[int64]$file.Length }
 }
 
+# Windows PowerShell 5.1 has no built-in retry for a manually streamed
+# response. Only retry the request/read, never local writes or integrity checks.
+function Receive-DesktopRootfs($configuration, $partial, $ProgressPath) {
+    $expected = [long]$configuration.rootfs.bytes
+    $origin = [uri]$configuration.rootfs.url
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        $offset = 0L
+        if (Test-Path -LiteralPath $partial) {
+            $prior = Get-Item -LiteralPath $partial -Force -ErrorAction Stop
+            if ($prior.PSIsContainer -or $prior.LinkType -or ($prior.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Unsafe partial file' }
+            $offset = $prior.Length
+            if ($offset -eq $expected -and (Test-DesktopRuntimeRootfsFile $partial).status -eq 'pass') { return }
+            if (!$offset -or $offset -ge $expected) { [IO.File]::Delete($partial); $offset = 0L }
+        }
+        $network = $false
+        try {
+            $request = [Net.WebRequest]::Create($configuration.rootfs.url)
+            $request.Timeout = $request.ReadWriteTimeout = 120000
+            if ($offset) {
+                $request.AddRange([long]$offset)
+                [IO.File]::WriteAllText($ProgressPath,"downloadingUbuntu|$offset|")
+            }
+            $network = $true
+            $response = $request.GetResponse()
+            $network = $false
+            try {
+                if ($response.ResponseUri.GetLeftPart([UriPartial]::Authority) -ne $origin.GetLeftPart([UriPartial]::Authority)) { throw 'Unexpected Ubuntu download origin' }
+                if ([int]$response.StatusCode -eq 206) {
+                    if (!$offset -or $response.Headers['Content-Range'] -ne "bytes $offset-$($expected-1)/$expected") { throw 'Unexpected Ubuntu download range' }
+                } elseif ([int]$response.StatusCode -eq 200) {
+                    # Server ignored Range: never append the whole file to a prefix.
+                    if ($offset) { [IO.File]::Delete($partial); $offset = 0L }
+                } else { throw 'Unexpected Ubuntu download status' }
+                if ($response.ContentLength -ge 0 -and $response.ContentLength -ne ($expected - $offset)) { throw "Unexpected Ubuntu download length" }
+                $stream = $response.GetResponseStream()
+                $mode = if ($offset) { 'Append' } else { 'CreateNew' }
+                $file = [IO.File]::Open($partial, $mode, "Write", "None")
+                try {
+                    if ($file.Position -ne $offset) { throw 'Ubuntu partial file changed' }
+                    $buffer = [byte[]]::new(131072)
+                    $pulse = [Diagnostics.Stopwatch]::StartNew()
+                    while ($true) {
+                        $network = $true
+                        $count = $stream.Read($buffer,0,$buffer.Length)
+                        if (!$count -and $file.Position -lt $expected) { throw [IO.EndOfStreamException]::new('Ubuntu transfer interrupted') }
+                        $network = $false
+                        if (!$count) { break }
+                        if ($file.Position + $count -gt $expected) { throw "Ubuntu download exceeds pinned size" }
+                        $file.Write($buffer,0,$count)
+                        if ($pulse.ElapsedMilliseconds -ge 500 -or $file.Position -eq $expected) {
+                            [IO.File]::WriteAllText($ProgressPath,"downloadingUbuntu|$($file.Position)|")
+                            $pulse.Restart()
+                        }
+                    }
+                } finally { $file.Dispose() }
+            } finally { $response.Dispose() }
+            return
+        } catch {
+            if (!$network) { throw }
+            $reason = $_.Exception
+            while ($reason.InnerException -and $reason -isnot [Net.WebException]) { $reason = $reason.InnerException }
+            if ($reason -is [Net.WebException]) {
+                if ($reason.Status -eq 'ProtocolError' -and $reason.Response) {
+                    try { $status = [int]$reason.Response.StatusCode } finally { $reason.Response.Dispose() }
+                    if ($status -notin 408,429,500,502,503,504) { throw }
+                } elseif ($reason.Status -notin 'Timeout','ConnectionClosed','ConnectFailure','ReceiveFailure','KeepAliveFailure','NameResolutionFailure','SendFailure') { throw }
+            } elseif ($reason -isnot [IO.IOException] -and $reason -isnot [Net.Sockets.SocketException] -and $reason -isnot [TimeoutException]) { throw }
+            if ($attempt -eq 3) { throw "wsl_rootfs_transport_failed: $($_.Exception.Message)" }
+
+            Start-Sleep -Seconds $attempt
+        }
+    }
+}
+
 function Get-DesktopRuntimeRootfs {
     param([Parameter(Mandatory = $true)][string]$CacheDirectory, [string]$ProgressPath = "")
 
@@ -467,34 +541,13 @@ function Get-DesktopRuntimeRootfs {
     $verified=Test-DesktopRuntimeRootfsFile $target
     if ($verified.status -eq "pass") { return [pscustomobject]@{ status="pass"; path=$target; downloaded=$false; verification=$verified } }
     $partial="$target.partial"
-    Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
+    if (!$ProgressPath) { Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue }
     try {
         if ($ProgressPath) {
             # A setup transfer must die with its worker. A persistent BITS job can
             # leave unowned BIT*.tmp siblings which the storage guard rightly rejects.
             [IO.File]::WriteAllText($ProgressPath,"downloadingUbuntu")
-            $request = [Net.WebRequest]::Create($configuration.rootfs.url)
-            $request.Timeout = $request.ReadWriteTimeout = 120000
-            $response = $request.GetResponse()
-            try {
-                $expected = [long]$configuration.rootfs.bytes
-                if ($response.ResponseUri.Scheme -ne "https") { throw "Insecure Ubuntu redirect" }
-                if ($response.ContentLength -ge 0 -and $response.ContentLength -ne $expected) { throw "Unexpected Ubuntu download length" }
-                $stream = $response.GetResponseStream()
-                $file = [IO.File]::Open($partial, "CreateNew", "Write", "None")
-                try {
-                    $buffer = [byte[]]::new(131072)
-                    $pulse = [Diagnostics.Stopwatch]::StartNew()
-                    while (($count = $stream.Read($buffer,0,$buffer.Length)) -gt 0) {
-                        if ($file.Position + $count -gt $expected) { throw "Ubuntu download exceeds pinned size" }
-                        $file.Write($buffer,0,$count)
-                        if ($pulse.ElapsedMilliseconds -ge 500 -or $file.Position -eq $expected) {
-                            [IO.File]::WriteAllText($ProgressPath,"downloadingUbuntu|$($file.Position)|")
-                            $pulse.Restart()
-                        }
-                    }
-                } finally { $file.Dispose() }
-            } finally { $response.Dispose() }
+            Receive-DesktopRootfs $configuration $partial $ProgressPath
             [IO.File]::WriteAllText($ProgressPath,"verifyingUbuntu")
         } elseif (Get-Command Start-BitsTransfer -ErrorAction SilentlyContinue) {
             Start-BitsTransfer -Source $configuration.rootfs.url -Destination $partial -ErrorAction Stop
@@ -507,8 +560,11 @@ function Get-DesktopRuntimeRootfs {
         Move-Item -LiteralPath $partial -Destination $target -Force
         return [pscustomobject]@{ status="pass"; path=$target; downloaded=$true; verification=$partialVerification }
     } catch {
-        Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
-        return [pscustomobject]@{ status="fail"; failure_code="wsl_rootfs_download_failed"; detail=(Protect-DesktopRuntimeLogText $_.Exception.Message) }
+        $code = if ($_.Exception.Message.StartsWith('wsl_rootfs_transport_failed:')) { 'wsl_rootfs_transport_failed' } else { 'wsl_rootfs_download_failed' }
+        if ($code -ne 'wsl_rootfs_transport_failed' -and [IO.File]::Exists($partial)) {
+            Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
+        }
+        return [pscustomobject]@{ status="fail"; failure_code=$code; detail=(Protect-DesktopRuntimeLogText $_.Exception.Message) }
     }
 }
 

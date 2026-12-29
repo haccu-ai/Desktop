@@ -6,7 +6,7 @@ function Test-SetupFileBusy($Failure) {
 }
 
 function Initialize-SetupStorage {
-    param([string]$InstallationRoot)
+    param([string]$InstallationRoot, [switch]$WithReports)
     foreach ($delay in 0,150,350,750,1500) {
         if ($delay) { Start-Sleep -Milliseconds $delay }
         try {
@@ -18,6 +18,7 @@ function Initialize-SetupStorage {
             }
             $current = Get-RecoveryProduct -Current
             $record = Start-RecoveryRecord
+            if ($WithReports) { Initialize-DesktopReports $InstallationRoot }
             return @{ root=$InstallationRoot; product=$current; attempt=$record }
         } catch {
             if ($delay -eq 1500 -or !(Test-SetupFileBusy $_)) { throw }
@@ -228,6 +229,26 @@ function Release-SetupLock {
         Exit-DesktopRuntimeOperation $setupLock.held
         $setupLock.held = $null
     }
+}
+
+# Require a matching terminal report. Never display or reuse an old worker's
+# outcome. Record only the rejection category, not untrusted report contents.
+function Read-SetupWorkerReport($Path, $Worker, $Expected, $Timeline) {
+    $reason = 'missing'
+    try {
+        if ([IO.File]::Exists($Path)) {
+            $reason = 'unreadable'
+            $report = Get-Content -LiteralPath $Path -Encoding UTF8 -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+            $reason = 'worker_mismatch'
+            if ($report -and $report.PSObject.Properties['worker_id'] -and
+                $report.worker_id -is [string] -and $report.worker_id -eq $Worker) {
+                $reason = 'exit_mismatch'
+                if ($Expected -and $report.PSObject.Properties['status'] -and
+                    $report.status -is [string] -and $report.status -eq $Expected) { return $report }
+            }
+        }
+    } catch { $reason = 'unreadable' }
+    $Timeline['report_rejection'] = $reason
 }
 
 # Each retry owns a fresh progress channel and timeline, even after a killed worker.

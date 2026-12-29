@@ -25,15 +25,19 @@ Import-Module (Join-Path $PSScriptRoot "DesktopWslRuntime.psm1") -Force
 try { $setupLock = @{ held = Enter-DesktopRuntimeOperation Setup } }
 catch { if ($_.Exception.Message -eq 'windows_application_running') { exit }; throw }
 try {
-    $storage = Initialize-SetupStorage -InstallationRoot $InstallationRoot
+    $storage = Initialize-SetupStorage -InstallationRoot $InstallationRoot -WithReports
     $InstallationRoot = $storage.root
-    Initialize-DesktopReports $InstallationRoot
     $stageLog = Join-Path $InstallationRoot 'logs\windows-setup-stages.json'
     $setupProduct = $storage.product
     $attempt = $storage.attempt
 } catch {
+    $failure = $_
     Release-SetupLock
-    [void][Windows.Forms.MessageBox]::Show((Format-DesktopRuntimeUiCopy 'windowsData.ownershipFailure'), $displayName)
+    $code = Write-DesktopSetupFault $failure 'setup_initialization'
+    $copy = if ($code -in 'windows_runtime_storage_unsafe','windows_setup_first_receipt_incomplete') {
+        'windowsData.ownershipFailure'
+    } else { 'windowsSetup.componentFailed' }
+    [void][Windows.Forms.MessageBox]::Show((Format-DesktopRuntimeUiCopy $copy), $displayName)
     exit 1
 }
 
@@ -45,7 +49,7 @@ function Get-SetupCopy {
 function Get-SetupFailureText($Report) {
     if ($Report) {
         if ($Report.failure_code -eq 'windows_prerequisite_elevation_cancelled') { return Get-SetupCopy 'windowsSetup.permissionNeeded' }
-        if ($Report.failure_code -eq 'windows_dependency_download_failed') { return Get-SetupCopy 'windowsSetup.downloadFailed' }
+        if ($Report.failure_code -in 'windows_dependency_download_failed','wsl_rootfs_transport_failed') { return Get-SetupCopy 'windowsSetup.downloadFailed' }
         if ($Report.failure_code -in 'wsl_probe_failed','wsl_probe_timeout') { return Get-SetupCopy 'windowsSetup.checkFailed' }
         if ($Report.failure_code -in 'windows_prerequisite_enable_failed','wsl_update_required','wsl_missing','wsl_features_disabled') {
             return Get-SetupCopy 'windowsSetup.componentFailed'
@@ -308,10 +312,22 @@ $timer.Add_Tick({
     }
     $progress.Style = "Continuous"
     $progress.Value = if ($process.ExitCode -eq 0) { 100 } else { 0 }
-    $report = Get-Content -LiteralPath $resultPath -Encoding UTF8 -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
-    if ($report -and (!$report.PSObject.Properties['worker_id'] -or $report.worker_id -ne $startInfo.EnvironmentVariables['HACCU_SETUP_WORKER_ID'])) { $report = $null }
+    # A worker that refused storage cannot authorise any further read,
+    # checkpoint or removal there. Its own failure is recorded outside it.
+    if ($process.ExitCode -in 4,5,6) {
+        $remove.Visible = $false
+        $retry.Visible = $process.ExitCode -ne 4
+        $title.Text = Get-SetupCopy 'windowsSetup.failed' @{productName=$displayName}
+        $status.Text = switch ($process.ExitCode) {
+            4 { Get-SetupCopy 'windowsData.ownershipFailure' }
+            5 { Get-SetupCopy 'windowsSetup.closeApplication' }
+            6 { Get-SetupCopy 'windowsSetup.componentFailed' }
+        }
+        $close.Visible = $true
+        return
+    }
     $expected = @{0='pass';1='fail';2='blocked';3='restart_required'}[$process.ExitCode]
-    if (!$expected -or !$report -or !$report.PSObject.Properties['status'] -or $report.status -ne $expected) { $report = $null }
+    $report = Read-SetupWorkerReport $resultPath $startInfo.EnvironmentVariables['HACCU_SETUP_WORKER_ID'] $expected $progressReport
     $progressReport.status = if ($report) { $expected } else { 'interrupted' }
     $progressReport['exit_code'] = $process.ExitCode
     try { Write-DesktopCheckpoint $progressReport $stageLog 'worker_exit' -Final } catch { Write-Verbose 'Stage log unavailable' }

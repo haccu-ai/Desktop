@@ -38,6 +38,24 @@ function Write-DesktopCheckpoint {
     }
 }
 
+# The normal report directory may not yet be trusted or writable. Record
+# only fixed fields, never raw exceptions, supplied paths or credentials.
+function Write-DesktopSetupFault($Failure, $Stage) {
+    $cause = $Failure.Exception.GetBaseException()
+    $code = if ($Failure.Exception.Message -match '^(windows_runtime_storage_unsafe|windows_setup_first_receipt_incomplete|windows_application_running)\b') {
+        $Matches[1]
+    } else { 'windows_setup_failed' }
+    try {
+        $id = $env:HACCU_SETUP_WORKER_ID
+        if ($id -notmatch '^[a-f0-9]{32}$') { $id = $null }
+        $entry = @{ status='fail'; worker_id=$id; failure_code=$code
+                    exception=$cause.GetType().Name; hresult=$cause.HResult; line=$Failure.InvocationInfo.ScriptLineNumber }
+        $file = 'HACCU-setup-' + [guid]::NewGuid().ToString('N') + '.json'
+        Write-DesktopCheckpoint $entry (Join-Path ([IO.Path]::GetTempPath()) $file) $Stage -Final
+    } catch { Write-Verbose 'Setup initialization log unavailable' }
+    return $code
+}
+
 # Call only after the existing storage-owner check. Limit access before the
 # first checkpoint, including on machines where installation never finishes.
 function Initialize-DesktopReports($Root) {
