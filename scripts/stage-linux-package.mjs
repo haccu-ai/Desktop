@@ -34,7 +34,7 @@ const tracked = run('git',['ls-files','-z']).split('\0').filter(Boolean);
 const scripts = new Set(['scripts/verify-installed-tree.mjs','scripts/product-metadata.mjs','scripts/generate-third-party-notices.mjs','scripts/legal-inputs.mjs','scripts/legal-components.mjs']);
 const documents = JSON.parse(await readFile(join(root,'config/distribution-documents.json'),'utf8')).documents;
 for (const path of documents) if(!/^[A-Z][A-Z0-9-]*\.md$/.test(path))throw Error('MIRA_DOCUMENT_PATH_INVALID');
-const selected = tracked.filter(p=>p.startsWith('src/')||p.startsWith('config/')||p.startsWith('legal/')||p.startsWith('vendor/')||scripts.has(p)||['package.json','package-lock.json','LICENSE',...documents].includes(p));
+const selected = tracked.filter(p=>p.startsWith('src/')||p.startsWith('config/')||p.startsWith('legal/')||p.startsWith('vendor/')||scripts.has(p)||['package.json','package-lock.json','tools/code-editor/package-lock.json','LICENSE',...documents].includes(p));
 for (const path of selected) {
   const info=await lstat(join(root,path)); if(!info.isFile()||info.isSymbolicLink())throw Error('MIRA_PACKAGE_INPUT_INVALID');
   await mkdir(dirname(join(app,path)),{recursive:true}); await cp(join(root,path),join(app,path));

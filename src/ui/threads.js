@@ -1,65 +1,10 @@
-import { reserveRowActions, prependBulkChoice } from "./control-list.js";
+import { reserveRowActions, prependBulkChoice, wireRecentSection } from "./control-list.js";
 import { iconMarkup } from "./icons.js";
 import { createThreadTabs } from "./thread-tabs.js";
 import { buildDropdownChevron, buttonMarkup, dropdownItem, buildListRow, buildChoice } from "./style-central.js";
 
-// Keep the stored conversation and prompt untouched. Only the display title
-// of an automatically named thread is abbreviated.
-const graphemes = new Intl.Segmenter(undefined, {granularity:"grapheme"});
-const sentences = new Intl.Segmenter(undefined, {granularity:"sentence"});
-// Same shape the vendor strips before it names a thread, so stored names compare equal.
-const mentionLink = /\[([^\]\n]+?)\]\(file:\/\/(?:[^)\n]|\)(?![\s[]))+\)/g;
-const negation = /(?<![\p{L}\p{N}])(?:not|no|never|none|nor|neither|nothing|nobody|nowhere|cannot|without|\p{L}+n['’]t)(?![\p{L}\p{N}])/iu;
-const requestFrames = [
-  /^(?:give|tell|show|send|get) me (?!about\b)/i,
-  /^(?:discuss|explain|describe|explore|examine|consider|summari[sz]e) (?:the )?(?:concept|idea|notion|theory|principle|topic|question|statement|claim) (?:of|that|about|behind) /i,
-  /^what(?:'s|’s| is| are) (?:the |a |an )?/i
-];
-function promptTitle(text) {
-  // Extract the request rather than naming a chat after a greeting or the
-  // instructions for formatting the answer. No extra inference or writes.
-  text = text.replace(mentionLink, "$1");
-  let subject = "";
-  for (const {segment} of sentences.segment(text)) {
-    const line = segment.trim().replace(/\s+/g, " ");
-    if (!line) continue;
-    subject ||= line;
-    let request = line.replace(/^(?:#{1,6} |(?:topic|subject): |(?:hi|hello|hey)(?: there)?(?: @?\p{L}[\p{L}'’-]*)?[,!:] +|(?:@[\p{L}\p{N}_.-]+[,:]? +)+)/iu, "")
-      .replace(/^(?:(?:could|would|can|will) you |i(?:'d|’d| would) like you to |i need you to )?(?:please )?(?:help me (?:to )?)?/i, "");
-    if (!request || /^(?:(?:hi|hello|hey|good (?:morning|afternoon|evening))(?: there)?(?: @?\p{L}[\p{L}'’-]*)?|(?:i need )?(?:some )?help|i have a question|thanks?)[.!?:]*$/iu.test(request)) continue;
-    for (const frame of requestFrames) {
-      const rest = request.replace(frame, "");
-      if (rest.split(" ").length >= 3) request = rest;
-    }
-    subject = request === line ? line : request.replace(/^\p{Ll}/u, c => c.toUpperCase());
-    break;
-  }
-  if (subject.length <= 48 && subject.split(" ").length <= 8) return subject;
-  // Retain the topic and drop supporting clauses, but never a clause that carries a negation.
-  const cut = subject.search(/[,;] | (?:so (?:that|i)|in order to|across|including|using|without|based on|and then) /i);
-  const head = cut > 0 && !negation.test(subject.slice(cut)) ? subject.slice(0, cut) : subject;
-  const phrase = head.split(" ").length >= 3 ? head : subject;
-  const words = phrase.split(" ");
-  let count = 8, limit = 48;
-  const hidden = words.findIndex((word, index) => index >= count && negation.test(word));
-  if (hidden >= 0) { count = hidden + 3; limit = 80; }
-  const short = clipTitle(words.slice(0, count).join(" "), limit);
-  return short.replace(/(?: (?:a|an|the|and|or|to|of|in|with|for|from|on|at|by|my|our|your))+$/i, "");
-}
+import {promptTitle, clipTitle, mentionLink} from "./thread-title.js";
 
-function clipTitle(topic, limit = 80) {
-  if (topic.length <= limit) return topic;
-  let end = 0, boundary = 0;
-  for (const {segment,index} of graphemes.segment(topic)) {
-    if (/^\s/u.test(segment)) boundary = index;
-    if (index + segment.length > limit) break;
-    end = index + segment.length;
-  }
-  return topic.slice(0, boundary || end);
-}
-
-// Generic conversation, tab and IndexedDB-thread state. Rendering and all
-// cross-domain actions are supplied by main, the composition root.
 export function createThreads({ storageKey, initialTabs = {} }) {
   let tabs = initialTabs && typeof initialTabs === "object" ? initialTabs : {};
   let renderedTabSignature = "";
@@ -113,6 +58,7 @@ export function createThreads({ storageKey, initialTabs = {} }) {
   const setActiveId = (id) => { activeConversationId = id || ""; return activeConversationId; };
   const syncActiveIdFromRow = (row) => setActiveId(row?.dataset.conversationRow || "");
   const conversationTitle = (vendorDom, row, fallback) => vendorDom.conversationTitle(row, fallback);
+  const metadata = new Map();
   let catalogue = [], catalogueRead = 0, summaries = new Map();
   function activeBranch(record, messages) {
     const branch = [], visited = new Set();
@@ -206,6 +152,7 @@ export function createThreads({ storageKey, initialTabs = {} }) {
         return snapshot;
       }
       catalogue = snapshot.records;
+      metadata.clear();
       summaries = new Map();
       explicitNames.clear();
       importedNames.clear();
@@ -217,6 +164,7 @@ export function createThreads({ storageKey, initialTabs = {} }) {
         if (record.miraExplicitName === record.name && record.name) explicitNames.set(record.id, record.name);
         const id = String(record.id || record.uuid || record.conversationId || "");
         const name = String(record.name || record.title || "");
+        metadata.set(id,record);
         if (record.miraImport?.app && record.miraImport.app !== "mira") foreignThreads.add(id);
         if (record.miraImport && name) importedNames.set(id, name);
         const messages = snapshot.messagesByConversation.get(id) || [];
@@ -335,15 +283,15 @@ export function createThreads({ storageKey, initialTabs = {} }) {
     wasClosed, reopen, close,
     renameStoredRecord, readConversationMessages,
     isMetadataLoading, isMetadataLoaded, startMetadataLoad, finishMetadataLoad, waitForMetadataLoad,
-    activeId, setActiveId, syncActiveIdFromRow,
+    activeId, setActiveId, syncActiveIdFromRow, metadataFor:id=>metadata.get(id),
     firstPrompts, rememberPrompt, hasConversation, displayName, conversationTitle, readThreadSnapshot, threadRecordDate, allRecords, reconcileStockRows, bindMountedRows
   });
 }
 
 export { createThreadTabs };
 
-export function createThreadSidebar({ projectActions, openReport, allRecords, threadRecordDate, activeConversationRow, openConversationId, requestThreadDeletion, beginStoredRename, openSettings, createSidebarSuboption, showThreadsOverview, sidebarMain, ui, uiHtml, state, readThreadSnapshot }) {
-  let sidebarThreadSection = null;
+export function createThreadSidebar({ isSeam, showSeamsOverview, projectActions, openReport, allRecords, threadRecordDate, activeConversationRow, openConversationId, requestThreadDeletion, beginStoredRename, openSettings, createSidebarSuboption, showThreadsOverview, sidebarMain, ui, uiHtml, state, readThreadSnapshot }) {
+  let sidebarThreadSection = null, recentThreadList = null, recentSeamList = null;
   const threadSidebarSuboption = (record, activeId) => createSidebarSuboption({
     name: record.name,
     onOpen: () => openConversationId(record.id, "general"),
@@ -368,23 +316,53 @@ export function createThreadSidebar({ projectActions, openReport, allRecords, th
     }
     for (const row of document.querySelectorAll("[data-local-ui-thread-id]")) row.querySelector(".mira-nav-row__label")?.classList.toggle("mira-nav-row--running", running.has(row.dataset.localUiThreadId));
   };
+  const fillRecentList = (list, records, activeId, effectiveTime) => {
+    if (!list) return false;
+    const signature = JSON.stringify({ activeId, records: records.slice(0,10).map((record) => [record.id, record.name, effectiveTime(record)]) });
+    if (list.dataset.signature === signature) return false;
+    list.dataset.signature = signature;
+    list.replaceChildren(...records.slice(0, 10).map(record => threadSidebarSuboption(record,activeId)));
+    return true;
+  };
   const renderAllThreadSidebar = (snapshot) => {
-    const recentList = document.querySelector(".local-ui-recent-thread-list");
-    if (!recentList) return;
+    if (!recentThreadList?.isConnected) return;
     const effectiveTime = (record) => Math.max(new Date(threadRecordDate(record.metadata)).getTime() || 0, resumed.get(record.id) || 0);
     const records = allRecords(snapshot).filter(record => record.hasConversation);
     syncRunning([...running, globalThis.__miraReplyHistory?.active?.()?.id].filter(Boolean));
     records.sort((left, right) => effectiveTime(right) - effectiveTime(left));
     const activeId = activeConversationRow()?.dataset.conversationRow || "";
-    const signature = JSON.stringify({ activeId, records: records.slice(0,20).map((record) => [record.id, record.name, effectiveTime(record)]) });
-    if (recentList.dataset.signature === signature) return;
-    recentList.dataset.signature = signature;
-    recentList.replaceChildren(...records.slice(0, 10).map(record => threadSidebarSuboption(record,activeId)));
-    if (!records.length) {
-      const emptyRecent = document.createElement("p"); emptyRecent.className = "mira-status__help mira-status__help--navigation local-ui-info-text"; emptyRecent.textContent = ui("project.noThreadsAnywhere");
-      recentList.append(emptyRecent);
-    }
-    syncRunning();
+    const threads = [], seams = [];
+    for (const record of records) (recentSeamList && isSeam(record.id,record.metadata) ? seams : threads).push(record);
+    const threadsChanged = fillRecentList(recentThreadList, threads, activeId, effectiveTime);
+    const seamsChanged = fillRecentList(recentSeamList, seams, activeId, effectiveTime);
+    sidebarThreadSection.hidden=!threads.length;
+    if(recentSeamList) recentSeamList.parentElement.hidden=!seams.length;
+    if (threadsChanged || seamsChanged) syncRunning();
+  };
+  const addSeamSection = (header, list, area, allSection) => {
+    const section = document.createElement("section");
+    section.className = "mira-nav-section--spaced local-ui-recent-seams-section";
+    section.append(header.cloneNode(true), list.cloneNode(false));
+    const button = section.querySelector(".local-ui-recent-threads");
+    const toggle = section.querySelector(".local-ui-recent-toggle");
+    button.classList.replace("local-ui-recent-threads", "local-ui-recent-seams");
+    button.querySelector(".mira-nav-row__caption").textContent = "Recent Seams";
+    for (const name of ["aria-label", "data-local-ui-tooltip", "data-open-label"]) toggle.setAttribute(name, "Recent Seams");
+    recentSeamList = section.querySelector(".local-ui-recent-thread-list");
+    recentSeamList.classList.replace("local-ui-recent-thread-list","local-ui-recent-seam-list");
+    toggle.classList.replace("local-ui-recent-toggle","local-ui-recent-seam-toggle");
+    wireRecentSection(button, toggle, recentSeamList, showSeamsOverview);
+    const all=allSection.cloneNode(true);
+    all.classList.replace("local-ui-all-threads","local-ui-all-seams");
+    const link=all.querySelector(".local-ui-threads-page-link");
+    link.classList.replace("local-ui-threads-page-link","local-ui-seams-page-link");
+    link.querySelector(".mira-nav-row__caption").textContent="All Seams";
+    const icon=all.querySelector(".local-ui-all-threads-toggle-button");
+    icon.classList.replace("local-ui-all-threads-toggle-button","local-ui-all-seams-toggle-button");
+    for(const attr of ["aria-label","data-open-label","data-local-ui-tooltip"])icon.setAttribute(attr,"Open all seams");
+    for(const button of [link,icon])button.addEventListener("click",()=>showSeamsOverview(true));
+    section.append(all);
+    area.append(section);
   };
   const configureThreadSections = (aside) => {
     if (!sidebarThreadSection) {
@@ -393,19 +371,18 @@ export function createThreadSidebar({ projectActions, openReport, allRecords, th
       sidebarThreadSection.innerHTML = `<div class="local-ui-sidebar-item mira-nav-row--split local-ui-collection-nav mira-nav-row--primary local-ui-sidebar-primary-row">${buttonMarkup(`${iconMarkup("recent", {className:"mira-icon--category local-ui-collection-category-icon"})}${buildDropdownChevron().outerHTML}`, {className:"mira-button--expand local-ui-collection-toggle-button local-ui-recent-toggle", attributes:{"aria-label":ui("navigation.recentThreads"), "data-local-ui-tooltip":ui("navigation.recentThreads"), "data-open-label":ui("navigation.recentThreads"), "data-expandable":"true","aria-expanded":"true"}})}${buttonMarkup(`<span class="mira-nav-row__caption">${uiHtml("navigation.recentThreads")}</span>`, {className:"mira-nav-row__link local-ui-sidebar-link local-ui-recent-threads"})}</div><div class="mira-list--recent local-ui-recent-thread-list mira-nav-section__children local-ui-sidebar-children"></div><section class="mira-nav-section--spaced local-ui-all-threads"><div class="local-ui-sidebar-item mira-nav-row--split local-ui-collection-nav mira-nav-row--primary local-ui-sidebar-primary-row">${buttonMarkup(`${iconMarkup("threads", {className:"mira-icon--category local-ui-collection-category-icon"})}`, {className:"mira-button--expand local-ui-collection-toggle-button local-ui-all-threads-toggle-button", attributes:{"aria-label":ui("navigation.openAllThreads"), "data-local-ui-tooltip":ui("navigation.openAllThreads"), "data-open-label":ui("navigation.openAllThreads"), "data-expandable":"false"}})}${buttonMarkup(`<span class="mira-nav-row__caption">${uiHtml("navigation.allThreads")}</span>`, {className:"mira-nav-row__link local-ui-sidebar-link local-ui-threads-page-link"})}</div></section>`;
       const recentButton = sidebarThreadSection.querySelector(".local-ui-recent-threads");
       const toggle = sidebarThreadSection.querySelector(".local-ui-recent-toggle");
-      const recentList = sidebarThreadSection.querySelector(".local-ui-recent-thread-list");
-      recentButton.addEventListener("click", () => showThreadsOverview(recentButton));
-      toggle.addEventListener("click", () => {
-        if (toggle.closest("aside")?.dataset.localUiExpanded === "false") return showThreadsOverview(recentButton);
-        recentList.hidden = !recentList.hidden;
-        toggle.setAttribute("aria-expanded",String(!recentList.hidden));
-      });
+      recentThreadList = sidebarThreadSection.querySelector(".local-ui-recent-thread-list");
+      wireRecentSection(recentButton, toggle, recentThreadList, showThreadsOverview);
       const allSection = sidebarThreadSection.querySelector(".local-ui-all-threads");
+      const area=sidebarMain.querySelector(".local-ui-codeseam-section");
+      if(area)area.before(sidebarThreadSection);
+      else sidebarMain.append(sidebarThreadSection);
+      if (isSeam && showSeamsOverview) addSeamSection(sidebarThreadSection.firstElementChild, recentThreadList, area??sidebarMain, allSection);
       const allToggle = allSection.querySelector(".local-ui-all-threads-toggle-button");
       allToggle.addEventListener("click", () => showThreadsOverview(allSection.querySelector(".local-ui-threads-page-link")));
       allSection.querySelector(".local-ui-threads-page-link").addEventListener("click", (event) => showThreadsOverview(event.currentTarget));
     }
-    if (sidebarThreadSection.parentElement !== sidebarMain) sidebarMain.append(sidebarThreadSection);
+
     for (const heading of [...aside.querySelectorAll("div")].filter((element) => element.children.length === 0 && element.textContent.trim() === "Recent conversations")) heading.parentElement?.classList.add("local-ui-stock-sidebar-primary-source");
     renderAllThreadSidebar();
     if (!state.isMetadataLoaded() && !state.isMetadataLoading()) void readThreadSnapshot({catalogueOnly:true});

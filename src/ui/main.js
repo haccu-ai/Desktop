@@ -3,6 +3,10 @@ import { projectReviewData } from "./project-review-data.js";
 import { openReaderSource } from "./reader-pane.js";
 import {installGoogleSearchSetup} from "./google-search-setup.js";
 import { createChatTabStrip } from "./navigation-markup.js";
+import { createSeamSurface, browserExtension } from "./seam-surface.js";
+import {createSeamPage,mountCodeSeam} from "./seam-pages.js";
+import {isCodingTranscript} from "./seam-membership.js";
+import { createSeamCatalog } from "./seam-catalog.js";
 import { bindTurnObservers } from "./turn-observers.js";
 import { createConversationModelView, createPromptModelSelector } from "./conversation-model-view.js";
 import { readUiConfiguration, readStoredObject, projectStorageKey, personaStorageKey, chatTabsStorageKey, sourceRemoveConfirmationStorageKey } from "./ui-constants.js";
@@ -36,7 +40,7 @@ import { installStyleCentral, measureListGutter } from "./style-central.js";
 import { createThreadDeletion } from "./thread-deletion.js";
 import { createThreadOverview } from "./thread-overview.js";
 import { createThreadSettingsSurface, createThreads, mountThreadRecords, mountThreadNavigation } from "./threads.js";
-import { createVendorDom } from "./vendor-dom.js";
+import { createVendorDom, visibleChatId } from "./vendor-dom.js";
 
 export async function start(dependencies) {
   document.documentElement.setAttribute("writingsuggestions", "false");
@@ -64,17 +68,19 @@ export async function start(dependencies) {
   let conversationModelView;
   let requestReconcile = () => {};
   const threadsUi = createThreads({ storageKey: chatTabsStorageKey, initialTabs: readStoredObject(chatTabsStorageKey) });
+  const visibleConversationId = () => visibleChatId() || threadsUi.activeId();
   const managedConversationId = () => threadsUi.activeId() || earlyBridge?.getLatestCompletionConversationId?.() || "";
   let enterProjectConversation;
-  bindTurnObservers({
+  const originalFetch = earlyBridge?.originalFetch || window.fetch.bind(window);
+  const api = createApi(originalFetch);
+  const seams = createSeamCatalog(api);
+  bindTurnObservers({seams,
     enterProjectConversation: id => enterProjectConversation?.(id),
     earlyBridge, threadsUi, projectsUi, personasUi,
     model: () => modelSelectorUi, reasoning: () => reasoningSelectorUi,
     access: () => accessUi, getApi: () => api, requestReconcile: () => requestReconcile()
   });
   earlyBridge?.subscribeManagedCalls(() => notifyManagedPermissionCards());
-  const originalFetch = earlyBridge?.originalFetch || window.fetch.bind(window);
-  const api = createApi(originalFetch);
   const attachmentsUi = mountAttachments({ api, ui, showAppMessage: text => showAppMessage(text) });
 
   async function addControls() {
@@ -125,6 +131,7 @@ export async function start(dependencies) {
       try { await signIn(); } catch (error) { await showAppMessage(error.message); }
     };
     const settings = createSettingsPages({
+      seams,
       googleSignin,
       access: accessUi,
       api, ui, uiHtml, productName, createHouseSelect, syncHouseSelectAdapters, configureMenuSurface, positionRowMenu,
@@ -246,19 +253,22 @@ export async function start(dependencies) {
     function selectedPersonas() {
       return personasUi.selected(projectsUi.currentId());
     }
-    const managementPages = [projectsOverviewPage, portfoliosOverviewPage, personasOverviewPage, librariesOverviewPage, threadsOverviewPage, projectDetailsPage, projectDialog, personaManageDialog, knowledgeDialog, threadSettingsPage, threadReportsPage, portfolioMembershipDialog];
+    const seamPage=createSeamPage(uiHtml);
+    const managementPages = [seamPage,projectsOverviewPage, portfoliosOverviewPage, personasOverviewPage, librariesOverviewPage, threadsOverviewPage, projectDetailsPage, projectDialog, personaManageDialog, knowledgeDialog, threadSettingsPage, threadReportsPage, portfolioMembershipDialog];
     const managementCoordinator = shellUi.createManagementCoordinator({
       pages: managementPages, aboutPage, getHistory: () => pageHistory,
       cancelReport: reportSession.cancel, projectDialog,
       sections, personaManageDialog, personaForm, knowledgeDialog, knowledgeForm,
       projectCreateForm, currentProjectId: () => projectsUi.currentId()
     });
-    function closeManagementPages() { return managementCoordinator.leave(); }
+    let refreshSeamMenu = () => {};
+    function closeManagementPages() { managementCoordinator.leave(); refreshSeamMenu(); }
     enterProjectConversation = id => {
       if (id === projectsUi.currentId() && document.documentElement.dataset.localUiProjectComposer === "true") closeManagementPages();
     };
     function showManagementPage(page, navigationButton, composerActive) {
-      return managementCoordinator.visit(page, navigationButton, composerActive);
+      managementCoordinator.visit(page, navigationButton, composerActive);
+      refreshSeamMenu();
     }
     const openProject = id => {
       const project = userProjects().find(row => row.id === id);
@@ -353,6 +363,21 @@ export async function start(dependencies) {
     });
     void reasoningSelectorUi.refresh();
 
+    const coding = createSeamSurface({api,catalog:seams,access:accessUi,activeId:visibleConversationId,
+      isImported:id=>isCodingTranscript(threadsUi.metadataFor(id)),
+      ensureFolder:(id,valid)=>codeSeam.ensureFolder(id,valid),
+      styleCentral:settings.styleCentral,extension:browserExtension,reconcile:()=>requestReconcile(),
+      notify:error=>showAppMessage(error?.message==="MIRA_CODESEAM_UNBOUND"
+        ?"Choose a folder for this workspace to view code."
+        :"Check that the workspace folder is available and that Shield allows access.")});
+    const codeSeam=mountCodeSeam({page:seamPage,confirmManagedDeletion,api,ui,uiHtml,catalog:seams,coding,
+      restoreComposerContext,inConversation:()=>aboutPage.hidden&&managementPages.every(page=>page.hidden),
+      sidebarProjects,navigationUi,prepareNewThread:sidebarRoutes.prepareNewThread,
+      openCodingImport:settings.openCodingImport,showManagementPage,savedWorkspace,actions,
+      allThreadRecords,readThreadSnapshot,openConversationId,styleCentral:settings.styleCentral,
+      configureMenuSurface,positionRowMenu,showAppMessage,reportSession,
+      openExportFormat:(...args)=>exportsUi.openExportFormat(...args)});
+    refreshSeamMenu = codeSeam.refreshMenu;
     bindCollectionLinks({
       sidebarProjects, showProjectSettings, showProjectsOverview:workspace.projectPresentation.showOverview, showCollectionOverview,
       bindNewThread:() => sidebarRoutes.bindNewThread(sidebarNewThread)
@@ -404,12 +429,14 @@ export async function start(dependencies) {
     shellUi.bindPageDismissal({ accessUi, accessMenu, aboutUi, managementPages, closeManagementPages });
 
     const threadSidebar = mountThreadSidebar({
+      isSeam:(id,metadata)=>Boolean(seams.membership(id))||isCodingTranscript(metadata), showSeamsOverview:codeSeam.showRecent,
       openReport, threadProjectActions, allThreadRecords, threadsUi, activeConversationRow,
       threadNavigation, requestThreadDeletion, openThreadSettingsById, navigationUi,
       renderSidebarManagers, showThreadsOverview, sidebarMain, ui, uiHtml, readThreadSnapshot,
       sidebarProjects, closeManagementPages, threadsOverviewPage, openRoute:sidebarRoutes.openRoute, configureSidebarFooterGeometry
     });
     const {configureThreadSections, reconcileSidebar} = threadSidebar;
+    seams.subscribe(()=>renderAllThreadSidebar());
     function renderAllThreadSidebar(snapshot) { return threadSidebar.renderAllThreadSidebar(snapshot); }
 
     conversationModelView = createConversationModelView({
@@ -417,8 +444,9 @@ export async function start(dependencies) {
       setReasoningResolution: resolution => reasoningSelectorUi?.setResolution(resolution),
       requestLayout: () => reconcileUi()
     });
-    const responseViewUi = createResponseView({ ui, chatTabs, costingSetting:preferencesUi.costingSetting, getActiveConversationId: managedConversationId });
+    const responseViewUi = createResponseView({ ui, chatTabs, costingSetting:preferencesUi.costingSetting, getActiveConversationId: visibleConversationId });
     const reconcileComposer = createMountedComposer({
+      coding,
       openSpeechSettings: settings.openSpeechSettings,
       vendorDom, ui, modelSelectorUi, responseViewUi, hasConfiguredModel, showModelSetupRequired,
       closeManagementPages, showAppMessage, controls, exportButton, accessButton, modelMenu, attachmentsUi, openModelMenu
@@ -445,7 +473,7 @@ export async function start(dependencies) {
       shellUi, settings, mcpPermissionsUi, productName, uiHtml, enrolRightPane, preferencesUi,
       configureMenuSurface, navigationUi, chatTabs, aboutPage, managementPages, responseViewUi,
       hasExportableContent:exportsUi.hasExportableContent, leaveSelectionMode:exportsUi.leaveSelectionMode, exportButton, reconcileThreads, conversationModelView, settingsShellUi,
-      reconcileComposer, reconcileSidebar, modelSelectorUi, modelFullName, exportSelectionMode,
+      reconcileComposer, reconcileSidebar:(...args)=>{refreshSeamMenu();return reconcileSidebar(...args)}, modelSelectorUi, modelFullName, exportSelectionMode,
       scheduleSelectionSync, renderChatTabs
     });
     function reconcileUi() { return renderMountedFrame(); }
@@ -453,9 +481,10 @@ export async function start(dependencies) {
     refreshProjectOptions();
     document.head.append(style);
     measureListGutter();
-    document.body.append(shellBar, chatTabs, controls, reasoningMenu, personaMenu, modelMenu, modelSubmenu, exportButton, accessButton, projectsOverviewPage, portfoliosOverviewPage, personasOverviewPage, librariesOverviewPage, threadsOverviewPage, projectDetailsPage, projectDialog, threadSettingsPage, threadReportsPage, modelDialog, modelLoading, personaManageDialog, knowledgeDialog, messageDialog, accessMenu, portfolioMembershipDialog, exportFormatDialog, archiveDialog, selectionBar, sidebarTooltip, aboutPage);
+    document.body.append(seamPage, shellBar, chatTabs, controls, reasoningMenu, personaMenu, modelMenu, modelSubmenu, exportButton, accessButton, projectsOverviewPage, portfoliosOverviewPage, personasOverviewPage, librariesOverviewPage, threadsOverviewPage, projectDetailsPage, projectDialog, threadSettingsPage, threadReportsPage, modelDialog, modelLoading, personaManageDialog, knowledgeDialog, messageDialog, accessMenu, portfolioMembershipDialog, exportFormatDialog, archiveDialog, selectionBar, sidebarTooltip, aboutPage);
     modelSelectorUi.showLoadingDialog();
     pageHistory = createMountedHistory({
+      seamPage,restoreSeam:codeSeam.restore,
       shellBar, ui, configureMenuSurface, positionRowMenu,
       allThreadRecords, managementCoordinator, collectionOverviews, projectsUi,
       showCollectionOverview, pages, showThreadsOverview, personaManageDialog, personasUi,

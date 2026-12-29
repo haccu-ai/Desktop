@@ -1,3 +1,23 @@
+/* Semantic roles for solid system surfaces, borders and text. */
+:root {
+  --mira-color-surface-inset: var(--mira-grey-3);
+  --mira-color-surface-card: var(--mira-grey-4);
+  --mira-color-surface-hover: var(--mira-grey-7);
+  --mira-color-surface-highlight: var(--mira-grey-9);
+  --mira-color-surface-action: var(--mira-grey-14);
+  --mira-color-surface-primary: var(--mira-grey-18);
+  --mira-color-surface-emphasis: var(--mira-grey-27);
+  --mira-color-border: var(--mira-grey-42);
+  --mira-color-text-subtle: var(--mira-grey-58);
+  --mira-color-text-muted: var(--mira-grey-58);
+  --mira-color-text-secondary: var(--mira-grey-68);
+  --mira-color-text: var(--mira-grey-76);
+  --mira-color-text-strong: var(--mira-grey-88);
+  --mira-color-border-muted: var(--mira-grey-58);
+  --mira-color-border-strong: var(--mira-grey-76);
+  --mira-color-surface-indicator: var(--mira-grey-27);
+}
+
 /* Status indications, selection marks and the modal backdrop. */
 :root {
   --mira-width-menubar-navigation:var(--mira-size-27);

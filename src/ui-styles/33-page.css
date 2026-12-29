@@ -32,7 +32,7 @@
   padding-inline-start:calc(var(--mira-right-pane-inline-padding) * 2 / 3);
 }
 .mira-page--reading .mira-page__layer:has(>.mira-page--settings) {
-  padding-inline-end:calc((100vw - var(--mira-content-left,0px)) / 2);
+  padding-inline-end:var(--mira-reading-offset);
 }
 .mira-page--settings {
   gap:0;
@@ -313,7 +313,7 @@ details[open]>.mira-heading--disclosure>.mira-picker__chevron {
 .mira-page--workspace .mira-page__shell--conversation {padding-bottom:var(--mira-workspace-end,var(--mira-right-pane-section-gap))}
 .mira-page--workspace.mira-page--fill-end {--mira-workspace-end:0}
 .mira-page__shell.mira-page__shell--reading {padding:0}
-.mira-page--reading .mira-page:not(.mira-page--reader) {right:calc((100vw - var(--mira-content-left,0px)) / 2)}
+.mira-page--reading .mira-page:not(.mira-page--reader) {right:var(--mira-reading-offset)}
 .mira-page--workspace .mira-page__heading>div:first-child {flex:1;min-width:0}
 
 /* A section strip must not set a minimum width for every sibling panel. */
@@ -376,3 +376,5 @@ details[open]>.mira-heading--disclosure>.mira-picker__chevron {
   --mira-send-hover:var(--mira-color-surface-emphasis);
   --mira-send-foreground:var(--mira-control-foreground);
 }
+
+.mira-heading__meta--end {margin-inline-start:auto}

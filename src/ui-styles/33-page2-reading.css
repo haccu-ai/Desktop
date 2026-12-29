@@ -37,3 +37,13 @@
   align-items:stretch;
   justify-content:flex-start;
 }
+
+.mira-page--reading {
+  --mira-reading-extra:0px;
+  --mira-reading-column:calc((100vw - var(--mira-content-left,0px) - var(--mira-reading-extra)) / 2);
+  --mira-reading-offset:calc(var(--mira-reading-column) + var(--mira-reading-extra));
+}
+.mira-page--reading:has(>.mira-page--companion:not([hidden])) {--mira-reading-extra:min(var(--mira-nav-default-width),28vw)}
+.mira-page--companion .mira-page__scroll {padding-block-start:var(--mira-gap-form-group)}
+.mira-page__editor {padding-block-start:var(--mira-gap-form-group);gap:var(--mira-gap-form-group)}
+.mira-page--code .mira-page__heading {gap:var(--mira-gap-form-group)}

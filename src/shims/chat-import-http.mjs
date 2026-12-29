@@ -303,7 +303,7 @@ export function createChatImportHttp({ chatImport, port }) {
         }
         case "local": {
           allow("POST"); query();
-          const body=await readJson(req,signal,rest.length===2?[]:["app","account","inspect"]);
+          const body=await readJson(req,signal,rest.length===2?[]:["app","account","inspect","ids"]);
           if(rest.length===3 && (!shortText(body.app)||(body.inspect!==undefined&&typeof body.inspect!=="boolean")||(body.account!==undefined&&!shortText(body.account)))) throw invalid();
           return json(res,200,await chatImport.local(id,body,signal)),true;
         }

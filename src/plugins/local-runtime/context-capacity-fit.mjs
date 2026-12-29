@@ -1,3 +1,4 @@
+import { extendedContexts, contextExtensionArgs } from "./context-extension.mjs";
 import { impossibleWeights } from "./weight-limit.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 import { projectorFailure, assertPlannedProjector, withProjector } from "./projector-fit.mjs";
@@ -6,6 +7,7 @@ import { reusableProfile } from "./remembered-models.mjs";
 import { assessCycleAProfiles, contextMenuProfiles, projectContextProfiles } from "./profile-policy.mjs";
 import {
   buildNativeArguments,
+  cpBasisArgs,
   fitsBudgets,
   parseNativeFitOutput,
   parseNativeMemoryEstimate,
@@ -57,7 +59,7 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
     if (before.projector) assertPlannedProjector(expectedProjector, before.projector.file);
     if (!before.admission.admitted || !before.practical) unavailable();
     const cap = Math.floor(before.facts.nativeContext / 256) * 256, floor = Math.min(8192, cap);
-    if (!aligned(context) || (stored ? context > cap : context < floor || context > cap)) unavailable();
+    if (!aligned(context) || (!stored && context < floor) || (context > cap && !extendedContexts(before.facts).includes(context))) unavailable();
     // Reuse a server-side vendor plan only for the identical model, placement,
     // context and configuration. Capacity is live: revalidate before and after.
     const reuse = reuseFit?.context === context && same(reuseFit.basis, stable(before)) &&
@@ -68,7 +70,7 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
     const after = await snapshot({ facts: before.facts, devices: before.devices, selectedDeviceIds, token, signal, primaryBasis: true });
     if (!same(stable(before), stable(after)) || !after.practical || !fitsBudgets(estimated.rows, before.budgets) || !fitsBudgets(estimated.rows, after.budgets)) unavailable();
     progress(onProgress, "preparing-options");
-    return Object.freeze({ ...fitted, reuseFit: { expectedProjector: after.projector?.file ?? null, context, fitted, rows: estimated.rows, basis: stable(after) }, fitArgs: Object.freeze([...fitted.fitArgs, "--parallel", "1", "--batch-size", "2048", "--ubatch-size", "512", "--flash-attn", "auto", "--split-mode", "layer", "--main-gpu", "0"]), qualification: Object.freeze({ rows: estimated.rows, snapshot: after, basis: "CP" }) });
+    return Object.freeze({ ...fitted, reuseFit: { expectedProjector: after.projector?.file ?? null, context, fitted, rows: estimated.rows, basis: stable(after) }, fitArgs: Object.freeze([...fitted.fitArgs, ...contextExtensionArgs(before.facts, context), ...cpBasisArgs(before.devices, selectedDeviceIds)]), qualification: Object.freeze({ rows: estimated.rows, snapshot: after, basis: "CP" }) });
   }
   async function planProfiles({ facts, devices, selectedDeviceIds, topology, ownedMemory, signal, token, onProgress, remembered } = {}) {
     progress(onProgress, "checking-resources");
@@ -178,6 +180,13 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
     // Derive the menu from the measured ceiling. A choice is not a load
     // receipt: qualifyExact still fits and measures the actual selection.
     const choices = contextMenuProfiles(maximum.context);
+    // Only offer fixed extensions after an exact fit and memory measurement.
+    // The native winner remains Auto and its reuse receipt is unchanged.
+    if (maximum.context === cap) for (const size of extendedContexts(initial.facts)) {
+      const measured = await probe(size, true);
+      if (!measured.available || !fitsBudgets(measured.rows, final.budgets)) break;
+      choices.splice(choices.length - 1, 0, { id: `fixed-${size}`, context: size });
+    }
     const profiles = choices.map(({ id, context }) => {
       const prior = cache.get(context);
       const evidence = prior && !prior.provisional ? prior : maximum;

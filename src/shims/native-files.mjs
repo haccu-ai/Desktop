@@ -237,14 +237,14 @@ export function createNativeFiles({
         : desktop("open-file", path, null, signal, host),
       { fileName });
   }
-  async function openUrl({ action, url, signal, onRetire } = {}) {
+  async function openUrl({ action, url, signal, onRetire, loginId = null } = {}) {
     const normalized = normalUrl(url);
     assertFileAction(action, { url: normalized });
     if (appleHost) return appleURL(normalized,signal,onRetire);
     if (loadWindowsUrlHost) {
       const [supervisor, script] = await loadWindowsUrlHost();
       assertFileAction(action, { url: normalized });
-      return desktop("open-url", normalized, null, signal, { script, supervisor });
+      return desktop("open-url", normalized, loginId, signal, { script, supervisor });
     }
     return platform === "linux"
       ? appProcess.runLinuxOpenUrl({ url: normalized, signal })

@@ -45,7 +45,7 @@ function boundRecord(manager, entry) {
   if (uncertainManagers.has(manager)) fail();
   const data = validateCorrelationData(entry.data); messageFor(manager, data);
   // Custom metadata must follow its actual message on this same vendor branch.
-  if (!manager.getBranch(entry.id).some(item => item.id === data.piEntryId)) fail();
+  if (entry.parentId !== data.piEntryId && !manager.getBranch(entry.id).some(item => item.id === data.piEntryId)) fail();
   if (data.continuationOf) validateContinuation(manager, data);
   return Object.freeze({ entryId: entry.id, data });
 }
@@ -66,29 +66,57 @@ export function readCorrelation(manager) {
     const record = boundRecord(manager, entry), d = record.data;
     if (d.continuationOf && !earlier.has(d.continuationOf)) fail();
     earlier.add(entry.id);
-    const key = canonicalizeRfc8785([d.browserConversationId, d.personaId, d.snapshotId, d.browserAnchorId]);
+    const key = correlationKey(d);
     if (seen.has(key) && canonicalizeRfc8785(seen.get(key)) !== canonicalizeRfc8785(d)) fail();
     seen.set(key, d); records.push(record);
   }
   return Object.freeze(records);
 }
+// A historical import is one synchronous append sequence. Validate the
+// existing keys once; never reuse this index outside the sequence.
+function correlationKey(d) {
+  return canonicalizeRfc8785([d.browserConversationId, d.personaId, d.snapshotId, d.browserAnchorId]);
+}
+export function appendImportedMessages(manager, additions, parent) {
+  const keys = new Set();
+  for (const entry of manager.getEntries()) {
+    if (entry.type === "custom" && entry.customType === customType)
+      keys.add(correlationKey(validateCorrelationData(entry.data)));
+  }
+  for (const item of additions) {
+    const piEntryId = manager.appendMessage(item.message);
+    appendChecked(manager, { ...item.correlation, piEntryId }, parent, keys);
+    parent = piEntryId;
+  }
+  return parent;
+}
 export function appendCorrelation(manager, value, { expectedParentId } = {}) {
+  return appendChecked(manager, value, expectedParentId);
+}
+function appendChecked(manager, value, expectedParentId, keys) {
   if (uncertainManagers.has(manager)) fail();
   const data = validateCorrelationData(value); messageFor(manager, data);
   if (data.continuationOf) validateContinuation(manager, data);
   // Caller supplies the exact preceding semantic Pi message, including null at root.
   if (!(expectedParentId === null || bounded(expectedParentId))) fail();
-  const branch = manager.getBranch(data.piEntryId), messages = branch.filter(entry => entry.type === "message");
-  if (messages.at(-1)?.id !== data.piEntryId || (messages.at(-2)?.id ?? null) !== expectedParentId ||
-    !manager.getBranch().some(entry => entry.id === data.piEntryId)) fail();
-  const previous = manager.getEntries().filter(entry => {
-    if (entry.type !== "custom" || entry.customType !== customType) return false;
-    const d = validateCorrelationData(entry.data);
-    return d.browserConversationId === data.browserConversationId && d.personaId === data.personaId &&
-      d.snapshotId === data.snapshotId && d.browserAnchorId === data.browserAnchorId;
-  });
-  // No retry after an uncertain append: caller quarantines this binding on any throw.
-  if (previous.length) fail();
+  // Pi gives us both the active leaf and direct parent ids. Use them
+  // for adjacent message/correlation pairs; retain branch checks for forks.
+  const message = manager.getEntry(data.piEntryId);
+  const previous = manager.getEntry(message.parentId);
+  if (manager.getLeafId() !== data.piEntryId || previous?.type !== "custom" || previous.customType !== customType ||
+      previous.parentId !== expectedParentId || manager.getEntry(expectedParentId)?.type !== "message") {
+    const messages = manager.getBranch(data.piEntryId).filter(entry => entry.type === "message");
+    if (messages.at(-1)?.id !== data.piEntryId || (messages.at(-2)?.id ?? null) !== expectedParentId ||
+      !manager.getBranch().some(entry => entry.id === data.piEntryId)) fail();
+  }
+  const key = correlationKey(data);
+  if (keys) {
+    if (keys.has(key)) fail();
+    keys.add(key);
+  } else for (const entry of manager.getEntries()) {
+    if (entry.type === "custom" && entry.customType === customType &&
+        correlationKey(validateCorrelationData(entry.data)) === key) fail();
+  }
   try { return manager.appendCustomEntry(customType, data); }
   catch (error) { uncertainManagers.add(manager); throw error; }
 }

@@ -3,7 +3,7 @@ import { duringStartupLoad } from "./startup-readahead.mjs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { atomicReplaceFile } from "../../lib/atomic-file.mjs";
-import { CP_BASIS_ARGS, parseStoredBasis } from "./context-native.mjs";
+import { parseStoredBasis } from "./context-native.mjs";
 import { normalizeExecutionConfig } from "./execution-config.mjs";
 
 const fail = (code) => { throw new Error(code); };
@@ -36,8 +36,9 @@ export function candidatePresetFields({ candidate, aliasHandle }) {
   for (const [flag, key] of [["--tensor-split", "tensor-split"], ["--override-tensor", "override-tensor"]]) if (args[index] === flag) { fields.push([key, args[index + 1]]); index += 2; }
   let basis;
   try { basis = parseStoredBasis(args); } catch { fail("PHASE3_CYCLE_B_PRESET_INVALID"); }
-  if (basis === "CP") for (let offset = 0; offset < CP_BASIS_ARGS.length; offset += 2) fields.push([CP_BASIS_ARGS[offset].slice(2), CP_BASIS_ARGS[offset + 1]]);
-  if ((basis === "LEGACY" ? index : index + CP_BASIS_ARGS.length) !== args.length || fields.some(([, value]) => typeof value !== "string" || !value || /[\r\n\0;#]/.test(value))) fail("PHASE3_CYCLE_B_PRESET_INVALID");
+  // parseStoredBasis has allowlisted the complete suffix, including old receipts.
+  if (basis === "CP") for (; index < args.length; index += 2) fields.push([args[index].slice(2), args[index + 1]]);
+  if (index !== args.length || fields.some(([, value]) => typeof value !== "string" || !value || /[\r\n\0;#]/.test(value))) fail("PHASE3_CYCLE_B_PRESET_INVALID");
   if (candidate.v === 3) {
     const execution = normalizeExecutionConfig(candidate.execution), acceleration = execution.acceleration;
     fields.push(["spec-type", acceleration.mechanism]);
@@ -91,7 +92,7 @@ export function assertCandidateCatalogue({ rows, candidate, aliasHandle, require
   }
   const allowed = new Set(candidatePresetFields({ candidate, aliasHandle }).map(([key]) => `--${key}`));
   for (const flag of ["--tensor-split", "--override-tensor", "--parallel", "--batch-size", "--ubatch-size", "--flash-attn", "--split-mode", "--main-gpu"]) if (!candidate.fitArgs.includes(flag) && args.includes(flag)) fail("PHASE3_CYCLE_B_CATALOGUE_MISMATCH");
-  for (const arg of args) if ((arg.startsWith("--spec-") || arg === "--mmproj" || arg === "--load-mode") && !allowed.has(arg)) fail("PHASE3_CYCLE_B_CATALOGUE_MISMATCH");
+  for (const arg of args) if ((arg.startsWith("--spec-") || arg.startsWith("--rope-") || arg.startsWith("--yarn-") || arg === "--mmproj" || arg === "--load-mode") && !allowed.has(arg)) fail("PHASE3_CYCLE_B_CATALOGUE_MISMATCH");
   if (requireLoaded && (!["loaded", "sleeping"].includes(row.status.value) || row.meta?.n_ctx !== candidate.context)) fail("PHASE3_CYCLE_B_CONTEXT_MISMATCH");
   return row;
 }

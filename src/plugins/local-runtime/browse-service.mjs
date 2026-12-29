@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { inspectCycleAModel, assertCycleAModelFactsCurrent } from "./model-facts.mjs";
 import { readCycleADevices, readCycleATopologySupplement, readCycleAOwnedMemory, readCycleADisplayLabels } from "./gpu-facts.mjs";
-import { createGpuPreferenceOwner, recommendGpuSet, deviceReserveBytes } from "./gpu-policy.mjs";
-import { stableRecoveryDevices } from "./selection-qualification.mjs";
+import { createGpuPreferenceOwner, recommendGpuSet } from "./gpu-policy.mjs";
+import { fileFactDigest } from "./selection-state.mjs";
 import { admitCycleAModel } from "./profile-policy.mjs";
 import { createCopy } from "../../ui/copy.js";
 import uiText from "../../../config/ui-text.json" with { type: "json" };
@@ -17,24 +17,39 @@ const projectDevice = ({ id, name, description, freeBytes, totalBytes }) => ({ i
 const { ui } = createCopy(uiText);
 const replyBusy = () => ({ status:409, body:{ error:{ code:"LOCAL_MODEL_REPLY_ACTIVE", message:ui("model.finishResponse") } } });
 
-// llama.cpp reports per-device model, KV and compute buffers. Exclude the
-// admission rounding allowance and every unrelated process on the machine.
-export function modelMemory({ context, rows }) {
-  let gpuMiB = 0, hostMiB = 0;
-  for (const {name, modelMiB, contextMiB, computeMiB, projectorMiB = 0} of rows) {
-    const total = modelMiB + contextMiB + computeMiB + projectorMiB;
-    if (name === "Host") hostMiB += total;
-    else gpuMiB += total;
-  }
-  return { context, gpuMiB, hostMiB };
-}
+import { createBrowseDevices, modelMemory } from "./browse-devices.mjs";
+export { modelMemory };
 
-export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts, runZenity, payloadPid, incarnationId = randomUUID(), revision, preferenceOwner, onFinal, capacity, planProfiles, findRemembered } = {}) {
+export function createCycleABrowseService({ deferUnremembered = false, selectionStartup, dataRoot, runFacts, runZenity, payloadPid, incarnationId = randomUUID(), revision, preferenceOwner, onFinal, capacity, planProfiles, findRemembered } = {}) {
   if (!capacity) throw new Error("PHASE3_CYCLE_B_CAPACITY_MISSING");
   const owner = preferenceOwner || createGpuPreferenceOwner({ dataRoot }); const actions = new Map(); const controllers = new Set(); const operations = new Map(); let retired = false; let cleanupDebt;
   const pending = new Set();
   const track = (promise) => { pending.add(promise); promise.finally(() => pending.delete(promise)).catch(() => {}); return promise; };
-  const retire = () => { retired = true; startup.state = "RETIRED"; for (const controller of controllers) controller.abort(); for (const action of actions.values()) { clearTimeout(action.timeout); action.controller.abort(); } actions.clear(); };
+  // Observe the existing chooser, never launch a second discovery or prompt.
+  const choiceLifetime = 900000;
+  const waiting = new Set();
+  let startupReads = 0, readFailed = false;
+  const choiceLive = (a = startup.action) => a && !a.controller.signal.aborted &&
+    (actions.has(a.token) || controllers.has(a.controller));
+  const wake = ids => { for (const done of waiting) done(ids); };
+  async function waitForStartupChoice(signal) {
+    signal.throwIfAborted();
+    if (retired) return null;
+    if (startup.state === "SELECTED") return startup.selectedDeviceIds;
+    if (startup.state === "DEFERRED") return null;
+    return new Promise((resolve, reject) => {
+      // An absent browser must not hold admission forever. Never cancel
+      // an offered choice or a preference commit; only retire the observer.
+      const timer = setInterval(() => { if (!choiceLive()) done(null); }, choiceLifetime);
+      timer.unref?.();
+      const clear = () => { clearInterval(timer); waiting.delete(done); signal.removeEventListener("abort", abort); };
+      const abort = () => { clear(); reject(signal.reason); };
+      const done = ids => { clear(); resolve(ids); };
+      waiting.add(done);
+      signal.addEventListener("abort", abort, { once: true });
+    });
+  }
+  const retire = () => { retired = true; wake(null); startup.state = "RETIRED"; for (const controller of controllers) controller.abort(); for (const action of actions.values()) { clearTimeout(action.timeout); action.controller.abort(); } actions.clear(); };
   const cleanupFailed = () => ({ status: 409, body: { error: { code: "LOCAL_MODEL_CONTEXT_UNAVAILABLE", message: ui("modelPlanning.cleanupFailed") } } });
   const carriesCleanupDebt = (error, seen = new Set()) => {
     if (!error || (typeof error !== "object" && typeof error !== "function") || seen.has(error)) return false;
@@ -57,25 +72,33 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
   // every action fails closed. The fresh vendor device read is the only
   // hardware authority at every transition.
   const startup = { state: "UNRESOLVED", selectedDeviceIds: null, mode: null, decisionDevices: null, basis: null, action: null };
-  const settleStartup = (selectedDeviceIds, mode) => { startup.state = "SELECTED"; startup.selectedDeviceIds = Object.freeze(selectedDeviceIds.slice().sort()); startup.mode = mode; startup.action = null; };
+  const settleStartup = (selectedDeviceIds, mode) => { startup.state = "SELECTED"; startup.selectedDeviceIds = Object.freeze(selectedDeviceIds.slice().sort()); startup.mode = mode; startup.action = null; wake(startup.selectedDeviceIds); };
   const unsettleStartup = () => { if (startup.state !== "RETIRED") { startup.state = "UNRESOLVED"; startup.action = null; } };
-  let bootInventory = selectionStartup?.decision?.decision === "COMMITTED" &&
-    selectionStartup.journalSnapshot.kind === "absent" && selectionStartup.selectionSnapshot.kind === "valid"
-    ? selectionStartup.selectionSnapshot.selection.recovery?.devices : null;
+  const journal = selectionStartup?.journalSnapshot;
+  const retryRestore = journal?.kind === "valid" && journal.journal?.mode === "RESTORE_COMMITTED" &&
+    journal.journal.phase === "FORWARD_BLOCKED";
+  const bootModel = selectionStartup?.decision?.decision === "COMMITTED" &&
+    (journal.kind === "absent" || retryRestore) && selectionStartup.selectionSnapshot.kind === "valid"
+    ? selectionStartup.selectionSnapshot.selection.fileFactDigest : null;
   const ensureStartupDecision = async (controller) => {
-    if (startup.state === "SELECTED" || startup.state === "RETIRED") return startup.state;
+    if (startup.state === "SELECTED" || startup.state === "DEFERRED" || startup.state === "RETIRED") return startup.state;
     // A live pending decision is re-attached, never re-observed against the
     // hardware: one incarnation has one explicit decision (F00-A07).
     if (startup.state === "CHOOSING" && startup.action && actions.has(startup.action.token)) return startup.state;
-    const devices = await readCycleADevices({ runFacts, signal: controller.signal });
-    const initialized = devices.length > 1 ? await owner.initialize(devices) : null;
+    // Retry only a failed inventory read for a waiting restore. Never repeat
+    // the preference commit, the prompt or a model load.
+    const inventory = () => readCycleADevices({ runFacts, signal: controller.signal });
+    const devices = await inventory().catch(error => {
+      if (!waiting.size || retired || controller.signal.aborted || !error.cause) throw error;
+      return inventory();
+    });
+    const initialized = devices.length > 1 && bootModel ? await owner.initialize(devices, bootModel) : null;
     controller.signal.throwIfAborted();
     // A concurrent UI or recovery caller may already have settled this boot.
     if (startup.state === "SELECTED" || retired || actions.has(startup.action?.token)) return startup.state;
-    const prior = bootInventory;
-    bootInventory = null;
+    // With no saved model there is nothing to choose until the user picks a file.
     if (!initialized) {
-      settleStartup(devices.map(device => device.id), "automatic");
+      settleStartup(devices.length > 1 ? [] : devices.map(device => device.id), "automatic");
       startup.decisionDevices = devices;
       return startup.state;
     }
@@ -84,8 +107,12 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
     // F00-B3/B4 — a valid persisted Remember selection settles without a
     // prompt; the fresh vendor read above is the only hardware authority.
     if (initialized.selectedDeviceIds) settleStartup(initialized.selectedDeviceIds, "remembered");
-    else if (!initialized.debt && prior && JSON.stringify(stableRecoveryDevices(devices)) !== JSON.stringify(prior))
-      settleStartup(recommendGpuSet(devices), "automatic"); // Session only; never write the preference.
+    else if (deferUnremembered) {
+      // No interactive recovery at desktop launch. A subsequent explicit
+      // browse will open a chooser bound to the file selected then.
+      startup.state = "DEFERRED";
+      wake(null);
+    }
     return startup.state;
   };
   const ensureStartupAction = async (controller) => {
@@ -96,10 +123,10 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
     // preference file can only change through a commit, which requires an
     // action, so a captured basis stays the correct staleness authority.
     if (!startup.basis) {
-      const initialized = await owner.initialize(devices);
+      const initialized = await owner.initialize(devices, bootModel);
       startup.basis = Object.freeze({ basis: initialized.basis, generation: initialized.generation });
     }
-    const action = createAction({ startup: true, devices, basis: startup.basis.basis, generation: startup.basis.generation });
+    const action = createAction({ startup: true, modelKey: bootModel, devices, basis: startup.basis.basis, generation: startup.basis.generation });
     startup.action = action;
     startup.state = "CHOOSING";
     return action;
@@ -163,51 +190,15 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
     if (retired || action.controller.signal.aborted) return stale();
     return responseBody(action, selectedDeviceIds);
   };
-  const responseBody = (action, selectedDeviceIds) => ({ status: 202, body: { kind: "gpu-choice", actionToken: action.token, incarnationId, uiRevision: revision(), devices: action.devices.map((device) => action.labels.has(device.id) ? { ...projectDevice(device), label: action.labels.get(device.id) } : projectDevice(device)),recommendedDeviceIds: recommendGpuSet(action.devices), selectedDeviceIds, remember: false } });
-  const createAction = (values) => { const action = { ...values, uiRevision: revision(), accepted: false, token: token(), controller: new AbortController() }; action.timeout = setTimeout(() => { actions.delete(action.token); action.controller.abort(); }, 900000); action.timeout.unref?.(); actions.set(action.token, action); return action; };
+  const responseBody = (action, selectedDeviceIds) => ({ status: 202, body: { kind: "gpu-choice", actionToken: action.token, incarnationId, uiRevision: revision(), devices: action.devices.map((device) => action.labels.has(device.id) ? { ...projectDevice(device), label: action.labels.get(device.id) } : projectDevice(device)),recommendedDeviceIds: recommendGpuSet(action.devices), selectedDeviceIds, remember: !!action.remember } });
+  const createAction = (values) => { const action = { ...values, uiRevision: revision(), accepted: false, token: token(), controller: new AbortController() }; action.timeout = setTimeout(() => { actions.delete(action.token); action.controller.abort(); }, choiceLifetime); action.timeout.unref?.(); actions.set(action.token, action); return action; };
   const freshEvidence = async (action) => {
     const devices = await readCycleADevices({ runFacts, signal: action.controller.signal });
     const [topology, ownedMemory] = await Promise.all([readCycleATopologySupplement(devices, { signal: action.controller.signal }), readCycleAOwnedMemory(devices, { payloadPid: typeof payloadPid === "function" ? payloadPid() : payloadPid, signal: action.controller.signal })]);
     return { devices, topology, ownedMemory };
   };
-  // F00-B4/B5 — re-validate the incarnation's settled selection against a
-  // fresh vendor read after the model facts are known. Every selected device
-  // must still exist with the same stable identity (name/description/
-  // capacity). Native fitting handles current GPU availability. Identity drift
-  // invalidates the decision and forces a fresh prompt; it never silently
-  // switches devices.
-  const validateStartupSelection = (fresh) => {
-    if (startup.state !== "SELECTED" || !Array.isArray(startup.decisionDevices)) return null;
-    const saved = new Map(startup.decisionDevices.map((device) => [device.id, device]));
-    const now = new Map(fresh.map((device) => [device.id, device]));
-    for (const id of startup.selectedDeviceIds) {
-      const prior = saved.get(id);
-      const current = now.get(id);
-      if (!prior || !current || prior.name !== current.name || prior.description !== current.description || prior.totalBytes !== current.totalBytes) return null;
-    }
-    return [...startup.selectedDeviceIds].sort();
-  };
-  async function restoreGpuIds(devices, signal) {
-    await ensureStartupDecision({ signal });
-    signal.throwIfAborted();
-    const ids = validateStartupSelection(devices);
-    if (!ids || JSON.stringify(stableRecoveryDevices(devices)) !== JSON.stringify(stableRecoveryDevices(startup.decisionDevices)))
-      throw new Error("PHASE3_CYCLE_C_DEVICE_DRIFT");
-    return ids;
-  }
-  async function imagePlacement(signal) {
-    if (startup.state !== "SELECTED" || !startup.selectedDeviceIds.length) return null;
-    let devices;
-    try { devices = await readCycleADevices({ runFacts, signal }); }
-    catch { signal?.throwIfAborted(); return null; }
-    signal?.throwIfAborted();
-    const ids = validateStartupSelection(devices);
-    if (!ids?.length) return null;
-    const selected = devices.filter(d => ids.includes(d.id) && d.freeBytes >= deviceReserveBytes(d.totalBytes));
-    if (!selected.length) return null;
-    return { devices: selected.map(d => d.name).join(","),
-      margin: String(Math.ceil(Math.max(...selected.map(d => deviceReserveBytes(d.totalBytes))) / 1048576)) };
-  }
+  const { restoreGpuIds, imagePlacement } =
+    createBrowseDevices({startup, ensureStartupDecision, runFacts});
   // F00-A15 — the explicit Continue commit crossing the COMMIT_POINT.
   // commitGpuPreference accepts the user's explicit choice at ONE
   // synchronous no-await moment inside the owner: every pre-commit
@@ -222,7 +213,7 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
   // every pre-write step: a decision that dies before the commit point
   // fails typed-stale with zero writes.
   const commitActionDecision = (action, selectedDeviceIds, remember, evidence, continuing) => owner.commitGpuPreference({
-    devices: action.devices, freshDevices: evidence.devices, selectedDeviceIds, remember,
+    modelKey: action.modelKey, devices: action.devices, freshDevices: evidence.devices, selectedDeviceIds, remember,
     basis: action.basis, generation: action.generation,
     // F00-A07/A15 — the caller-side pre-commit staleness probe.
     isStale: () => retired || action.controller.signal.aborted,
@@ -241,6 +232,11 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
       return true;
     },
   }).then((committed) => {
+    if (committed.refresh && action.facts) {
+      const {facts, remembered, modelKey, settingsOnly, basis, generation} = action;
+      const renewed = createAction({ facts, remembered, modelKey, settingsOnly, remember, basis, generation, devices:evidence.devices });
+      return { refresh:true, action:renewed, recommendation:committed.recommendation };
+    }
     if (committed.refresh) {
       // Refresh the snapshot behind the replacement prompt as well as its
       // recommendation so the next confirmation compares the same hardware.
@@ -254,10 +250,13 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
     // retirement/abort keeps the RETIRED state untouched — the accepted
     // durable choice stands, no downstream model operation runs for the
     // dead incarnation, and the accepted choice is never rolled back.
-    if (!retired && !action.controller.signal.aborted) settleStartup(committed.selectedDeviceIds, "user");
+    if (!retired && !action.controller.signal.aborted && action.startup) {
+      startup.decisionDevices = evidence.devices;
+      settleStartup(committed.selectedDeviceIds, "user");
+    }
     return { ids: committed.selectedDeviceIds, accepted: action.accepted };
   });
-  const runBrowseAfterDecision = async (controller, operation, rememberedId, hasLiveReply) => {
+  const runBrowseAfterDecision = async (controller, operation, rememberedId, hasLiveReply, reviewGpu = false, settingsOnly = false) => {
     const stopped = () => operation?.record.cancelRequested ? { status: 200, body: { cancelled: true } } : stale();
     operation?.progress({ phase: "choosing-file", context: null });
     const remembered = rememberedId ? await findRemembered(rememberedId) : null;
@@ -281,31 +280,34 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
     }
     const admission = admitCycleAModel(facts); if (!admission.admitted) return { status: 400, body: { error: { code: admission.code, message: "Model is not supported for chat" } } };
     const devices = await readCycleADevices({ runFacts, signal: controller.signal });
-    const ids = validateStartupSelection(devices);
-    if (!ids) {
-      startup.decisionDevices = devices;
-      unsettleStartup();
-      const action = await ensureStartupAction(controller);
-      return await response(action);
+    // Key the choice to verified file facts, never the name or the last active GPU set.
+    let ids = devices.map(device => device.id);
+    if (devices.length > 1) {
+      const modelKey = fileFactDigest(facts);
+      const { basis, generation, selectedDeviceIds } = await owner.initialize(devices, modelKey);
+      if (retired || controller.signal.aborted) return stopped();
+      if (settingsOnly || reviewGpu || !selectedDeviceIds) {
+        const action = createAction({ facts, remembered, modelKey, settingsOnly, devices, basis, generation,
+          remember: settingsOnly || Boolean(selectedDeviceIds) });
+        return await response(action, selectedDeviceIds ?? recommendGpuSet(devices));
+      }
+      ids = selectedDeviceIds;
     }
+    if (settingsOnly) return {status:200, body:{cancelled:true}};
     const [topology, ownedMemory] = await Promise.all([readCycleATopologySupplement(devices, { signal: controller.signal }), readCycleAOwnedMemory(devices, { payloadPid: typeof payloadPid === "function" ? payloadPid() : payloadPid, signal: controller.signal })]);
     if (hasLiveReply?.()) return replyBusy();
     return await complete(facts, devices, ids, topology, ownedMemory, controller.signal, operation, remembered);
   };
-  async function beginBrowse({ signal, onStart, onProgress, rememberedId, hasLiveReply } = {}) {
+  async function beginBrowse({ signal, onStart, onProgress, rememberedId, hasLiveReply, reviewGpu = false, settingsOnly = false } = {}) {
     if (retired) return stale(); if (cleanupDebt) return cleanupFailed(); const controller = new AbortController(); const abort = () => controller.abort();
     if (signal?.aborted) controller.abort(); else signal?.addEventListener("abort", abort, { once: true }); controllers.add(controller);
     const operation = startOperation({ controller, onStart, onProgress });
     const stopped = () => operation?.record.cancelRequested ? { status: 200, body: { cancelled: true } } : stale();
     try {
       if (hasLiveReply?.()) return replyBusy();
-      // F00-G5 — the incarnation's GPU startup decision must be settled
-      // before the file chooser is launched; an unsettled decision returns
-      // the shared gpu-choice action without touching zenity or the model.
-      await ensureStartupDecision(controller);
-      if (retired || controller.signal.aborted) return stopped();
-      if (startup.state !== "SELECTED") return await response(await ensureStartupAction(controller));
-      return await runBrowseAfterDecision(controller, operation, rememberedId, hasLiveReply);
+      if (settingsOnly && !rememberedId) return invalid();
+      if (startup.state === "CHOOSING" && !settingsOnly) return await response(await ensureStartupAction(controller));
+      return await runBrowseAfterDecision(controller, operation, rememberedId, hasLiveReply, reviewGpu, settingsOnly);
     } catch (error) {
       if (operation?.record.cancelRequested) return expectedCancellation(operation.record, error) ? { status: 200, body: { cancelled: true } } : retainCleanupDebt(error);
       if (retired || controller.signal.aborted) return stale();
@@ -315,23 +317,40 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
   // F00-G2/G3 — the startup decision surface. A GET observes (and, when
   // needed, opens) the pending decision without requesting a model or
   // modifying the GPU preference; the typed continue/cancel below commits it.
-  async function startupDecision({ signal } = {}) {
+  async function startupDecision({ signal, countOnly = false } = {}) {
     if (retired) return stale(); if (cleanupDebt) return cleanupFailed(); const controller = new AbortController(); const abort = () => controller.abort();
     if (signal?.aborted) controller.abort(); else signal?.addEventListener("abort", abort, { once: true }); controllers.add(controller);
+    if (countOnly) {
+      try {
+        const devices = await readCycleADevices({runFacts, signal:controller.signal});
+        return {status:200, body:{deviceCount:devices.length}};
+      } finally { signal?.removeEventListener("abort", abort); controllers.delete(controller); }
+    }
+    startupReads++;
     try {
       await ensureStartupDecision(controller);
       if (retired || controller.signal.aborted) return stale();
+      if (startup.state === "DEFERRED") return {status:200, body:{kind:"deferred", incarnationId, uiRevision:revision()}};
       if (startup.state === "SELECTED") return { status: 200, body: { kind: "selected", incarnationId, uiRevision: revision(), selectedDeviceIds: [...startup.selectedDeviceIds] } };
       const action = await ensureStartupAction(controller);
       return await response(action);
     } catch (error) {
       if (retired || controller.signal.aborted) return stale();
+      readFailed = true;
       return { status: 409, body: { error: { code: "LOCAL_MODEL_CONTEXT_UNAVAILABLE", message: ui("model.unavailable") } } };
-    } finally { signal?.removeEventListener("abort", abort); controllers.delete(controller); }
+    } finally {
+      signal?.removeEventListener("abort", abort);
+      controllers.delete(controller);
+      // A failed tab cannot cancel a sibling's read, offer or commit.
+      if (--startupReads === 0) {
+        if (readFailed && !choiceLive()) wake(null);
+        readFailed = false;
+      }
+    }
   }
   async function continueStartupDecision(body, { signal } = {}) {
     if (retired || cleanupDebt || !actionToken(body?.actionToken) || body.incarnationId !== incarnationId || body.uiRevision !== revision()) return cleanupDebt ? cleanupFailed() : stale();
-    const action = actions.get(body.actionToken); if (!action) return stale();
+    const action = actions.get(body.actionToken); if (!action?.startup) return stale();
     const cancelling = keys(body, ["kind", "actionToken", "incarnationId", "uiRevision"]) && body.kind === "cancel";
     const continuing = keys(body, ["kind", "actionToken", "incarnationId", "uiRevision", "selectedDeviceIds", "remember"]) && body.kind === "continue" && Array.isArray(body.selectedDeviceIds) && body.selectedDeviceIds.length > 0 && new Set(body.selectedDeviceIds).size === body.selectedDeviceIds.length && body.selectedDeviceIds.every((id) => typeof id === "string") && typeof body.remember === "boolean";
     if (!cancelling && !continuing) return invalid();
@@ -353,7 +372,7 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
         action.controller.abort();
         // F00-G4 — cancel leaves the explicit decision unset; no preference
         // is written, no file chooser or model helper runs.
-        if (startup.action === action) unsettleStartup();
+        if (startup.action === action) { unsettleStartup(); if (cancelling) wake(null); }
         return { status: 200, body: { cancelled: true } };
       }
       const evidence = await freshEvidence(action);
@@ -397,7 +416,7 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
     actions.delete(action.token); clearTimeout(action.timeout);
     if (cancelling || hasLiveReply?.()) {
       action.controller.abort();
-      if (startup.action === action) unsettleStartup();
+      if (startup.action === action) { unsettleStartup(); if (cancelling) wake(null); }
       return cancelling ? { status:200, body:{ cancelled:true } } : replyBusy();
     }
     const abort = () => action.controller.abort(signal?.reason);
@@ -423,7 +442,8 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
         // cancellation keeps its truthful cancelled:200.
         if (settled.accepted && cancelled()) return operation?.record.cancelRequested ? { status: 200, body: { cancelled: true } } : { status: 409, body: { error: { code: "LOCAL_MODEL_CONTEXT_UNAVAILABLE", message: ui("model.unavailable") } } };
         if (hasLiveReply?.()) return replyBusy();
-        return await complete(action.facts, evidence.devices, settled.ids, evidence.topology, evidence.ownedMemory, action.controller.signal, operation);
+        if (action.settingsOnly) return { status:200, body:{cancelled:false, saved:body.remember} };
+        return await complete(action.facts, evidence.devices, settled.ids, evidence.topology, evidence.ownedMemory, action.controller.signal, operation, action.remembered);
       }
       const evidence = await freshEvidence(action);
       if (cancelled()) return stopped();
@@ -470,5 +490,5 @@ export function createCycleABrowseService({ selectionStartup, dataRoot, runFacts
     record.controller.abort(record.cancelReason);
     return record.cancelPromise;
   }
-  return Object.freeze({ restoreGpuIds, imagePlacement: signal => track(imagePlacement(signal)), beginBrowse: (...args) => track(beginBrowse(...args)), startupDecision: (...args) => track(startupDecision(...args)), continueStartupDecision: (...args) => track(continueStartupDecision(...args)), continueGpuChoice: (...args) => track(continueGpuChoice(...args)), cancelPlanning, retire, owner, incarnationId, async quiesce() { await Promise.allSettled([...pending]); if (cleanupDebt) throw cleanupDebt; } });
+  return Object.freeze({ waitForStartupChoice, restoreGpuIds, imagePlacement: (signal, active) => track(imagePlacement(signal, active)), beginBrowse: (...args) => track(beginBrowse(...args)), startupDecision: (...args) => track(startupDecision(...args)), continueStartupDecision: (...args) => track(continueStartupDecision(...args)), continueGpuChoice: (...args) => track(continueGpuChoice(...args)), cancelPlanning, retire, owner, incarnationId, async quiesce() { await Promise.allSettled([...pending]); if (cleanupDebt) throw cleanupDebt; } });
 }

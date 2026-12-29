@@ -4,7 +4,7 @@ import {join,resolve,relative,isAbsolute} from "node:path";
 import {lstat,realpath,copyFile,readFile,mkdir,readdir} from "node:fs/promises";
 import {constants,createReadStream} from "node:fs";
 import {createRequire} from "node:module";
-const database=path=>new (createRequire(import.meta.url)("node:sqlite").DatabaseSync)(path,{readOnly:true,allowExtension:false});
+export const database=path=>new (createRequire(import.meta.url)("node:sqlite").DatabaseSync)(path,{readOnly:true,allowExtension:false});
 
 const fail=()=>{throw new Error("program.unreadable");};
 const busy=()=>{throw new Error("program.busy");};

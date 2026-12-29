@@ -96,6 +96,39 @@ function inventoryChanged(displayed, fresh) {
   return false;
 }
 
+// v1 was machine-wide: never turn it into permission for an arbitrary model.
+// Use the existing atomic owner, including its generation and quarantine fences.
+export function modelGpuChoices(bytes) {
+  if (!bytes) return {};
+  try {
+    const record = JSON.parse(bytes.toString());
+    if (record?.v === 2 && record.models && typeof record.models === "object" && !Array.isArray(record.models))
+      return record.models;
+  } catch { /* Damaged preferences need a fresh choice. */ }
+  return {};
+}
+
+function savedChoice(bytes, devices, modelKey) {
+  if (!bytes) return null;
+  if (!modelKey) return validateRememberedGpuSelection(bytes, devices);
+  return validateModelChoice(modelGpuChoices(bytes)[modelKey], devices);
+}
+
+export function validateModelChoice(entry, devices) {
+  if (!entry) return null;
+  const ids = validateRememberedGpuSelection(Buffer.from(JSON.stringify(entry)), devices);
+  return ids && !inventoryChanged(entry.inventory, devices) ? ids : null;
+}
+
+function updatedChoices(bytes, modelKey, choice, remember) {
+  if (!modelKey) return choice;
+  if (!/^[a-f0-9]{64}$/.test(modelKey)) fail("PHASE3_CYCLE_A_GPU_SELECTION_INVALID");
+  const models = modelGpuChoices(bytes);
+  if (remember) models[modelKey] = JSON.parse(choice);
+  else delete models[modelKey];
+  return Buffer.from(JSON.stringify({v:2, models}) + "\n");
+}
+
 // F00-A04/A15 — physical cleanup debt: a pre-existing quarantine marker
 // left by an earlier failed transaction. Existence is the fence: while the
 // marker is present a remembered selection is not trusted at startup
@@ -110,7 +143,7 @@ export function createGpuPreferenceOwner({ dataRoot, read = readFile, write = at
   const snapshot = async () => { try { const bytes = Buffer.from(await read(path)); return { bytes, basis: digest(bytes), generation }; } catch (error) { if (error?.code === "ENOENT") return { bytes: null, basis: "ABSENT", generation }; throw error; } };
   const debtMarkerPresent = async () => { try { await read(debtPath); return true; } catch (error) { if (error?.code === "ENOENT") return false; throw error; } };
   const enqueue = (job) => { const active = tail.then(job, job); tail = active.catch(() => {}); return active; };
-  return Object.freeze({ path, debtPath, get generation() { return generation; }, get debt() { return debt; }, snapshot, async initialize(devices) { const state = await snapshot(); const quarantined = await debtMarkerPresent(); debt = quarantined; return { ...state, debt: quarantined, selectedDeviceIds: quarantined ? null : state.bytes ? validateRememberedGpuSelection(state.bytes, devices) : null }; }, commitGpuPreference(input) { return enqueue(async () => {
+  return Object.freeze({ path, debtPath, get generation() { return generation; }, get debt() { return debt; }, snapshot, async initialize(devices, modelKey) { const state = await snapshot(); const quarantined = await debtMarkerPresent(); debt = quarantined; return { ...state, debt: quarantined, selectedDeviceIds: quarantined ? null : savedChoice(state.bytes, devices, modelKey) }; }, commitGpuPreference(input) { return enqueue(async () => {
     const { devices, freshDevices = devices, selectedDeviceIds, remember, basis, generation: capturedGeneration, isStale, acceptCommit } = input;
     // F00-A07/A15 — the caller's staleness probe (incarnation retirement or
     // the action's abort) fences every PRE-commit step: a decision that is
@@ -139,7 +172,8 @@ export function createGpuPreferenceOwner({ dataRoot, read = readFile, write = at
     // during it fails typed-stale with zero writes and the pre-commit basis
     // (and captured generation) still valid for a safe retry.
     if (staleProbe()) fail("PHASE3_CYCLE_A_ACTION_STALE");
-    const intended = canonicalPreferenceBytes({ devices: freshDevices, selectedDeviceIds: selected, remember });
+    const choice = canonicalPreferenceBytes({ devices: freshDevices, selectedDeviceIds: selected, remember });
+    const intended = updatedChoices(current.bytes, input.modelKey, choice, remember);
     // F00-A15 — the COMMIT_POINT: the final pre-commit staleness check, then
     // one synchronous no-await acceptance handoff. Throwing, false,
     // nonboolean or thenable results are all pre-accept failures: typed

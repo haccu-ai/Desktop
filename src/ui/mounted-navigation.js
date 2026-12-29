@@ -3,6 +3,7 @@ import { createThreadSidebar } from "./threads.js";
 import { createPageHistory, followRoute } from "./page-history.js";
 
 export function createMountedHistory({
+  seamPage,restoreSeam,
   shellBar, ui, configureMenuSurface, positionRowMenu,
   allThreadRecords, managementCoordinator, collectionOverviews, projectsUi,
   showCollectionOverview, pages, showThreadsOverview, personaManageDialog, personasUi,
@@ -47,6 +48,7 @@ export function createMountedHistory({
       managementCoordinator.close();
       if (!entry) return;
       const target = document.getElementById(entry.page);
+      if (target && target === seamPage) return restoreSeam(entry);
       const config = collectionOverviews.find(item => item.page === target);
       const project = projectsUi.find(entry.id);
       if (config) showCollectionOverview(config);
@@ -141,12 +143,13 @@ export function createSidebarRoutes({projectsUi, closeManagementPages, refreshPr
 }
 
 export function mountThreadSidebar({
+  isSeam,showSeamsOverview,
   openReport, threadProjectActions, allThreadRecords, threadsUi, activeConversationRow,
   threadNavigation, requestThreadDeletion, openThreadSettingsById, navigationUi,
   renderSidebarManagers, showThreadsOverview, sidebarMain, ui, uiHtml, readThreadSnapshot,
   sidebarProjects, closeManagementPages, threadsOverviewPage, openRoute, configureSidebarFooterGeometry
 }) {
-  const threadSidebarUi = createThreadSidebar({openReport,
+  const threadSidebarUi = createThreadSidebar({openReport,isSeam,showSeamsOverview,
     projectActions: threadProjectActions,
     allRecords: allThreadRecords, threadRecordDate:threadsUi.threadRecordDate, activeConversationRow,
     openConversationId:threadNavigation.openConversationId, requestThreadDeletion, beginStoredRename: threadNavigation.beginStoredThreadRename,

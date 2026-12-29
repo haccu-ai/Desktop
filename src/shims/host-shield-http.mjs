@@ -1,3 +1,4 @@
+import {readSizedJson} from "./sized-json.mjs";
 // Host Shield HTTP transport (R06-D/C2/E).  Route ownership is decided
 // synchronously before any listener allocation; the exact per-action body
 // caps, the closed picker/include_path/id mutation union, the deliberate
@@ -43,27 +44,7 @@ const closed = (value, names) =>
   typeof value === "object" &&
   !Array.isArray(value) &&
   Object.keys(value).sort().join(",") === [...names].sort().join(",");
-// R06-C2: the shared sized JSON reader.  Returns the frozen {value,bytes}
-// pair so the decoder can apply the per-action byte law after parsing;
-// readJson stays a thin value-only wrapper for the existing callers.
-async function readJsonSized(req, hardLimit) {
-  if (!/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? ""))
-    throw fail("HOST_INPUT_INVALID", 415);
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > hardLimit) throw fail("HOST_INPUT_INVALID", 413);
-    chunks.push(chunk);
-  }
-  let value;
-  try {
-    value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  } catch {
-    throw fail("HOST_INPUT_INVALID", 400);
-  }
-  return Object.freeze({ value, bytes: size });
-}
+const readJsonSized = (req, limit) => readSizedJson(req, limit, status => fail("HOST_INPUT_INVALID",status));
 const readJson = async (req, limit) => (await readJsonSized(req, limit)).value;
 // R06-E: the deliberate include path law at the decoder boundary: a closed
 // string of 1..4096 UTF-16 code units, nonempty after trim, without NUL.
@@ -79,7 +60,7 @@ export function createHostUiActions({ assertIncarnation = () => {} } = {}) {
   return Object.freeze({
     run(kind, subject, signal, invoke) {
       if (
-        !["access_set", "access_set_all", "access_capture", "locations_read", "locations_mutate"].includes(kind) ||
+        !["access_set", "access_set_all", "access_capture", "locations_read", "locations_mutate", "workspace_editor"].includes(kind) ||
         typeof invoke !== "function" ||
         signal?.aborted
       )

@@ -1,9 +1,9 @@
 {
-  "schema": "mira-stock-source-bridge-v25",
+  "schema": "mira-stock-source-bridge-v28",
   "vendorArtifact": "1f1a42e5a7260f936ff07c0d444333d8b26e7832ca4e4c2b90533c0734a77cee",
   "stockPath": "/_app/immutable/bundle.CyiVVdYB.js",
   "stockSha256": "f80a4011053a2d5abbe339c61a9e7508c12233c9ff2f71c7d4224e7a39c1d00c",
-  "servedSha256": "7f0deb54678edfe6671b413455d746f30d9fd339555d2a562114a90a1aac044e",
+  "servedSha256": "41fc35aa03089fde601f4ed3bbf97fb6c94f4e884b04d2e05868f6eda884af33",
   "replacements": [
     {
       "before": "function VWt(t){return e=>{Fh(e,\"element\",r=>{if(r.tagName===\"img\"&&r.properties?.src){",
@@ -252,6 +252,27 @@
     {
       "before": "createAssistantMessage:async()=>{u=\"\",d=\"\";const x=await on.createMessageBranch",
       "after": "createAssistantMessage:async()=>{u=\"\",d=\"\";const q=this.getPendingMessageContent(p);if(q?.trim()&&q.length<=16384&&!this.getPendingMessageExtras(p)?.length&&!C.signal.aborted&&pt.activeConversation?.id===p&&globalThis.__miraCanSteer?.(p,l)){this.consumePendingMessage(p);const z=await on.createMessageBranch({children:[],content:q,convId:p,role:Cr.USER,timestamp:Date.now(),toolCalls:\"\",type:rp.TEXT},g);g=z.id;this.setChatStreaming(p,\"\",g,o);if(pt.activeConversation?.id===p)pt.addMessageToActive(z)}const x=await on.createMessageBranch"
+    },
+    {"before": "function wur(t,e){at(e,!0);let r=K(()=>Lr.getHealthCheckState(e.server.id))", "after": "function wur(t,e){at(e,!0);let miraCard,r=K(()=>Lr.getHealthCheckState(e.server.id))"},
+    {"before": "L(D,{class:\"!gap-3 bg-muted/30 p-4\",children:(F,k)=>{var G=xe(),U=se(G);", "after": "L(D,{get ref(){return miraCard??null},set ref(el){miraCard=el;if(el)el.miraConnection={row:()=>({...e.server}),replace:row=>{Lr.clearHealthCheck(e.server.id);e.onUpdate(row)},refresh:x}},get \"data-mira-server\"(){return e.server.id},get \"data-mira-state\"(){return E(l)?\"failed\":E(o)?\"ready\":\"waiting\"},class:\"!gap-3 bg-muted/30 p-4\",children:(F,k)=>{var G=xe(),U=se(G);"},
+    {"before": "get onConfirm(){return e.onDelete},get open(){return E(T)},set open(D){Q(T,D,!0)}}),z(t,B)", "after": "get onConfirm(){return ()=>miraCard?.miraConnection?.remove?miraCard.miraConnection.remove(e.onDelete):e.onDelete()},get open(){return E(T)},set open(D){Q(T,D,!0)}}),z(t,B)"},
+    {"before": "Iur(Ce,{get isHealthChecking(){return E(s)},onEdit:A,onRefresh:x,onDelete:I})", "after": "Iur(Ce,{get isHealthChecking(){return E(s)},onEdit:()=>miraCard?.miraConnection?.edit?miraCard.miraConnection.edit(A):A(),onRefresh:()=>miraCard?.miraConnection?.retry?miraCard.miraConnection.retry():x(),onDelete:I})"},
+    {"before": "async function A(){Q(C,!0),await zd(),E(w)?.setInitialValues(e.server.url,e.server.headers||\"\",e.server.useProxy||!1,E(n))}", "after": "async function A(miraAddress){Q(C,!0),await zd(),E(w)?.setInitialValues(miraAddress||e.server.url,e.server.headers||\"\",e.server.useProxy||!1,E(n))}"},
+    {"before": "function N(D,L,F,k){e.onUpdate({displayName:k===void 0?e.server.displayName:k.trim()||void 0,headers:L||void 0,url:D,useProxy:F})", "after": "function N(D,L,F,k){if(miraCard?.miraConnection?.save)return miraCard.miraConnection.save({displayName:k?.trim()||void 0,headers:L||void 0,url:D,useProxy:F},()=>Q(C,!1));e.onUpdate({displayName:k===void 0?e.server.displayName:k.trim()||void 0,headers:L||void 0,url:D,useProxy:F})"},
+    {"before": "Tur=ae('<!> <!> <!> <div class=\"grid gap-3\"><!></div> <div class=\"mt-auto flex justify-between gap-4\"><!> <!></div>',1),Cur=ae(\"<!> <!>\",1);", "after": "Tur=ae('<!> <!> <!> <div class=\"grid gap-3\"><!></div> <div class=\"mt-auto flex justify-between gap-4\"><!> <!></div><!>',1),Cur=ae(\"<!> <!>\",1);"},
+    {"before": "class Zkt{#e=Ie(en(new Wa));get _disabledTools()", "after": "class Zkt{#e=Ie(en(globalThis.__miraDisabledSet(Wa)));get _disabledTools()"},
+    {"before": "const Lr=new zIt;", "after": "const Lr=new zIt;globalThis.__miraBindExtensionRelays(Lr);"},
+    {
+      "before": "e.client.callTool({arguments:r.arguments,name:r.name},void 0,{signal:n,timeout:e.requestTimeoutMs})",
+      "after": "e.client.callTool({arguments:r.arguments,name:r.name},void 0,{signal:n,timeout:e.requestTimeoutMs,...(r.name===\"seam_command\"?globalThis.__miraCommandProgress?.(n):null)})"
+    },
+    {
+      "before": "function zIe(t,e){let r=t.get(e);for(;r&&r.children.length>0;){const n=r.children[r.children.length-1];r=t.get(n)}return r?.id??e}function oee(t,e){const r=new Map(t.map(n=>[n.id,n]));return zIe(r,e)}function qIe(t,e){const r=new Map;for(const a of t)r.set(a.id,a);const n=[],i=[e];for(;i.length>0;){const a=i.shift(),s=r.get(a);if(s)for(const o of s.children)n.push(o),i.push(o)}return n}function vCt(t,e){const r=t.get(e);if(!r)return null;if(r.parent===null)return{currentIndex:0,message:r,siblingIds:[e],totalSiblings:1};const n=t.get(r.parent);if(!n)return{currentIndex:0,message:r,siblingIds:[e],totalSiblings:1};const i=n.children,a=i.map(o=>zIe(t,o));return{currentIndex:i.indexOf(e),message:r,siblingIds:a,totalSiblings:i.length}}function yCt(t){const e=new Map(t.map(n=>[n.id,n])),r=new Map;for(const n of t){const i=vCt(e,n.id);i&&r.set(n.id,i)}return r}",
+      "after": "function zIe(t,e,m){let r=t.get(e);const p=[];for(;r&&r.children.length>0;){if(m?.has(r.id)){const v=m.get(r.id);for(const k of p)m.set(k,v);return v}if(m)p.push(r.id);const n=r.children[r.children.length-1];r=t.get(n)}if(m&&r)for(const k of p)m.set(k,r.id);return r?.id??e}function oee(t,e){const r=new Map(t.map(n=>[n.id,n]));return zIe(r,e)}function qIe(t,e){const r=new Map;for(const a of t)r.set(a.id,a);const n=[],i=[e];for(;i.length>0;){const a=i.shift(),s=r.get(a);if(s)for(const o of s.children)n.push(o),i.push(o)}return n}function vCt(t,e,m){const r=t.get(e);if(!r)return null;if(r.parent===null)return{currentIndex:0,message:r,siblingIds:[e],totalSiblings:1};const n=t.get(r.parent);if(!n)return{currentIndex:0,message:r,siblingIds:[e],totalSiblings:1};const i=n.children,a=i.map(o=>zIe(t,o,m));return{currentIndex:i.indexOf(e),message:r,siblingIds:a,totalSiblings:i.length}}function yCt(t){const m=new Map;const e=new Map(t.map(n=>[n.id,n])),r=new Map;for(const n of t){const i=vCt(e,n.id,m);i&&r.set(n.id,i)}return r}"
+    },
+    {
+      "before": "return n.sort((o,l)=>o.role===Cr.SYSTEM&&l.role!==Cr.SYSTEM?-1:o.role!==Cr.SYSTEM&&l.role===Cr.SYSTEM?1:o.timestamp-l.timestamp),n}",
+      "after": "return n.reverse(),n.sort((o,l)=>o.role===Cr.SYSTEM&&l.role!==Cr.SYSTEM?-1:o.role!==Cr.SYSTEM&&l.role===Cr.SYSTEM?1:o.timestamp-l.timestamp),n}"
     }
   ],
   "rootSha256": "66908d5e58b869a72e35f7d4b70fd4be29f88774659e1f6220037eb4cf1f4efa",

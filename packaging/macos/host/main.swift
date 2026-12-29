@@ -27,7 +27,8 @@ final class Desktop: NSObject, NSApplicationDelegate {
     private func open(_ url: URL,_ profile: Profile) {
         guard !quitting else { guest?.stop(); return }
         do {
-            guard let frameworks = Bundle.main.privateFrameworksURL,
+            guard let resources = Bundle.main.resourceURL,
+                  let frameworks = Bundle.main.privateFrameworksURL,
                   let executable = Bundle(url:frameworks.appendingPathComponent("Chromium.app"))?.executableURL
             else { throw POSIXError(.ENOENT) }
             let child = Process()
@@ -41,7 +42,9 @@ final class Desktop: NSObject, NSApplicationDelegate {
                 args += try Placement.arguments(screen)
             }
             child.arguments = args
+            let diagnostic = BrowserDiagnostics(child,directory:profile.directory,resources:resources)
             child.terminationHandler = { [weak self] process in
+                diagnostic.finish(process)
                 DispatchQueue.main.async {
                     self?.browser = nil
                     if process.terminationStatus != 0 {self?.failed = true}
@@ -49,7 +52,8 @@ final class Desktop: NSObject, NSApplicationDelegate {
                     else {self?.guest?.stop()}
                 }
             }
-            try child.run()
+            do { try child.run() }
+            catch { diagnostic.record("launch error",Int32(clamping:(error as NSError).code)); throw error }
             browser = child
         } catch { failed = true; guest?.stop() }
     }

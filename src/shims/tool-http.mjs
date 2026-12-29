@@ -97,7 +97,43 @@ const requestSignal = (req, res) => {
   return { signal: controller.signal, release: () => { req.removeListener("aborted", onAbort); res.removeListener("close", onAbort); } };
 };
 
-export function createToolHttp({ conversation, mcpSdk, assertIncarnation, retirementSignal, guard }) {
+// Only a live, explicitly subscribed coding invocation streams. Keep MCP's
+// normal JSON response for all other clients, including receipt recovery.
+function progressSink(extra,progressToken,res) {
+  const streams={stdout:new TextDecoder(),stderr:new TextDecoder()};
+  const tails=new Map();
+  let sent=0,next=0,pending=false,timer,closed=false;
+  const stop=()=>{closed=true;clearTimeout(timer);tails.clear()};
+  const done=()=>closed || extra.signal.aborted || res.destroyed || res.writableEnded || sent>=128;
+  const flush=()=>{
+    if(done() || pending || timer || !tails.size)return;
+    const delay=next-performance.now();
+    if(delay>0){
+      timer=setTimeout(()=>{timer=undefined;flush()},Math.ceil(delay));
+      return;
+    }
+    const [stream,text]=tails.entries().next().value;
+    tails.delete(stream);
+    next=performance.now()+250;
+    pending=true;
+    const message=JSON.stringify({stream,text:Array.from(text).slice(-1024).join("")});
+    // The SDK sends on this one request. Never hold up process I/O or cleanup.
+    void (async()=>{
+      try{await extra.sendNotification({method:"notifications/progress",params:{progressToken,progress:++sent,message}})}
+      catch{stop()}
+      finally{pending=false;flush()}
+    })();
+  };
+  return {stop,onOutput(stream,bytes){
+    if(done())return;
+    const text=streams[stream].decode(bytes,{stream:true});
+    if(!text)return;
+    tails.set(stream,((tails.get(stream)??"")+text).slice(-2048));
+    flush();
+  }};
+}
+
+export function createToolHttp({ connections, conversation, mcpSdk, assertIncarnation, retirementSignal, guard }) {
   if (!conversation || !mcpSdk
     || typeof assertIncarnation !== "function" || typeof guard !== "function"
     || !(retirementSignal instanceof AbortSignal)
@@ -161,7 +197,7 @@ export function createToolHttp({ conversation, mcpSdk, assertIncarnation, retire
       abort.release();
     }
   };
-  const handleMcp = async (req, res) => {
+  const handleMcp = async (req, res, link) => {
     if (!/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? "")) throw fail("MIRA_TOOL_MEDIA_TYPE", 415);
     const bytes = await readBody(req, MAX_TOOL_BODY_BYTES);
     let body;
@@ -169,11 +205,14 @@ export function createToolHttp({ conversation, mcpSdk, assertIncarnation, retire
     if (recoveryRequest(req, res) && (!plain(body) || body.method !== "tools/call" || body.id == null)) throw fail("MIRA_TOOL_INPUT_INVALID", 400);
     // One vendor server + transport per guarded request (T10 stateless).
     const server = new mcpSdk.Server({ name: "mira-managed-tools", version: "1.0.0" }, { capabilities: { tools: {} } });
-    const transport = new mcpSdk.StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    const token=body?.params?._meta?.progressToken;
+    const streaming=!link && body?.method==="tools/call" && body.id!=null &&
+      body.params?.name==="seam_command" && (bounded(token)||Number.isSafeInteger(token)) && !recoveryRequest(req,res);
+    const transport = new mcpSdk.StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: !streaming });
     server.setRequestHandler(mcpSdk.ListToolsRequestSchema, async (request, extra) => {
       // No cursor/pagination is advertised; reject rather than truncate.
       if (request.params?.cursor !== undefined) throw new Error("MIRA_TOOL_MCP_CURSOR");
-      const definitions = await conversation.listManagedTools(extra.signal);
+      const definitions = link ? await connections.discover(link,extra.signal) : await conversation.listManagedTools(extra.signal);
       return { tools: definitions.map(({ name, title, description, parameters }) => ({ name, title, description, inputSchema: parameters })) };
     });
     server.setRequestHandler(mcpSdk.CallToolRequestSchema, async (request, extra) => {
@@ -182,11 +221,19 @@ export function createToolHttp({ conversation, mcpSdk, assertIncarnation, retire
       if (!bounded(wireId, MAX_WIRE_ID_BYTES) || !bounded(turnToken)) throw new Error("MIRA_TOOL_MCP_RUN_HEADERS");
       const params = request.params;
       if (!plain(params) || typeof params.name !== "string" || !params.name || !plain(params.arguments)) throw new Error("MIRA_TOOL_MCP_PARAMS");
+      if (link ? !params.name.startsWith("mcp__"+link+"__") : connections?.reserved(params.name))
+        throw new Error("MIRA_TOOL_MCP_PARAMS");
       // The claim is transport bookkeeping: captured, then removed before the
       // T03 canonical arguments digest (arguments are params.arguments only).
       const claim = params._meta && typeof params._meta.invocationClaim === "string" && params._meta.invocationClaim ? params._meta.invocationClaim : null;
       if (!claim) throw new Error("MIRA_TOOL_MCP_CLAIM");
-      const result = await conversation.executeManaged({ wireId, turnToken, claim, name: params.name, arguments: params.arguments, threadHeaders: params._meta?.threadHeaders, signal: extra.signal, recovery: recoveryRequest(req, res) });
+      const progress=streaming?progressSink(extra,token,res):null;
+      let result;
+      try {
+        result=await conversation.executeManaged({wireId,turnToken,claim,name:params.name,arguments:params.arguments,
+          threadHeaders:params._meta?.threadHeaders,signal:extra.signal,recovery:recoveryRequest(req,res),
+          ...(progress?{onOutput:progress.onOutput}:{})});
+      } finally { progress?.stop(); }
       if (result.notDispatched) return { content: [{ type: "text", text: notDispatched(res) }], isError: true };
       // Owner's CallToolResult content/isError/structuredContent preserved.
       return result.callToolResult;
@@ -224,7 +271,8 @@ export function createToolHttp({ conversation, mcpSdk, assertIncarnation, retire
     if (cleanupDebt) throw cleanupDebt;
   };
   const handle = async (req, res, url) => {
-    if (!OWNED.has(url.pathname)) return false;
+    const link=/^\/_runtime\/mcp\/(p[a-f0-9]{16})$/.exec(url.pathname)?.[1];
+    if (!link && !OWNED.has(url.pathname)) return false;
     if (retired) { jsonReply(res, 503, { error: { code: "MIRA_TOOL_RETIRED", message: "MIRA_TOOL_RETIRED" } }); return true; }
     const method = req.method;
     const allowed = url.pathname === "/tools" ? ["GET", "POST"] : ["POST"];
@@ -249,7 +297,10 @@ export function createToolHttp({ conversation, mcpSdk, assertIncarnation, retire
       else if (url.pathname === "/tools") {
         if (method === "GET") await handleNativeTools(req, res);
         else await handleLlamaTools(req, res);
-      } else await handleMcp(req, res);
+      } else {
+        if(link && !connections?.owns(link))throw fail("MIRA_TOOL_INPUT_INVALID",400);
+        await handleMcp(req, res, link);
+      }
     } catch (error) {
       safeError(res, error);
     }

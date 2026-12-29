@@ -51,7 +51,7 @@ export function capabilityChoices({ui,api,createRightPaneElement,createHouseSele
     const {identity:modelIdentity,label:model} = snapshot.rows[0].primary;
     const missing = changed?.unverified?.join(", ");
     const title = copy(missing && !changed.models.length ? "confirmProvider" : changed ? "providerChanged" : "helperTitle");
-    const view = buildDialog({label:title,surface:"provider"});
+    const view = buildDialog(changed ? {label:title,surface:"provider"} : {label:title,size:"large"});
     view.dataset.version = version;
     dialog = view;
     const body = document.createElement("section");
@@ -64,23 +64,40 @@ export function capabilityChoices({ui,api,createRightPaneElement,createHouseSele
       const earlier = missing && models ? copy("missingProviderAddress",{models:missing}) + " " : "";
       intro.textContent = earlier + (models ? copy("providerChangedBody",{models,address})
         : copy("confirmProviderBody",{models:missing,address}));
-    } else intro.textContent = copy(gaps.length === 1 ? "helperOne" : "helperMany",{model});
+    }
     body.append(heading,intro);
     const inputs = new Map();
+    const describe = () => {
+      const names = gaps.map(({role}) => role === "image-understanding" ? copy("imageReading") : copy(features[role][0]).toLowerCase());
+      const providers = gaps.map(({role,choices}) => {
+        const choice = choices[inputs.get(role).select.selectedIndex] ?? choices[0];
+        return choice.provider || (choice.label.includes(" — ") ? choice.label.split(" — ")[0] : choice.host);
+      });
+      const count = gaps.length === 1 ? "One" : "Many";
+      intro.textContent = copy("helper"+count,{model,
+        features:new Intl.ListFormat("en-GB",{type:"disjunction"}).format(names),
+        providers:new Intl.ListFormat("en-GB").format([...new Set(providers)])});
+      intro.append(" " + copy((snapshot.rows[0].primary.local ? "helperLocal" : "helperHosted")+count));
+    };
     for (const {role,choices} of changed ? [] : gaps) {
       const label = document.createElement("span");
       label.textContent = copy(features[role][0]);
       const {heading:line,actions} = buildLineItemCard(createRightPaneElement,label);
       const options = choices.map(({label,id,host})=>[label + " (" + host + ")",id]);
       const picker = buildDropdown(createHouseSelect,{label:label.textContent,variant:"bounded",
-        options:[...options,[copy("skipHelper"),""]]});
+        options});
       const hint = () => { picker.trigger.title = picker.select.selectedOptions[0]?.textContent || ""; };
       picker.select.addEventListener("change",hint); hint();
-      inputs.set(role,picker.select);
-      actions.append(picker.control);
+      const enabled = buildChoice({attributes:{"aria-label":label.textContent},flush:true});
+      enabled.checked = true;
+      enabled.addEventListener("change", () => { picker.select.disabled = picker.trigger.disabled = !enabled.checked; });
+      picker.select.addEventListener("change",describe);
+      inputs.set(role,{select:picker.select,get value(){return enabled.checked ? picker.select.value : "";}});
+      actions.append(picker.control,enabled);
       body.append(line);
     }
     if (!changed) {
+      describe();
       const warning = document.createElement("div");
       warning.className = "mira-status__help";
       warning.textContent = copy("usageWarning");
@@ -94,10 +111,34 @@ export function capabilityChoices({ui,api,createRightPaneElement,createHouseSele
       return label.querySelector("input");
     };
     const silence = check("muteHelpers"), prefer = changed ? null : check("preferHelpers");
+    let onlyHere;
+    if (!changed) {
+      silence.parentElement.classList.add("mira-choice-row--small");
+      silence.parentElement.append(" " + copy("revisit"));
+      if (snapshot.rows[0].primary.local) {
+        const pair = document.createElement("div");
+        pair.className = "mira-choice-list--inline";
+        onlyHere = check("onlyHere");
+        onlyHere.disabled = true;
+        prefer.onchange = () => {
+          onlyHere.disabled = !prefer.checked;
+          if (!prefer.checked) onlyHere.checked = false;
+        };
+        pair.append(prefer.parentElement,onlyHere.parentElement);
+        checks.append(pair);
+      }
+    }
     silence.checked = changed ? connections.has(changed.profileId) : muted.has(key);
     const automatic = changed && !changed.unverified && !manual && silence.checked && !failed.has(changed.profileId);
     const {row,cancel,confirm} = buildDialogActions(ui("common.cancel"),ui(changed ? "common.continue" : "common.ok"));
-    row.classList.add("mira-dialog-actions--end");
+    if (changed) row.classList.add("mira-dialog-actions--end");
+    else {
+      row.classList.add("mira-dialog-actions--spread");
+      const buttons = document.createElement("div");
+      buttons.className = "mira-dialog__optional-actions";
+      buttons.append(cancel,confirm);
+      row.append(silence.parentElement,buttons);
+    }
     const status = buildStatus({tone:"error",collapse:true});
     body.append(checks,status,row); view.append(body);
     const finish = accepted => {
@@ -135,12 +176,13 @@ export function capabilityChoices({ui,api,createRightPaneElement,createHouseSele
       if (!Object.keys(choices).length) return finish(true);
       const controller = writing = new AbortController();
       const page = globalThis.__miraPlanningPage;
-      for (const control of view.querySelectorAll("button,input,select")) control.disabled = true;
+      const enabledControls = view.querySelectorAll("button:enabled,input:enabled,select:enabled");
+      for (const control of enabledControls) control.disabled = true;
       let applied = false, stale = false;
       try {
         await api("/_runtime/roles/helpers",{method:"PUT",signal:controller.signal,headers:{"content-type":"application/json",
           "x-mira-incarnation":page.incarnationId,"x-mira-ui-revision":page.uiRevision},
-          body:JSON.stringify({choices,modelIdentity,version,expectedRevision:revision,prefer:prefer?.checked ?? false})});
+          body:JSON.stringify({choices,modelIdentity,version,expectedRevision:revision,prefer:prefer?.checked ?? false,...(onlyHere?.checked ? {onlyHere:true} : {})})});
         applied = true;
       } catch (error) { stale = error?.code === "MIRA_ROLE_STALE"; }
       finally { if (writing === controller) writing = null; }
@@ -150,7 +192,7 @@ export function capabilityChoices({ui,api,createRightPaneElement,createHouseSele
       }
       if (!applied && changed) failed.add(changed.profileId);
       if (!applied && !stale && !automatic) {
-        for (const control of view.querySelectorAll("button,input,select")) control.disabled = false;
+        for (const control of enabledControls) control.disabled = false;
         status.textContent = ui("startup.saveFailure");
         confirm.focus();
         return;

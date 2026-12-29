@@ -1,3 +1,4 @@
+import {workspaceRootKey} from "./workspace-files.mjs";
 import { join } from "node:path";
 import { createHostEffects } from "./effects.mjs";
 import { createAccessOwner } from "./access-state.mjs";
@@ -8,7 +9,7 @@ import { createCommandCapabilities } from "./command-operation.mjs";
 import { bwrapLifetimeLayout } from "./bwrap-status.mjs";
 import { observeBwrapCommand } from "./command-lifetime.mjs";
 import { hostToolDefinitions } from "./tool-schema.mjs";
-import { createHostExecutor } from "./host-execution.mjs";
+import { createHostExecutor, createWorkspaceEditor, createWorkspaceExecutor } from "./host-execution.mjs";
 import { verifyHostCommandPrerequisite } from "../../shims/os-prerequisites.mjs";
 export { createHostShieldBackup } from "./backup.mjs";
 
@@ -41,7 +42,7 @@ export const descriptor = Object.freeze({
 const err = (code, status = 403) => Object.assign(new Error(code), { code, status });
 
 export function createHostShield({ dataRoot, incarnation, assertIncarnation = () => {}, retirementSignal,
-  assertUiAction = () => {}, controlRoots = [], resolveHostRun, chooseDirectory, reconcileFolders, runHostCommand,
+  assertUiAction = () => {}, controlRoots = [], resolveHostRun, workspace, bindWorkspace, chooseDirectory, reconcileFolders, runHostCommand,
   verifyCommandPrerequisite = verifyHostCommandPrerequisite } = {}) {
   if (
     typeof dataRoot !== "string" ||
@@ -157,6 +158,11 @@ export function createHostShield({ dataRoot, incarnation, assertIncarnation = ()
       throw err("HOST_OPERATION_BUSY", 409);
     return lexicalLocationRequest(state.registry, file ? filePath : path, { file });
   }
+  bindWorkspace?.(createWorkspaceExecutor({initialize, resolveHostRun, readAccess: id=>access.get(id),
+    policyFor, effects, workspace, dataRoot, commandOwner, runHostCommand, verifyCommandPrerequisite}),Object.freeze({
+    workspaceKey:id=>workspaceRootKey(id,registry.identity(id)),
+    editor:createWorkspaceEditor({registerEditor:access.registerEditor,initialize,assertUiAction,workspace,effects,policyFor,readAccess:id=>access.get(id)}),
+  }));
   const execute = createHostExecutor({
     initialize,
     resolveHostRun,

@@ -1,0 +1,28 @@
+.mira-action-row--segmented {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--mira-gap-field-stack);
+  padding:4px;
+  border:1px solid var(--mira-report-rule);
+  border-radius:var(--mira-segmented-radius);
+  background:var(--mira-segmented-surface);
+}
+.mira-action-row {
+  gap:var(--mira-gap-form-actions);
+}
+.mira-page--overlay>.mira-action-row {
+  margin-top:16px;
+}
+.mira-action-row--pane {
+  gap:var(--mira-pane-list-gap);
+}
+.mira-card--inline-editor>.mira-action-row {
+  column-gap:var(--mira-gap-section-actions);
+}
+@container provider-editor (max-width:520px) {
+  .mira-card--inline-editor>.mira-action-row {
+    gap:var(--mira-gap-label-control);
+  }
+}
+.mira-action-row.mira-action-row--tools {gap:var(--mira-gap-toolbar)}
+.mira-action-row--end {margin-inline-start:auto}

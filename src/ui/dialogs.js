@@ -57,6 +57,7 @@ export function buildGpuDialog(copy, action) {
     rows.append(label);
   }
   const rememberLabel = buildChoice({row:"option", flush:true});
+  rememberLabel.querySelector("input").checked = !!action.remember;
   rememberLabel.append(copy("startup.rememberChoice"));
   const choices = document.createElement("div");
   choices.className = "mira-stack mira-stack--editor";
@@ -149,14 +150,14 @@ export function createDialogs({ messageDialog, ui, sourceFiletypeList, sourceRem
     close();
     if (setup) openModelProvidersPage();
   });
-  const openMessageDialog = ({ content, confirmLabel = "", cancelLabel = "", rememberRemoval = false, variant = "default", actions = true, signal, distinguishDismiss = false }) => {
+  const openMessageDialog = ({ content, confirmLabel = "", cancelLabel = "", rememberRemoval = false, rememberLabel, variant = "default", actions = true, signal, distinguishDismiss = false }) => {
     if (resolveDialog) close();
     messageDialog.dataset.variant = variant;
     setDialogSize(messageDialog, variant === "first-run-model-setup" || variant === "setup" ? "setup" : "compact");
     messageDialog.querySelector(".local-ui-message-dialog-message").replaceChildren(...content);
     const remember = messageDialog.querySelector(".local-ui-message-dialog-remember");
     remember.hidden = !rememberRemoval;
-    remember.querySelector("label").lastChild.textContent = typeof rememberRemoval === "string" ? " Do not show this warning again" : " " + ui("sources.rememberRemoval");
+    remember.querySelector("label").lastChild.textContent = " " + (rememberLabel ?? (typeof rememberRemoval === "string" ? "Do not show this warning again" : ui("sources.rememberRemoval")));
     remember.querySelector("input").checked = false;
     actionRow.hidden = !actions;
     cancelButton.textContent = cancelLabel || ui("common.cancel");
@@ -168,7 +169,10 @@ export function createDialogs({ messageDialog, ui, sourceFiletypeList, sourceRem
     const abort = () => { if (resolveDialog === ownResolve) close(false); };
     signal?.addEventListener("abort", abort, { once: true }); if (signal?.aborted) abort();
     return outcome.then((accepted) => {
-      if (accepted && rememberRemoval && remember.querySelector("input").checked) localStorage.setItem(typeof rememberRemoval === "string" ? rememberRemoval : sourceRemoveConfirmationStorageKey, "true");
+      if (accepted && rememberRemoval && remember.querySelector("input").checked) {
+        try { localStorage.setItem(typeof rememberRemoval === "string" ? rememberRemoval : sourceRemoveConfirmationStorageKey, "true"); }
+        catch { /* The next action will ask again. */ }
+      }
       return distinguishDismiss ? accepted : (accepted ?? false);
     }).finally(() => signal?.removeEventListener("abort", abort));
   };
@@ -199,9 +203,13 @@ export function createDialogs({ messageDialog, ui, sourceFiletypeList, sourceRem
     return openMessageDialog({ content, confirmLabel, cancelLabel, variant, signal, distinguishDismiss });
   };
   const confirmFullAccess = () => {
+    const key = "mira.shield.fullWarningAcknowledged";
+    try { if (localStorage.getItem(key) === "true") return Promise.resolve(true); }
+    catch { /* No storage: always confirm. */ }
     const explanation = document.createElement("p"); explanation.textContent = ui("access.fullWarning");
     const question = document.createElement("p"); const strong = document.createElement("strong"); strong.textContent = ui("access.continueQuestion"); question.append(strong);
-    return openMessageDialog({ content: [explanation, question], confirmLabel: ui("common.continue"), variant: "confirm" });
+    return openMessageDialog({ content: [explanation, question], confirmLabel: ui("common.continue"), variant: "confirm",
+      rememberRemoval:key, rememberLabel:ui("access.dismissWarning") });
   };
   async function promptForInitialModel(browse = browseForModel) {
     const heading = document.createElement("p");
@@ -339,31 +347,23 @@ function capitaliseTitleValue(value) {
   return String(value || "").replace(/(^|\s)([^\p{L}\p{N}]*)(\p{Ll})/gu, (_match, boundary, punctuation, letter) => `${boundary}${punctuation}${letter.toLocaleUpperCase()}`);
 }
 
-function wireTitleCapitalisation(...inputs) {
+const wireCapitalisation = convert => (...inputs) => {
   for (const input of inputs) input.addEventListener("input", () => {
-    const next = capitaliseTitleValue(input.value);
+    const next = convert(input.value);
     if (next === input.value) return;
     const start = input.selectionStart;
     const end = input.selectionEnd;
     input.value = next;
     if (start !== null && end !== null) input.setSelectionRange(start, end);
   });
-}
+};
+const wireTitleCapitalisation = wireCapitalisation(capitaliseTitleValue);
 
 function capitaliseSentenceValue(value) {
   return String(value || "").replace(/(^|[.!?](?:["'’”)]*)\s+|\n+\s*)(["'“‘([]*)(\p{Ll})/gu, (_match, boundary, punctuation, letter) => `${boundary}${punctuation}${letter.toLocaleUpperCase()}`);
 }
 
-function wireSentenceCapitalisation(...inputs) {
-  for (const input of inputs) input.addEventListener("input", () => {
-    const next = capitaliseSentenceValue(input.value);
-    if (next === input.value) return;
-    const start = input.selectionStart;
-    const end = input.selectionEnd;
-    input.value = next;
-    if (start !== null && end !== null) input.setSelectionRange(start, end);
-  });
-}
+const wireSentenceCapitalisation = wireCapitalisation(capitaliseSentenceValue);
 
 function replaceInfoExpandersWithHoverHelp(root) {
   for (const infoButton of root.querySelectorAll(".local-ui-info-toggle")) {

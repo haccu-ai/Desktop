@@ -54,12 +54,27 @@ export function createVendorDom() {
   return Object.freeze({ visible, conversationRows, conversationTitle, activeConversationRow, conversationRow, stockPermissionPortal, managedPermissionFingerprint, pendingManagedCards, matchesStockSidebarFooterControl, composer, composerToolbar, stockModelButton, stockContextGauge, composerRightActionSlot });
 }
 
-let creatingThread;
+// The vendor's active chat may not have a mounted sidebar row after import.
+// Only accept its identity when the visible route agrees.
+export function visibleChatId(stock=globalThis.__miraReplyHistory?.active()){
+  return stock?.id && location.hash==="#/chat/"+stock.id ? stock.id : "";
+}
+
+let creatingThread,canReuse=()=>true;
+export function bindThreadReuse(check){canReuse=check}
+// Unlike New Thread, coding must never adopt the current empty draft.
+// Use the vendor store, including its normal preference and routing logic.
+export async function openCodingThread(catalog,target){
+  if(creatingThread)await creatingThread;
+  const id=await catalog.start(target,()=>globalThis.__miraReplyHistory.create());
+  document.dispatchEvent(new CustomEvent("mira-new-thread",{detail:id}));
+  return id;
+}
 export function openEmptyThread() {
   const store = globalThis.__miraReplyHistory;
   const active = store.active();
   const composer = document.querySelector("form.conversation-chat-form textarea");
-  if (active && !active.currNode && composer && !composer.value &&
+  if (active && canReuse(active.id) && !active.currNode && composer && !composer.value &&
       location.hash === "#/chat/" + active.id &&
       !document.querySelector("form.conversation-chat-form [data-attachment-id], form.conversation-chat-form .attachment-preview")) {
     document.dispatchEvent(new CustomEvent("mira-new-thread", {detail:active.id}));

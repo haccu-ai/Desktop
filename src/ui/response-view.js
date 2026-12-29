@@ -1,4 +1,4 @@
-import { bindReplyUsage } from "./reply-usage.js";
+import { bindReplyUsage, syncReplyDisclosure, showLiveCounts } from "./reply-usage.js";
 import { styleTurnActivity, buildStatus } from "./control-status.js";
 // Streaming-response presentation and transcript anchoring. It owns no model,
 // provider, project or conversation persistence state.
@@ -37,7 +37,7 @@ function bindOlderRows(scroller,signal) {
 }
 
 export function createResponseView({ ui, chatTabs, getActiveConversationId, costingSetting }) {
-  bindReplyUsage(getActiveConversationId, costingSetting);
+  const refreshUsage = bindReplyUsage(getActiveConversationId, costingSetting, ui);
   let responseScroller = null;
   let responseAnchorRequest = null;
   let responseAnchorSequence = 0;
@@ -74,8 +74,8 @@ export function createResponseView({ ui, chatTabs, getActiveConversationId, cost
   globalThis.addEventListener("mira-generation-progress", (event) => {
     const value = event.detail;
     if (!value?.conversationId || value.conversationId !== getActiveConversationId?.()) return;
-    if ((!responseAnchorRequest || responseAnchorRequest.conversationId !== value.conversationId) && generationStopButton()) beginResponseAnchor();
-    if (!responseAnchorRequest) return;
+    if ((!responseAnchorRequest || responseAnchorRequest.conversationId !== value.conversationId) && generationStopButton()) resumeResponseAnchor(value.conversationId);
+    if (responseAnchorRequest?.conversationId !== value.conversationId) return;
     if (responseAnchorRequest.runToken && responseAnchorRequest.runToken !== value.runToken) return;
     responseAnchorRequest.runToken = value.runToken;
     const speaker = value.position ?? 0;
@@ -84,6 +84,15 @@ export function createResponseView({ ui, chatTabs, getActiveConversationId, cost
     generationProgress = value;
     syncResponseAnchor();
   });
+  function resumeResponseAnchor(id) {
+    beginResponseAnchor();
+    const live = globalThis.__miraActiveProgress?.(id);
+    if (!live) return;
+    generationProgress = live;
+    responseAnchorRequest.runToken = live.runToken;
+    responseAnchorRequest.priorAssistant = null;
+    if (live.phase === "retrying") retryingSpeakers.set(live.position ?? 0, live);
+  }
   function progressText() {
     const retry = retryingSpeakers.values().next().value;
     if (retry) {
@@ -172,39 +181,29 @@ export function createResponseView({ ui, chatTabs, getActiveConversationId, cost
     for (const candidate of document.querySelectorAll('.chat-message-assistant[data-local-ui-turn-active="true"]')) {
       if (isGenerating && candidate === assistant) continue;
       styleTurnActivity(candidate, false);
+      const disclosure = syncReplyDisclosure(candidate,ui);
+      if (disclosure?.getAttribute("aria-expanded") === "true") void refreshUsage(disclosure);
       candidate.querySelector(".local-ui-response-turn-spinner")?.remove();
     }
     if (!isGenerating || !assistant) return;
     styleTurnActivity(assistant, true);
   }
   function updateProgress(assistant, liveSpeaker) {
-    const toggle = !liveSpeaker && assistant.querySelector(":scope > .local-ui-conference-toggle");
+    const toggle = syncReplyDisclosure(assistant,ui,true);
     let status = assistant.querySelector(":scope > .local-ui-response-pending");
     if (!status) {
       status = buildStatus({tag:"div", className:"local-ui-response-pending"});
       status.classList.add(liveSpeaker ? "mira-status--speaker" : "mira-status--thinking");
-      const line = document.createElement("div");
-      line.classList.add("mira-status--working", "mira-status--delayed");
-      const thinking = document.createElement("span");
-      thinking.className = "mira-pulse mira-pulse--reply";
-      thinking.textContent = ui("reasoning.processingReply");
-      line.append(thinking);
-      const caption = document.createElement(liveSpeaker ? "strong" : "div");
-      if (liveSpeaker) status.append(caption, line);
-      else status.append(line, caption);
+      status.append(document.createElement(liveSpeaker ? "strong" : "div"));
     }
-    const line = status.querySelector(".mira-status--working");
-    const caption = liveSpeaker ? status.firstElementChild : status.lastElementChild;
+    const caption = status.firstElementChild;
     const text = progressText();
     if (caption.textContent !== text) caption.textContent = text;
+    if (liveSpeaker && status.dataset.liveSpeaker !== liveSpeaker) status.dataset.liveSpeaker = liveSpeaker;
     if (liveSpeaker) {
-      if (status.dataset.liveSpeaker !== liveSpeaker) status.dataset.liveSpeaker = liveSpeaker;
       if (status.parentElement !== assistant) assistant.insertBefore(status, assistant.querySelector(":scope > .info"));
-    } else if (toggle) {
-      if (toggle.nextElementSibling !== status) toggle.after(status);
-    } else if (status.parentElement !== assistant) assistant.prepend(status);
-    const hidden = Boolean(toggle || retryingSpeakers.size || generationProgress?.phase === "compacting");
-    if (line.hidden !== hidden) line.hidden = hidden;
+    } else if (toggle.nextElementSibling !== status) toggle.after(status);
+    showLiveCounts(assistant,ui,generationProgress);
     let spinner = assistant.querySelector(".local-ui-response-turn-spinner");
     if (!spinner) {
       spinner = document.createElement("span");
@@ -224,8 +223,7 @@ export function createResponseView({ ui, chatTabs, getActiveConversationId, cost
       for (const attr of ["role", "aria-label", "aria-valuenow"]) spinner.removeAttribute(attr);
       spinner.setAttribute("aria-hidden", "true");
     }
-    const host = toggle || line;
-    if (spinner.parentElement !== host) host.append(spinner);
+    if (spinner.parentElement !== toggle) toggle.append(spinner);
   }
   function observeStreamingResponse(assistant, isGenerating) {
     if (!isGenerating || !assistant) {
@@ -243,7 +241,9 @@ export function createResponseView({ ui, chatTabs, getActiveConversationId, cost
   function syncResponseAnchor() {
     syncLanding();
     // The vendor handles Enter directly, without a DOM submit event.
-    if (!responseAnchorRequest && generationStopButton()) beginResponseAnchor();
+    const id = getActiveConversationId?.();
+    if (responseAnchorRequest && responseAnchorRequest.conversationId !== id) responseAnchorRequest = null;
+    if (!responseAnchorRequest && generationStopButton()) resumeResponseAnchor(id);
     const request = responseAnchorRequest;
     if (!request || document.querySelector('.chat-message-user textarea[placeholder="Edit your message..."]')) return;
     const assistant = latestAssistant();

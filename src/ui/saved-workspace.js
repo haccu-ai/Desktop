@@ -12,13 +12,15 @@ export function createSavedWorkspace({api, ui, readThreadSnapshot, allThreadReco
   const data = workspaceReviewData({api,readThreadSnapshot,allThreadRecords,threadProjectIds,findProject,resolveThreadProject,currentProject});
   const mounted = new WeakMap();
 
-  function render({dialog, form, kind, record, panels = {}, onSelect, lookup}) {
+  function render({dialog, form, kind, record, panels = {}, onSelect, lookup, coding}) {
     mounted.get(dialog)?.dispose();
     mounted.delete(dialog);
     for (const stale of dialog.querySelectorAll("[data-workspace-nav],[data-workspace-host]")) stale.remove();
     form.hidden = false;
     if (!record || !WORKSPACE_SECTIONS[kind]) return () => {};
 
+    const isCoding = kind === "tasks" || kind === "workspaces";
+    if (isCoding && !coding?.loadItems) throw Error("MIRA_CODESEAM_UNBOUND");
     const session = new AbortController();
     dialog.addEventListener("mira-heading-tag", event => select("tags",{headingTag:event.detail}), {signal:session.signal});
     let run;
@@ -48,7 +50,7 @@ export function createSavedWorkspace({api, ui, readThreadSnapshot, allThreadReco
     mounted.set(dialog,{dispose});
 
     const visit = createWorkspaceVisit({kind,record,active,readThreadSnapshot,allThreadRecords,openConversation,openProject,
-      openProjectFor:data.openProjectFor,onBuildReport,
+      openProjectFor:isCoding ? () => "general" : data.openProjectFor,onBuildReport,
       showHeading:() => dialog.querySelector("[data-heading-annotations] button:last-child")?.click()});
 
     function onBuildReport(passages,thread,{title,branch,share,signal} = {}) {
@@ -80,11 +82,15 @@ export function createSavedWorkspace({api, ui, readThreadSnapshot, allThreadReco
           ["instructions","Instructions",form.elements.instructions.value],
           ["model","Model",form.elements.modelBinding.selectedOptions[0]?.textContent]
         ] : [];
-        const reviewItems = (request,section) => data.reviewItems(kind,record,request,section);
+        const reviewItems = (request,section) => (isCoding ? coding.loadItems : data.reviewItems)(kind,record,request,section);
         const items = name === "reports" ? [] : await reviewItems(signal,name);
         if (signal.aborted) return;
         await reportSession.startWorkspace({api,host:review,fields,signal,kind,record,section:name,items,reviewItems,...selection,lookup,
-          storageScope:storageScope(kind,record.id),visitItem:visit.visitItem,selectSection:select,home:()=>select(WORKSPACE_SECTIONS[kind][0])});
+          storageScope:storageScope(kind,record.id),visitItem:isCoding ? item => {
+            const value=item.parentItem||item;
+            if(active() && value.kind==="task" && value.record)return coding.openTask(value.record.id);
+            return visit.visitItem(item);
+          } : visit.visitItem,selectSection:select,home:()=>select(WORKSPACE_SECTIONS[kind][0])});
       } catch (error) { if (!signal.aborted && error.name !== "AbortError") await showAppMessage(error.message); }
       finally { progress?.remove(); }
     }

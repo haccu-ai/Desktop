@@ -74,7 +74,7 @@ export function createChatImport({ dataRoot, projects, adapters, ...context }) {
 
   // Back up everything (O3): present only when the composition hands over the owners' parts.
   const backups = context.backupParts ? createBackupJobs({ dataRoot, parts: context.backupParts, saveBackup: context.saveBackup, resolvePublic: context.resolvePublic,
-    appVersion: context.appVersion, limit: context.backupLimit, track, isOpen: () => open && !retiring }) : null;
+    portableCoding:context.portableCoding, appVersion: context.appVersion, limit: context.backupLimit, track, isOpen: () => open && !retiring }) : null;
   const backup = () => backups ?? fail("MIRA_CHAT_IMPORT_UNAVAILABLE");
   const desktop = () => context.importDesktop ?? fail("MIRA_CHAT_IMPORT_UNAVAILABLE");
 

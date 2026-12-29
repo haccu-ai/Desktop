@@ -6,6 +6,17 @@ export function buildNavigationRow() {
   return row;
 }
 
+export function buildConversationStart(label) {
+  const start = buildButton("", {variant:"sidebarLink"});
+  start.dataset.localUiTooltip = label;
+  start.innerHTML = iconMarkup("newThread", {size:"md", className:"local-ui-new-chat-icon"});
+  const caption = document.createElement("span");
+  caption.className = "mira-nav-row__caption";
+  caption.textContent = label;
+  start.append(caption);
+  return start;
+}
+
 export function createSidebarElements(ui, uiHtml) {
     const sidebarProjects = document.createElement("section");
     sidebarProjects.className = "mira-nav-collections";
@@ -27,9 +38,7 @@ export function createSidebarElements(ui, uiHtml) {
 
     const sidebarMain = document.createElement("div");
     sidebarMain.className = "local-ui-sidebar-main mira-nav-section--inset";
-    const sidebarNewThread = buildButton("", {variant:"sidebarLink"});
-    sidebarNewThread.dataset.localUiTooltip = ui("navigation.newChat");
-    sidebarNewThread.innerHTML = iconMarkup("newThread", { size:"md", className: "local-ui-new-chat-icon" }) + `<span class="mira-nav-row__caption">${uiHtml("navigation.newChat")}</span>`;
+    const sidebarNewThread = buildConversationStart(ui("navigation.newChat"));
     sidebarMain.append(sidebarNewThread, sidebarProjects);
 
     const sidebarFooter = document.createElement("div");

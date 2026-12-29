@@ -11,7 +11,7 @@ import uiText from "../../../config/ui-text.json" with { type: "json" };
 import { assertCycleBFitInputsCurrent, fitCycleBSelection } from "./selection-fit.mjs";
 import { fileFactDigest, uniqueOwned, sameBasisCandidate, buildFittedSelection, conversationSelectionIdentity, serializeSelection, selectionBytesDigest, matchesSelectionIntent } from "./selection-state.mjs";
 import { normalizeExecutionConfig } from "./execution-config.mjs";
-import { readSelectionSnapshot, readJournalSnapshot, readTransactionState, serializeJournal, previousFromSnapshot, selectionSnapshotFromPrevious, cleanupSelectionTemps } from "./selection-journal.mjs";
+import { readSelectionSnapshot, readJournalSnapshot, readTransactionState, persistJournal, previousFromSnapshot, selectionSnapshotFromPrevious, cleanupSelectionTemps } from "./selection-journal.mjs";
 import { qualifyStoredSelection, recheckStoredSelectionCurrent, stableRecoveryDevices, reconfigurationDevices } from "./selection-qualification.mjs";
 import { assertRouterIdentityOwnership, assertCandidateCatalogue, stageCandidatePreset, stageEmptyPreset, reloadCandidate, observeOwnedModels, observePhysicalOwned, ensureOwnedUnloaded, ensureOwnedLoaded } from "./selection-router.mjs";
 import { recoverAdmission, recoverSelection, prepareSupersession } from "./selection-recovery.mjs";
@@ -67,19 +67,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
   const readState = () => readTransactionState({dataRoot, signal:controller.signal});
   async function publishJournal(journal) {
     check(active);
-    const bytes = serializeJournal(journal);
-    let result;
-    try { result = await atomicReplaceFile(paths.journal, bytes, { signal: controller.signal }); }
-    catch (error) {
-      if (journal.phase === "PREPARED") { effects.preparedReplaced = Boolean(error.atomicFileEffects?.renamed); effects.preparedVerified = Boolean(error.atomicFileEffects?.readbackVerified); }
-      if (journal.phase === "COMMITTED") { effects.committedReplaced = Boolean(error.atomicFileEffects?.renamed); effects.committedVerified = Boolean(error.atomicFileEffects?.readbackVerified); }
-      throw error;
-    }
-    if (journal.phase === "PREPARED") effects.preparedReplaced = result.renamed;
-    if (journal.phase === "COMMITTED") effects.committedReplaced = result.renamed;
-    if (!Buffer.from(await readFile(paths.journal)).equals(bytes)) fail("PHASE3_CYCLE_C_JOURNAL_READBACK_FAILED");
-    if (journal.phase === "PREPARED") effects.preparedVerified = true;
-    if (journal.phase === "COMMITTED") effects.committedVerified = true;
+    await persistJournal(paths.journal, journal, effects, controller.signal);
     check(active);
     phase = journal.phase;
     return journal;
@@ -399,6 +387,15 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
         const current = await exactCurrent(operation, state.selectionSnapshot, evidence);
         checkLease();
         if (current) return response(200, state.selectionSnapshot.selection, false);
+        // After a deferred desktop restore, changing only the GPU allocation
+        // must preserve the saved conversation, never the old fit or lease.
+        const saved = state.selectionSnapshot.selection;
+        if (!operation.previousReady && !operation.startup && state.selectionSnapshot.kind === "valid" &&
+            startup?.selectionSnapshot?.sha256 === state.selectionSnapshot.sha256 &&
+            saved.fileFactDigest === fileFactDigest(evidence.facts) &&
+            saved.profile === operation.profile && saved.context === operation.context) {
+          operation.conversationDigest = saved.conversationDigest ?? saved.qualifiedSelectionDigest;
+        }
         await planning.suspend(operation);
       }
       // With a journal, recovery owns the router state. Preflight uses the
@@ -597,6 +594,7 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
         await capacity.release(token);
       }
     },
+    get activeGpuSelection() { return ready?.candidate; },
     rememberedModels, readExecutionBasis, planProfiles: planning.planProfiles,
     issueLease,
     admitSelection(body, metadata = {}) {
@@ -615,9 +613,9 @@ export function createSelectionOwner({ restoreGpuIds, warmStartup, dataRoot, rou
       })()).catch(() => {});
       return result;
     },
-    recoverStartup() {
+    recoverStartup(waitForStartupChoice) {
       const operation = { generation, controller: new AbortController(), startup: true };
-      return track(runStartupRecovery({ startup, artifacts, restoreGpuIds, rememberedModels, operation, signal: controller.signal, capacity,
+      return track(runStartupRecovery({ startup, artifacts, waitForStartupChoice, restoreGpuIds, rememberedModels, operation, signal: controller.signal, capacity,
         begin() { check(operation); if (admission || active) fail("LOCAL_MODEL_TRANSACTION_BUSY"); active = operation; },
         finish() { if (active === operation) active = undefined; },
         recover: refitJournal => recoverSelection(recoveryContext(operation), undefined, { refitJournal }), readState, runFacts, issueLease, admit,

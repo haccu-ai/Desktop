@@ -20,7 +20,7 @@ const fail = (code, status) => Object.assign(new Error(code), { code, status });
 const sha256 = (value) => createHash("sha256").update(value, "utf8").digest("hex");
 const IDENTITY_LOST_TEXT = "MIRA_TOOL_RESULT_IDENTITY_LOST";
 
-export function createToolExtension({ handoff, definitions, ref, markIdentityLost, isCancelling = () => false }) {
+export function createToolExtension({ handoff, definitions, deferred, ref, markIdentityLost, isCancelling = () => false }) {
   const invalid = fail("MIRA_TOOL_EXTENSION_INVALID", 503);
   if (!handoff || typeof handoff.waitForToolResult !== "function" || typeof handoff.resolveLiveRun !== "function") throw invalid;
   if (!Array.isArray(definitions) || typeof ref !== "function" || typeof markIdentityLost !== "function" || typeof isCancelling !== "function") throw invalid;
@@ -55,6 +55,7 @@ export function createToolExtension({ handoff, definitions, ref, markIdentityLos
     for (const def of definitions) {
       pi.registerTool({
         name: def.name,
+        ...(deferred?.includes(def.name) ? {exposure:"deferred"} : {}),
         label: typeof def.title === "string" && def.title ? def.title : def.name,
         description: def.description,
         parameters: def.parameters,

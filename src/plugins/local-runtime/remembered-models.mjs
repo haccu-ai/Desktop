@@ -4,7 +4,8 @@ import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { atomicReplaceFile } from "../../lib/atomic-file.mjs";
 import { fileFactDigest, publicSelectionIdentity } from "./selection-state.mjs";
-import { CP_BASIS_ARGS, fitsBudgets } from "./context-native.mjs";
+import { cpBasisArgs, fitsBudgets } from "./context-native.mjs";
+import { extendedContexts } from "./context-extension.mjs";
 
 const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export const modelId = file => digest(file);
@@ -12,13 +13,13 @@ const selectionKey = model => digest([model.fileFactDigest, model.profile, model
 function planningBasis(snapshot) {
   const devices = snapshot.devices.map(({id, name, description, type, totalBytes}) => ({id, name, description, type, totalBytes}));
   // Compare installed capacity, not transient free RAM (checked separately).
-  return digest([3, snapshot.projector?.key, snapshot.budgets?.ram?.totalBytes, CP_BASIS_ARGS, fileFactDigest(snapshot.facts), devices, snapshot.selectedDeviceIds, snapshot.config]);
+  return digest([3, snapshot.projector?.key, snapshot.budgets?.ram?.totalBytes, cpBasisArgs(snapshot.devices, snapshot.selectedDeviceIds), fileFactDigest(snapshot.facts), devices, snapshot.selectedDeviceIds, snapshot.config]);
 }
 
 export function reusableProfile(record, current) {
   if (!record?.basis || !current.practical || record.basis !== planningBasis(current)) return null;
   const names = [...current.selectedDeviceIds.map(id => current.devices.find(device => device.id === id)?.name), "Host"];
-  if (!Number.isSafeInteger(record.context) || record.context <= 0 || record.context > current.facts.nativeContext ||
+  if (!Number.isSafeInteger(record.context) || record.context <= 0 || (record.context > current.facts.nativeContext && (record.profile !== "everyday" || !extendedContexts(current.facts).includes(record.context))) ||
       !["quick","everyday","long"].includes(record.profile)) return null;
   if (!Array.isArray(record.rows) || record.rows.length !== names.length || record.rows.some((row,index) => row?.name !== names[index]) ||
       !record.rows.every(row => Number.isSafeInteger(row.upperBytes) && row.upperBytes > 0) ||

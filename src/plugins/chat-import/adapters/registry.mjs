@@ -14,7 +14,8 @@ import * as chatgpt from "./chatgpt.mjs";
 
 import * as openwebui from "./openwebui.mjs";
 import * as anythingllm from "./anythingllm.mjs";
-export const DELIVERED = Object.freeze([mira, claude, chatgpt, openwebui, anythingllm]);
+import { codex, claudeCode } from "./coding.mjs";
+export const DELIVERED = Object.freeze([mira, claude, chatgpt, openwebui, anythingllm, codex, claudeCode]);
 
 const ROUTES = ["file", "folder", "local", "site"];
 const PROJECT_LINKS = ["export", "guided", "site", "none"];

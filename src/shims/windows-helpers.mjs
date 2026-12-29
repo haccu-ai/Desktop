@@ -7,6 +7,7 @@ const helpers = Object.freeze({
   "share-list":["mail","share"],
   share:["share"],
   mail:["mail","compose"],
+  "login-return":["window-owner","login-return","desktop"],
   desktop:["window-owner","desktop"],
   dialog:["window-owner","dialog"],
   imports:["window-owner","import-desktop"]

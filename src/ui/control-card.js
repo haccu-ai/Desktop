@@ -27,7 +27,7 @@ export function buildListRow(variant) {
 
 // Stock rows retain their elements and listeners when adopting the shared style.
 const stockRows = {
-  setting: ["mira-card--line","local-ui-settings-line-item"],
+  setting: ["local-ui-settings-line-item"],
   action: ["mira-card--action", "local-ui-settings-action-row"],
   tool: ["mira-row--tools","local-ui-tool-row"],
   mcpTool: ["mira-row--tools","local-ui-tool-row", "mira-card--with-badge"]
@@ -36,19 +36,30 @@ const stockRows = {
 export function enrolStockListRow(row, variant) {
   row.dataset.localUiCard = "true";
   row.classList.add("mira-card", ...stockRows[variant]);
-  if (variant === "setting") row.classList.toggle("mira-card--expanded", Boolean(row.querySelector("textarea")));
+  if (variant === "setting") {
+    const multiline = Boolean(row.querySelector("textarea"));
+    row.classList.toggle("mira-card--expanded", multiline);
+    row.classList.toggle("mira-card--line", !multiline);
+  }
 }
 
-// `expanded` grows the card to fit its text (D22's guided steps).
-export function buildLineItemCard(createElement, identity, {nested = false, expanded = false, layout, depth = 0} = {}) {
-  const heading = createElement("line-item", {className:"mira-card--line local-ui-settings-line-item mira-row--management local-ui-management-row local-ui-line-item-split mira-card--columns"});
+export function buildLineItemCard(createElement, identity, options) {
+  return columnCard(createElement, identity, false, options);
+}
+
+// Instructions are block content, never a modifier on a line item.
+export function buildGuidedCard(createElement, identity) {
+  return columnCard(createElement, identity, true);
+}
+
+function columnCard(createElement, identity, guided, {nested = false, layout, depth = 0} = {}) {
+  const heading = createElement("line-item", {className:(guided ? "mira-card--expanded mira-card--guided" : "mira-card--line") + " local-ui-settings-line-item mira-row--management local-ui-management-row local-ui-line-item-split mira-card--columns"});
   if (nested) heading.classList.add("mira-card--nested");
-  if (["balanced", "stacked", "tally", "guided"].includes(layout)) heading.classList.add("mira-card--" + layout);
+  if (["balanced", "tally"].includes(layout)) heading.classList.add("mira-card--" + layout);
   if (layout === "choice-grid" || layout === "tree") {
     heading.classList.add("mira-card--" + layout);
     if (depth === 1 || depth === 2) heading.classList.add("mira-card--level-" + depth);
   }
-  if (expanded) heading.classList.add("mira-card--expanded");
   heading.dataset.localUiCardLayout = "columns";
   const actions = createElement("inline-form", {tag:"span", className:"mira-card__controls local-ui-card-controls"});
   heading.append(identity, actions);

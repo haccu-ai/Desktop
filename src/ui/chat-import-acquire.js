@@ -1,4 +1,5 @@
-import {buildEditorStack,buildChoice,buildList,fileDropMarkup} from "./style-central.js";
+import {sourceChoices} from "./chat-import-panels.js";
+import {buildEditorStack,buildChoice,buildList,reflectBulkChoice,toggleBulkRows,fileDropMarkup} from "./style-central.js";
 import {longDate,withoutZeros} from "./chat-import-backup.js";
 
 // Every file under what was dropped or chosen, with the path it has inside a dropped folder.
@@ -38,13 +39,13 @@ export async function prepareInput(files, { state, panel, text, say, host, check
   if (old) await host.cancel(old);
   check();
   if (!empty) return true;
-  panel.show([{ name: files[0].path, text: text("reason.empty"), layout: "stacked" }], null);
+  panel.show([{ name: files[0].path, text: text("reason.empty") }], null);
   say(text("backupFile.empty"), true);
   return false;
 }
 
 // D7, D11, D21. These pages choose one source for the existing job and grid.
-export function createAcquisitionPages({failure,ask,ui,readManifest,guided,run,host,store,text,button,panels,show,previous,reading,ensureJob,say,proceed,showRequest,showFile,
+export function createAcquisitionPages({failure,ask,ui,readManifest,guided,run,host,store,text,button,panels,show,previous,reading,ensureJob,say,proceed,showRequest,accept,finish,appOf,
   createRightPaneElement,createRightPaneField,createRightPaneAction,attachSecretToggle}) {
   const stack=()=>buildEditorStack(createRightPaneElement);
   const back=()=>button(text("wizard.back"),"action",previous);
@@ -65,6 +66,7 @@ export function createAcquisitionPages({failure,ask,ui,readManifest,guided,run,h
         check();
         say(row.preparing?text("progress.preparing"):text("progress.reading",{n:[row.file,row.total]}));
       };
+      const expected=body.ids && body.app;
       const action=host.acquire(state.job,route,body,signal,route==="site/signin"?progress:undefined);
       body=null;
       const result=await action;
@@ -72,7 +74,7 @@ export function createAcquisitionPages({failure,ask,ui,readManifest,guided,run,h
       if(result.ready) {
         state.acquired=!result.supplied;
         const preview=await host.scan(state.job,signal);check();
-        if(preview.none) throw {text:"file.none"};
+        if(preview.none || (expected && preview.app!==expected)) throw {text:"file.none"};
         const states=await store.compare(preview.chats.filter(c=>c.conversationId));check();
         Object.assign(state,{preview,states,group:result.supplied?state.group:state.phase});
       }
@@ -205,6 +207,91 @@ export function createAcquisitionPages({failure,ask,ui,readManifest,guided,run,h
     element.append(panels.paragraph(text(group+".found")),list);
     show(group,group+".title",{element},[back()],[next(()=>r.accounts.length>1?accounts(app,r.accounts):take(app,r.accounts[0].id))]);
   }
+  function sessions(app) {
+    const element=stack(),list=buildList({className:"local-ui-pane-list",dense:true});
+    const search=createRightPaneField(ui("overview.searchThreads"),"search");
+    search.setAttribute("aria-label",ui("overview.searchThreads"));
+    const all=buildChoice(),file=button(text("program.folder"),"action",()=>showFile({app:app.id},"coding"));
+    let rows=[],shown=[],listed;
+    const picked=()=>rows.filter(row=>row.input.checked);
+    const go=next(async()=>{
+      if(!rows.length) return load();
+      const result=await send("local/take",{app:app.id,ids:picked().map(row=>row.id)});
+      if(result?.ready) return proceed();
+      // A failed scan may already own staged files. Return to a fresh,
+      // unchecked list only on an explicit retry, not after Cancel.
+      const state=run();
+      if (state?.phase!=="sessions") return;
+      const job=state.job;
+      Object.assign(state,{job:null,acquired:false,preview:null});
+      if(job) await host.cancel(job).catch(()=>{});
+      if(run()===state && state.phase==="sessions"){
+        rows=[];draw();
+        go.disabled=false;go.textContent=text("program.tryAgain");
+      }
+    },true);
+    const sync=()=>{
+      const count=picked().length;
+      reflectBulkChoice(all,shown.filter(row=>row.input.checked).length,shown.length);
+      go.disabled=!count;
+      go.textContent=text("wizard.next")+(count?" ("+count+")":"");
+    };
+    const draw=()=>{
+      const query=search.value.trim().toLocaleLowerCase();
+      shown=rows.filter(row=>row.match.includes(query));
+      list.replaceChildren(...shown.map(row=>row.element));
+      sync();
+    };
+    async function load() {
+      rows=[];draw();
+      const result=await send("local/take",{app:app.id,inspect:true},true);
+      if(run()?.phase!=="sessions") return;
+      if(!result?.threads){go.disabled=false;go.textContent=text("program.tryAgain");return;}
+      listed=run().job;
+      rows=result.threads.map(({id,title,project,modified})=>{
+        const detail=[project,longDate(modified)].filter(Boolean).join(" · ");
+        const input=buildChoice({attributes:{"aria-label":title}});
+        input.onchange=sync;
+        const element=panels.row(title,detail,[input]);
+        element.title=title+" · "+detail;
+        return {id,input,element,match:(title+" "+project).toLocaleLowerCase()};
+      });
+      if(!rows.length) say(text("program.none"));
+      draw();
+    }
+    all.onchange=()=>{toggleBulkRows(shown,row=>row.input.checked,(row,on)=>{row.input.checked=on;});sync();};
+    search.oninput=draw;
+    element.append(panels.paragraph(text("coding.select")),search,panels.row(app.label,"",[all]),list);
+    const watch=()=>{
+      const controller=new AbortController();
+      queueMicrotask(()=>{if(!controller.signal.aborted && (!listed||listed!==run().job)) void load();});
+      return controller;
+    };
+    show("sessions","coding.title",{element,watch},run().phase?[back(),file]:[file],[go]);
+  }
+  function showSource() {
+    const choices = sourceChoices(run().apps, ui);
+    let go;
+    const panel = panels.source(choices, () => { go.disabled = false; });
+    go = next(() => {
+      const choice=panel.selected(),app=appOf(choice?.app);
+      if (app?.getExport?.transcript) return sessions(app);
+      return choose(choice,app);
+    }, true);
+    show("source", "source.title", panel, [button(text("wizard.cancel"), "action", finish)], [go]);
+  }
+
+  // "A file I already have", or the Import row's "From a backup file", which has no first page to go back to (D1).
+  function showFile(choice, group = "file", supplied) {
+    let go;
+    const panel = panels.file({ onFiles: (files) => accept(files, panel, go), group });
+    if (group === "coding") panel.transcriptApp = choice.app;
+    go = next(() => proceed(), true);
+    show("file", `${group}.title`, panel, run().phase ? [back()] : [], [go], { narrow: group === "backupFile" && "short" });
+    run().group = group;
+    if(supplied) void accept(supplied,panel,go);
+  }
+
   function choose(choice,app) {
     if(choice.id==="program") return program();
     if(choice.id==="site"||app?.routes.includes("site")) return site(app??run().apps.find(a=>a.routes.includes("site")));
@@ -255,6 +342,6 @@ export function createAcquisitionPages({failure,ask,ui,readManifest,guided,run,h
     });
     show(guide.download, `${guide.download}.title`, panel, [button(text("wizard.back"), "action", previous)], [next]);
   }
-  return {choose,accounts,feedback,showDownload};
+  return {showSource,showFile,sessions,accounts,feedback,showDownload};
 
 }

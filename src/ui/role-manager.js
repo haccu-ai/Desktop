@@ -65,7 +65,11 @@ export function createRoleManagerUi({ createHouseSelect, api, ui, createRightPan
         return section;
       }
       if (["automatic_requested","pending","applying","failed","target_only_fallback","unavailable"].includes(row.acceleration.state)) {
-        note(ui("roleManager.state." + (row.acceleration.appliedEnabled && row.acceleration.state === "automatic_requested" ? "engaged" : row.acceleration.state)));
+        if (row.acceleration.appliedEnabled && row.acceleration.state === "automatic_requested") {
+          const active = buildLineItemCard(createRightPaneElement, createRightPaneElement("meta", {tag:"span", text:ui("roleManager.state.engaged")}));
+          active.actions.append(createRightPaneElement("meta", {tag:"span", text:current.rows[0].primary.label}));
+          section.append(active.heading);
+        } else note(ui("roleManager.state." + row.acceleration.state));
       }
       const picker = buildDropdown(createHouseSelect, {label: ui("roleManager.accelerationPolicy")});
       const select = picker.select;

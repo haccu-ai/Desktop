@@ -20,6 +20,7 @@
   overflow-wrap:anywhere;
   pointer-events:none;
 }
+.mira-tooltip[popover] { inset:auto; margin:0; }
 .mira-tooltip[hidden] {
   display:none;
 }
@@ -138,3 +139,19 @@ aside[data-local-ui-expanded="false"] [data-local-ui-tooltip]::after {
 .mira-nav-section__children [data-local-ui-item-tooltip="true"]:has([data-local-ui-ellipsis-trigger="true"]:hover)::after {
   opacity:0;
 }
+
+.mira-tooltip__info {
+  display:inline-grid;
+  place-items:center;
+  margin-inline-start:.45em;
+  inline-size:1em;
+  block-size:1em;
+  border:1px solid currentColor;
+  border-radius:50%;
+  color:inherit;
+  font-size:var(--mira-type-size-secondary);
+  line-height:var(--mira-leading-glyph);
+  cursor:help;
+}
+.mira-tooltip__info::before {content:"i"}
+.mira-tooltip[data-local-ui-tooltip-category="settings"] {max-width:min(52ch,calc(100vw - 24px))}

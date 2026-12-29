@@ -117,7 +117,7 @@ export function createHostCommandRunner({ capabilities, parentSignal,
         child.on("error", () => { startCleanupClock(); }); // Observer owns classification; setup failure must not become unhandled.
         try {
           record.observer = capabilities.observeBwrapCommand({ child, statusFd: layout.statusFd, lifeFd: layout.lifeFd,
-            signal: combined, timeoutMs: launch.timeoutMs, signalOwnedGroup });
+            signal: combined, timeoutMs: launch.timeoutMs, onOutput: launch.onOutput, signalOwnedGroup });
         } catch { setupDebt(); return; }
         const observer = record.observer;
         observer.result.then((receipt) => {

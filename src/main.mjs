@@ -39,7 +39,7 @@ async function awaitRouterHealth({ app, router, abortSignal }) {
   if (healthError) throw healthError;
 }
 
-export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "runtime/phase2"), uiPort = numericPort("MIRA_UI_PORT", 0), llamaPort = numericPort("MIRA_LLAMA_PORT", 0), binary, openDuringModelRestore = false, desktopLauncher = false, onStartupStage, onDesktopExit, abortSignal: callerAbortSignal } = {}) {
+export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "runtime/phase2"), uiPort = numericPort("MIRA_UI_PORT", 0), llamaPort = numericPort("MIRA_LLAMA_PORT", 0), binary, openDuringModelRestore = false, desktopLauncher = false, interactiveGraphics = true, onStartupStage, onDesktopExit, abortSignal: callerAbortSignal } = {}) {
   for (const [name, port] of [["MIRA_UI_PORT", uiPort], ["MIRA_LLAMA_PORT", llamaPort]]) if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`${name}_INVALID`);
   // R01-A — an ordinary startup (direct CLI or in-process) always reaches the
   // composition with a real root-owned AbortSignal; an explicit caller signal
@@ -173,7 +173,7 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     const loadWindowsDialog = loadWindowsHostScript && (() => loadWindowsHostScript("dialog"));
     composition = createPhase4Composition({ repoRoot, dataRoot, app, artifacts: verified, incarnationId, signal: abortSignal, llamaArtifact, ffmpegArtifact,
       loadWindowsShare: loadWindowsHostScript && (kind => loadWindowsHostScript(kind === "share-list" ? "share-list" : "share")),
-      loadWindowsDialog, loadWindowsUrlHost: loadWindowsHostScript && (kind => loadWindowsHostScript(kind === "mail" ? "mail" : "desktop")),
+      loadWindowsDialog, loadWindowsUrlHost: loadWindowsHostScript && (kind => loadWindowsHostScript(kind === "mail" || kind === "login-return" ? kind : "desktop")),
       loadWindowsImportDesktop: loadWindowsHostScript && (() => loadWindowsHostScript("imports")) });
     if (hostCommandCapabilities) orderInvalid();
     const commandCapabilities = composition.services.hostShield.commandCapabilities;
@@ -195,7 +195,7 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     const capacity = createContextCapacity({ runFacts, runFit, ram, resolveProjector: aliases.resolveProjector, payloadPid, helperCwd: dirname(app.binary) });
     library = createModelLibrary({ dataRoot:app.dataRoot, router, capacity, runFacts, ram, syncFolder, pickDirectory:runModelPicker });
     if (syncFolder) await library.refresh();
-    const cycleA = createCycleABrowseService({ selectionStartup, dataRoot: app.dataRoot, runFacts, runZenity: runModelPicker, payloadPid, incarnationId, revision, capacity, onFinal: (evidence) => local.selection.issueLease(evidence), findRemembered: async id => await local.selection.rememberedModels.find(id) ?? library.find(id), planProfiles: (input) => local.selection.planProfiles(input) });
+    const cycleA = createCycleABrowseService({ deferUnremembered:desktopLauncher, selectionStartup, dataRoot: app.dataRoot, runFacts, runZenity: runModelPicker, payloadPid, incarnationId, revision, capacity, onFinal: (evidence) => local.selection.issueLease(evidence), findRemembered: async id => await local.selection.rememberedModels.find(id) ?? library.find(id), planProfiles: (input) => local.selection.planProfiles(input) });
     const backgroundRestore = openDuringModelRestore && selectionStartup.decision.decision === "COMMITTED" &&
       selectionStartup.journalSnapshot.kind === "absent";
     const warmStartup = windowsHost && backgroundRestore ? (target, signal) => app.warmWindowsModel(target, signal) : undefined;
@@ -211,7 +211,8 @@ export async function startPhase2({ repoRoot = root, dataRoot = resolve(root, "r
     onStartupStage?.("services");
     await composition.initializeOwners();
     checkAbort();
-    const recovery = local.selection.recoverStartup();
+    // Only a desktop shell opened during restore can answer the startup chooser.
+    const recovery = local.selection.recoverStartup(backgroundRestore && desktopLauncher && interactiveGraphics ? cycleA.waitForStartupChoice : undefined);
     if (backgroundRestore) {
       // The selection owner holds target admission until its final ready transition.
       recovery.catch(error => {

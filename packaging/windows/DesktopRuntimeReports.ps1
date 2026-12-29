@@ -7,7 +7,7 @@ function Write-DesktopCheckpoint {
         $Report['desktop_version'] = $null
         try {
             $productInfo = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'product.json') -Raw | ConvertFrom-Json
-            if ($productInfo.displayVersion -cmatch '^v?[0-9.]+[a-z]?$') { $Report.desktop_version = $productInfo.displayVersion }
+            if ($productInfo.displayVersion -is [string] -and !([string]::IsNullOrWhiteSpace($productInfo.displayVersion)) -and $productInfo.displayVersion.Length -le 96 -and $productInfo.displayVersion -notmatch '\p{Cc}') { $Report.desktop_version = $productInfo.displayVersion }
         } catch { } # Missing metadata must not mask the reason setup failed.
     }
     $snapshot = [ordered]@{}
@@ -61,8 +61,44 @@ function Sync-DesktopLaunchFailure($Trace, $Report, $Path) {
     $Report.linux.status = 'fail'
     $Report.linux['failure'] = $failure
     $Report.linux.detail = "Failed during $($failure.stage): $($failure.codes -join ', ')"
+    $browser = @($failure.codes | Where-Object { $_ -cmatch '^MIRA_BROWSER_(?:EXIT_[0-9]+|SIG[A-Z]+|[A-Z_]+)$' } |
+        ForEach-Object { ($_ -creplace '^MIRA_BROWSER_', '').Replace('_',' ').ToLowerInvariant() })
+    if ($browser.Count) { $Report.linux.detail += "; Browser: " + ($browser -join "; ") }
     if ($Report.detail) { $Report.detail += "; " }
     $Report.detail += $Report.linux.detail
     try { Write-DesktopCheckpoint $Report $Path 'linux_failure' -Final }
     catch { Write-Verbose 'Early Linux failure checkpoint unavailable' }
+}
+
+# Read-only, optional process counters scoped to the active elevation.
+function Get-DesktopUpdaterActivity($Operation, $Stages) {
+    $map = $view = $null
+    try {
+        $map = [IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting("Local\HACCU.Setup.$Operation.IO", [IO.MemoryMappedFiles.MemoryMappedFileRights]::Read)
+        $view = $map.CreateViewAccessor(0, 16, [IO.MemoryMappedFiles.MemoryMappedFileAccess]::Read)
+        $read = $view.ReadInt64(0)
+        $written = $view.ReadInt64(8)
+        if ($read -gt 0 -or $written -gt 0) {
+            return "`r`n" + $Stages.activity.Replace('{read}', ($read / 1000000).ToString('N1')).Replace('{written}', ($written / 1000000).ToString('N1'))
+        }
+    } catch { } finally {
+        if ($view) { $view.Dispose() }
+        if ($map) { $map.Dispose() }
+    }
+}
+
+function Get-DesktopStageText($stage, $Stages, $parts, $State) {
+    $text = $Stages.PSObject.Properties[$stage].Value
+    if ($stage -in 'updateWsl','installWsl' -and $parts[0] -eq 'windowsPrerequisite') {
+        $text += Get-DesktopUpdaterActivity $State.operation $Stages
+    }
+    if ($stage -eq 'downloadingComponents' -and $parts.Count -eq 3 -and !$parts[2] -and $parts[1] -match '^[0-9]{1,10}$') {
+        $text += "`r`n{0:N1} MB" -f ([long]$parts[1] / 1000000)
+    }
+    return $text
+}
+
+function Set-DesktopExitEvidence($Report, $Child, $Trace) {
+    $Report.linux['exit_code'] = $Child.ExitCode
+    $Report.linux['closing_observed'] = [bool]($Trace -and $Trace.state.closing)
 }

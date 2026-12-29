@@ -38,26 +38,6 @@
   --mira-ink-58: color-mix(in srgb, CanvasText 58%, transparent);
 }
 
-/* Semantic roles for solid system surfaces, borders and text. */
-:root {
-  --mira-color-surface-inset: var(--mira-grey-3);
-  --mira-color-surface-card: var(--mira-grey-4);
-  --mira-color-surface-hover: var(--mira-grey-7);
-  --mira-color-surface-highlight: var(--mira-grey-9);
-  --mira-color-surface-action: var(--mira-grey-14);
-  --mira-color-surface-primary: var(--mira-grey-18);
-  --mira-color-surface-emphasis: var(--mira-grey-27);
-  --mira-color-border: var(--mira-grey-42);
-  --mira-color-text-subtle: var(--mira-grey-58);
-  --mira-color-text-muted: var(--mira-grey-58);
-  --mira-color-text-secondary: var(--mira-grey-68);
-  --mira-color-text: var(--mira-grey-76);
-  --mira-color-text-strong: var(--mira-grey-88);
-  --mira-color-border-muted: var(--mira-grey-58);
-  --mira-color-border-strong: var(--mira-grey-76);
-  --mira-color-surface-indicator: var(--mira-grey-27);
-}
-
 /* Layout rhythm for existing rows, fields, panels and toolbars. */
 :root {
   --mira-space-2: 2px;
@@ -142,7 +122,6 @@
   --mira-height-compact-mark:var(--mira-size-5);
   --mira-height-description-rule:var(--mira-size-1);
   --mira-height-destination-icon:var(--mira-size-23);
-  --mira-height-device-code-row:var(--mira-size-64);
   --mira-height-divider:var(--mira-size-1);
   --mira-height-editor-icon:var(--mira-size-18);
   --mira-height-export-choice:var(--mira-size-16);
@@ -319,6 +298,16 @@
 
 /* Colour values used across the existing controls. */
 :root {
+  --mira-nav-default-width:288px;
+  --mira-syntax-keyword:light-dark(var(--mira-colour-7846a2),var(--mira-colour-d2a8ff));
+  --mira-syntax-literal:light-dark(var(--mira-colour-277543),var(--mira-colour-a8d5ad));
+  --mira-syntax-name:light-dark(var(--mira-colour-00579d),var(--mira-colour-92c9ff));
+  --mira-colour-7846a2: #7846a2;
+  --mira-colour-d2a8ff: #d2a8ff;
+  --mira-colour-277543: #277543;
+  --mira-colour-a8d5ad: #a8d5ad;
+  --mira-colour-00579d: #00579d;
+  --mira-colour-92c9ff: #92c9ff;
   --mira-colour-0008: #0008;
   --mira-colour-111: #111;
   --mira-colour-261d0e: #261d0e;

@@ -13,10 +13,7 @@
   let provisional = 0, timer, observeContinuation, finished = false;
   const now = () => Math.floor(performance.now());
   const chat = path => path.endsWith('/v1/chat/completions');
-  const pathOf = input => { const url = new URL(input instanceof Request ? input.url : input, location.href); return url.origin === location.origin ? url.pathname : ''; };
-  const signalOf = (input, init) => init?.signal || (input instanceof Request ? input.signal : undefined);
-  const headersOf = (input, init) => { const h = new Headers(input instanceof Request ? input.headers : undefined); new Headers(init?.headers).forEach((v,k) => h.set(k,v)); return h; };
-  const { boundedText, bodyOf } = parser;
+  const { boundedText, bodyOf, pathOf, signalOf, headersOf } = parser;
   function schedule() {
     clearTimeout(timer); timer = undefined;
     let nearest = Infinity;
@@ -58,10 +55,6 @@
     if (signal.aborted) stop(); else signal.addEventListener('abort',stop,{once:true});
     return cleanup;
   }
-  function groupKey(calls) { return parser.canonical(calls.map(({id,name,args}) => ({id,name,args}))); }
-  // C-R7: correlation inputs copied verbatim; the backend validates all of them.
-  const segmentPathOf = value => ({ snapshotId:value?.snapshotId ?? null, outputAssistantId:value?.outputAssistantId ?? null,
-    receiptParentId:value?.receiptParentId ?? null, conversationId:value?.conversationId ?? null, triggerUserId:value?.triggerUserId ?? null });
   function failCandidates(candidates, reason) { for (const run of new Set(candidates)) retire(run,reason); throw new Error('Tool invocation identity conflict'); }
   async function observedFetch(input, init) {
     const path = pathOf(input);
@@ -86,22 +79,21 @@
       run = existing || {token,conversationId,model:request?.model,timeout,calls:[],retired:false,deadline:null,continuing:false,streaming:false,abortCleanups:new Set(),controller:new AbortController(),lastContinuation:null,
         // C-R7: the original wire identity stays run.conversationId; the browser facts are separate.
         browserConversationId:snapshot?.conversationId ?? null, triggerUserId:snapshot?.triggerUserId ?? null,
-        segmentPath:segmentPathOf(snapshot), segmentId:null, coordinatorId:null};
+        segmentPath:parser.segmentPathOf(snapshot), segmentId:null, coordinatorId:null};
       if (!existing) run.canSteer = response.headers.get('x-mira-steering') === 'tool-boundary';
       runs.set(token,run); cleanup = attachAbort(run,signal); current(run,signal);
       // C-R7: the response's segment identity and live metadata precede the pump.
       run.segmentId = response.headers.get('x-mira-stream-id');
       run.coordinatorId = response.headers.get('x-mira-coordinator-id');
       const livePath = request?.__mira_live_browser_path_v1;
-      if (livePath) run.segmentPath = segmentPathOf(livePath);
+      if (livePath) run.segmentPath = parser.segmentPathOf(livePath);
       run.streaming = true; run.deadline = null; schedule();
       if (!response.body) throw new Error('Tool response body missing');
       const providerFailures = run.providerFailures ??= new Map();
       const reader = parser.createReader(response.headers.get('content-type'), progress => {
         if (run.retired || run.controller.signal.aborted || signal?.aborted) return;
-        window.dispatchEvent(new CustomEvent('mira-generation-progress', { detail: {
-          ...progress, runToken: run.token, conversationId: run.browserConversationId,
-        } }));
+        run.progress = { ...progress, runToken: run.token, conversationId: run.browserConversationId };
+        window.dispatchEvent(new CustomEvent('mira-generation-progress', {detail:run.progress}));
       }, failure => providerFailures.set(failure.personaId, failure));
       const sse = String(response.headers.get('content-type')).toLowerCase().includes('text/event-stream');
       const source = response.body.getReader();
@@ -235,11 +227,17 @@
   }
   // Stock knows the chat and call ID at permission time, but its later
   // fetch normally contains only name and arguments. Never guess by recency.
-  const readIntent = new WeakMap();
+  const toolIntent = new WeakMap();
+  globalThis.__miraCommandProgress = signal => parser.commandProgress(toolIntent,signal,
+    detail => window.dispatchEvent(new CustomEvent("mira-command-progress",{detail})));
   const preparedSearches = new WeakSet();
   const safeReads = new Set(['web_search_web','documents_read_document','documents_list_documents','search_project_sources']);
   // Stock requests one permission at a time, even for same-name calls.
   // Keep only the current card identity. This grants no execution authority.
+  // Replay only live measurements on tab return. Retirement removes the run.
+  globalThis.__miraActiveProgress = id => {
+    for (const run of runs.values()) if (id && run.browserConversationId === id && run.progress) return {...run.progress};
+  };
   globalThis.__miraCanSteer = (chat, assistant) => [...runs.values()].some(run =>
     run.canSteer && !run.retired && !run.controller.signal.aborted && run.browserConversationId === chat &&
     run.segmentPath.outputAssistantId === (typeof assistant === "number" ? "n:" : "s:") + assistant);
@@ -250,21 +248,21 @@
   };
   globalThis.__miraWithWebPermission = async (conversationId, callId, name, ask, signal) => {
     const web = name === 'web_search_web' || name === 'web_fetch_web_page';
-    if (signal) readIntent.delete(signal);
+    if (signal) toolIntent.delete(signal);
     if (name?.startsWith("host_")) {
       if (!conversationId || !callId || hostCards.has(conversationId)) return null;
       hostCards.set(conversationId, {name, callId, signal});
       try { return await ask(); }
       finally { hostCards.delete(conversationId); }
     }
-    if (!web && !safeReads.has(name)) return ask();
+    if (!web && !safeReads.has(name) && name!=="seam_command") return ask();
     expire();
     const matches = [...runs.values()].filter(run => !run.streaming && run.browserConversationId === conversationId
       && run.calls.some(call => call.id === callId && call.name === name && !call.effect));
-    if (matches.length !== 1) return null; // No permission: stock records a failed result, never a dispatch.
+    if (matches.length !== 1) return name==="seam_command" ? ask() : null; // No permission: stock records a failed result, never a dispatch.
     const [run] = matches;
     const call = run.calls.find(c => c.id === callId && c.name === name);
-    if (signal && safeReads.has(name)) readIntent.set(signal, {run,call});
+    if (signal && (safeReads.has(name) || name==="seam_command")) toolIntent.set(signal, {run,call});
     if (!web) return ask();
     current(run,signal);
     // Keep interactive sign-in in the existing human-wait phase, before
@@ -312,20 +310,21 @@
     const frozenFetch = window.fetch.bind(window);
     window.fetch = async (input, init) => {
       const path = pathOf(input);
-      if (!['/tools','/_runtime/mcp'].includes(path) && !chat(path)) return frozenFetch(input,init);
+      const connection = /^\/_runtime\/mcp\/(p[a-f0-9]{16})$/.exec(path)?.[1];
+      if (!connection && !['/tools','/_runtime/mcp'].includes(path) && !chat(path)) return frozenFetch(input,init);
       const payload = await bodyOf(input,init);
       if (!payload) return frozenFetch(input,init);
       const continuation = chat(path) && payload.messages?.at(-1)?.role === 'tool';
       const name = path === '/tools' ? payload.tool : payload.method === 'tools/call' ? payload.params?.name : null;
-      if (!continuation && !names.has(name)) return frozenFetch(input,init);
+      if (!continuation && !(connection ? typeof name === "string" && name.startsWith("mcp__"+connection+"__") : names.has(name))) return frozenFetch(input,init);
       expire();
       if (continuation) {
         const first = payload.messages.findLastIndex(message => message.role === 'assistant' && Array.isArray(message.tool_calls));
         const assistant = payload.messages[first], results = payload.messages.slice(first+1);
-        const group = parser.complete(assistant?.tool_calls || []), key = groupKey(group);
+        const group = parser.complete(assistant?.tool_calls || []), key = parser.groupKey(group);
         const owner = headersOf(input,init).get('x-conversation-id');
         const matches = [...runs.values()].filter(run => (!owner || !run.browserConversationId || owner === run.browserConversationId || owner === run.conversationId)
-          && !run.retired && (run.lastContinuation?.groupKey === key || (!run.streaming && groupKey(run.calls) === key)));
+          && !run.retired && (run.lastContinuation?.groupKey === key || (!run.streaming && parser.groupKey(run.calls) === key)));
         if (matches.length !== 1) return failCandidates(matches,'ambiguous_continuation');
         const run = matches[0], signal = signalOf(input,init); current(run,signal);
         if (!group.length || results.length !== group.length || results.some((result,i) => result.role !== 'tool' || result.tool_call_id !== group[i].id)) return failCandidates([run],'invalid_continuation');
@@ -373,6 +372,11 @@
           const response = await observedFetch(input,{...init,headers,body:JSON.stringify(payload),signal:requestSignal});
           current(run,requestSignal);
           if (!response.ok || response.status === 204) throw new Error('Initial continuation was not accepted');
+          // Presentation only, after the server has accepted the receipts.
+          // A duplicate acknowledgement never reaches this branch.
+          parser.commandResults(group,outcomes,run.browserConversationId,
+            detail=>window.dispatchEvent(new CustomEvent("mira-command-result",{detail})),
+            detail=>window.dispatchEvent(new CustomEvent("mira-workspace-written",{detail})));
           resolve(true); return response;
         } catch (error) { resolve(false);retire(run,'continuation_failed');throw error; }
         finally { run.continuing = false;cleanup(); }
@@ -380,7 +384,7 @@
       const args = path === '/tools' ? payload.params ?? {} : payload.params?.arguments ?? {};
       const encoded = parser.canonical(args);
       const sourceSignal = signalOf(input,init);
-      const intent = readIntent.get(sourceSignal);
+      const intent = name==="seam_command" ? undefined : toolIntent.get(sourceSignal);
       const eligible = call => !call.effect && call.name === name && parser.canonical(call.args) === encoded;
       const matches = [...runs.values()].filter(run => !run.retired && !run.streaming && !run.continuing && run.calls.some(eligible));
       // Retry the lookup once, not the effect. The same signal, live run,

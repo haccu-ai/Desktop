@@ -33,6 +33,10 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
   async function modelPicker({signal} = {}) {
     const args = ["--file-selection", "--title=Choose a GGUF model", "--file-filter=GGUF models | *.gguf", "--modal"];
     const options = {timeout:600000, successExitCodes:[0,1], signal};
+    return attachedChooser(args, options);
+  }
+  async function attachedChooser(args, options) {
+    const {signal} = options;
     const pid = desktopWindowPid();
     if (pid && desktopEnvironment.DISPLAY) {
       // Some Zenity builds accept --attach but use a GTK native chooser
@@ -45,7 +49,7 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
       const match = /^([1-9]\d{0,9}) ([1-9]\d{0,9})\n$/.exec(parent?.stdout);
       if (match && Number(match[1]) <= 0xffffffff && Number(match[2]) <= 0xffffffff && pid === desktopWindowPid()) {
         args.push("--attach=" + match[1]);
-        options.context = {env:{...desktopEnvironment, DESKTOP_STARTUP_ID:"_TIME" + match[2]}};
+        options.context = {env:{...(options.context?.env ?? desktopEnvironment), DESKTOP_STARTUP_ID:"_TIME" + match[2]}};
       }
     }
     return runCycleAChild("zenity",args,options);
@@ -55,7 +59,7 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
     for (const prefix of ["ZENITY", "DIALOG"])
       for (const key of ["OK", "CANCEL", "ESC", "ERROR", "EXTRA", "TIMEOUT"])
         delete env[`${prefix}_${key}`];
-    const result = await runCycleAChild("zenity", args, {
+    const result = await attachedChooser([...args, "--modal"], {
       timeout: 600000,
       successExitCodes: [0, 1],
       rawStdout: true,

@@ -120,7 +120,9 @@ export function describeGaps(primary, groups, revision, review, changed) {
 
 const hex = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 export function validGroup(body, ids) {
-  return body && Object.keys(body).sort().join(",") === "choices,expectedRevision,modelIdentity,prefer,version" && typeof body.prefer === "boolean" &&
+  const only = body && Object.hasOwn(body,"onlyHere");
+  if (only && !(body.onlyHere === true && body.prefer && decodeTargetIdentity(body.modelIdentity)?.k === "l")) return false;
+  return body && Object.keys(body).sort().join(",") === (only ? "choices,expectedRevision,modelIdentity,onlyHere,prefer,version" : "choices,expectedRevision,modelIdentity,prefer,version") && typeof body.prefer === "boolean" &&
     decodeTargetIdentity(body.modelIdentity) && hex(body.version) && Number.isSafeInteger(body.expectedRevision) &&
     body.expectedRevision >= 0 && body.choices && Object.getPrototypeOf(body.choices) === Object.prototype &&
     Object.keys(body.choices).length > 0 && Object.entries(body.choices).every(([role,id])=>ids.has(role) && hex(id));
@@ -183,8 +185,9 @@ export function temporaryHelpers() {
     apply(identity,changes) {
       sessions.set(identity,{...sessions.get(identity),...changes});
     },
-    remove(roles) {
+    remove(roles, only) {
       for (const [identity,bindings] of sessions) {
+        if (only && identity !== only) continue;
         for (const role of roles) delete bindings[role];
         if (!Object.keys(bindings).length) sessions.delete(identity);
       }

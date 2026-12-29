@@ -3,6 +3,7 @@
 // removes what Projects holds, each item only while it is still exactly what
 // the import made. Every removal is recorded as it happens, so an undo that
 // stops part-way is run again and finishes what is left.
+import {portableSettings} from "../../ui/portable-settings.js";
 import ui from "../../../config/ui-text.json" with { type: "json" };
 import { randomUUID, createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
@@ -218,6 +219,12 @@ export function createUndo({ dataRoot, ledger, writer, parts = {}, label }) {
     return { saved: Object.keys(names).length };
   }
 
+  // The host must also protect Undo written by older browser modules.
+  function windowRecord({before,restored}) {
+    const clean = row => row?.settings ? {...row, settings:portableSettings(row.settings)} : row;
+    return {before:clean(before), restored:clean(restored)};
+  }
+
   // The window's settings before and as restored, for an undo to put back unless changed since (O28).
   async function saveReplacedSettings(jobId, values) {
     const plainValue = (value) => value === null || (value !== null && typeof value === "object" && !Array.isArray(value));
@@ -225,7 +232,7 @@ export function createUndo({ dataRoot, ledger, writer, parts = {}, label }) {
     if (!plainValue(values) || !values || !plainValue(values.before) || !plainValue(values.restored)) fail("MIRA_CHAT_IMPORT_INPUT");
     await mkdir(folder(jobId), { recursive: true, mode: 0o700 });
     const prior = ledger.job(jobId).restore;
-    const digest = await preserve(join(folder(jobId), "browser-settings.json"), { before: values.before, restored: values.restored },
+    const digest = await preserve(join(folder(jobId), "browser-settings.json"), windowRecord(values),
       prior?.browser ? { digest: prior.browserDigest } : null);
     await ledger.record(jobId, (row) => {
       const restore = row.restore ??= { containers: [], added: [], owners: {} };
@@ -240,7 +247,7 @@ export function createUndo({ dataRoot, ledger, writer, parts = {}, label }) {
     try {
       const bytes = await readFile(join(folder(jobId), "browser-settings.json"));
       verify({ digest: restore.browserDigest }, sha(bytes));
-      return JSON.parse(bytes.toString());
+      return windowRecord(JSON.parse(bytes.toString()));
     }
     catch (error) { if (error?.code === "ENOENT") return null; throw error; }
   }

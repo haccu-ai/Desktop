@@ -1,3 +1,4 @@
+import { needsBasisRefit } from "./context-native.mjs";
 import { projectorFailure } from "./projector-fit.mjs";
 // A cleanly committed selection is user intent. Its native fit and execution
 // receipts belong to the old artifact. Only the normal selection transaction
@@ -12,17 +13,17 @@ function needsEngineRefit(state, artifacts) {
   const saved = state.selectionSnapshot.selection;
   return state.journalSnapshot.kind === "absent" && state.selectionSnapshot.kind === "valid" &&
     saved.v >= 2 && (saved.artifactIdentity !== artifacts.llama.artifactId ||
-      saved.piArtifactIdentity !== artifacts.pi.artifactId);
+      saved.piArtifactIdentity !== artifacts.pi.artifactId || needsBasisRefit(saved));
 }
 
-async function refitSavedSelection({ state, capacity, restoreGpuIds, ramChanged, operation, runFacts, readState, issueLease, admit }) {
+async function refitSavedSelection({ state, reselected, capacity, restoreGpuIds, ramChanged, operation, runFacts, readState, issueLease, admit }) {
   const saved = state.selectionSnapshot.selection;
   const signal = operation.controller.signal;
   const facts = await inspectCycleAModel(saved.file, { runFacts, signal });
   if (fileFactDigest(facts) !== saved.fileFactDigest || !admitCycleAModel(facts).admitted)
     throw new Error("PHASE3_CYCLE_C_FILE_DRIFT");
   const devices = await readCycleADevices({ runFacts, signal });
-  const changed = JSON.stringify(stableRecoveryDevices(devices)) !== JSON.stringify(saved.recovery.devices);
+  const changed = reselected || JSON.stringify(stableRecoveryDevices(devices)) !== JSON.stringify(saved.recovery.devices);
   let selectedDeviceIds = saved.devices;
   let planned;
   let profile = { id: saved.profile, context: saved.context, available: true };
@@ -43,7 +44,7 @@ async function refitSavedSelection({ state, capacity, restoreGpuIds, ramChanged,
     const { singleTokenContext } = await import("../../lib/pi-reply-capacity.mjs");
     const ceiling = planned?.profiles.find(item => item.id === "long" && item.available);
     if (ceiling && !singleTokenContext(ceiling.context)) {
-      if (saved.profile === "long" || saved.context > ceiling.context || singleTokenContext(saved.context))
+      if (saved.profile === "long" || (saved.context > ceiling.context && !planned.profiles.some(p => p.available && p.context === saved.context)) || singleTokenContext(saved.context))
         profile = ceiling;
     } else if (changed || !ramChanged || singleTokenContext(saved.context)) {
       throw new Error("LOCAL_MODEL_CONTEXT_UNAVAILABLE");
@@ -64,7 +65,7 @@ async function refitSavedSelection({ state, capacity, restoreGpuIds, ramChanged,
   await operation.background;
 }
 
-export async function runStartupRecovery({ startup, artifacts, restoreGpuIds, rememberedModels, operation, signal, capacity, begin, finish,
+export async function runStartupRecovery({ startup, artifacts, waitForStartupChoice, restoreGpuIds, rememberedModels, operation, signal, capacity, begin, finish,
   recover, readState, runFacts, issueLease, admit, modelState, reject }) {
   begin();
   const retire = () => operation.controller.abort(signal.reason);
@@ -79,6 +80,13 @@ export async function runStartupRecovery({ startup, artifacts, restoreGpuIds, re
       startup.selectionSnapshot.selection.devices.length > 0;
     const clean = pending?.kind === "absent" && startup.selectionSnapshot.kind === "valid" &&
       startup.selectionSnapshot.selection.v >= 2 && !!startup.selectionSnapshot.selection.recovery;
+    let reselected = false;
+    if (clean && waitForStartupChoice) {
+      const ids = await waitForStartupChoice(operation.controller.signal);
+      operation.controller.signal.throwIfAborted();
+      if (ids === null) return { state: "unconfigured", decision: "COMMITTED" };
+      reselected = JSON.stringify(ids) !== JSON.stringify([...startup.selectionSnapshot.selection.devices].sort());
+    }
     operation.token = capacity.acquire(upgrade || mayRefit || clean ? "selection" : "recovery");
     if (!startup) return await recover();
     const now = await readState();
@@ -86,7 +94,7 @@ export async function runStartupRecovery({ startup, artifacts, restoreGpuIds, re
         now.journalSnapshot.sha256 !== startup.journalSnapshot.sha256)
       throw new Error("PHASE3_CYCLE_C_PREFLIGHT_CHANGED");
     const ramChanged = clean && await rememberedModels?.ramChanged(now.selectionSnapshot.selection);
-    if (!upgrade && !ramChanged) {
+    if (!upgrade && !ramChanged && !reselected) {
       const result = await recover(mayRefit && retryRestore ? pending.sha256 : undefined);
       // Free GPU memory varies between launches. Never replay stale layer
       // counts. Reuse the ordinary transaction once for a clean receipt only.
@@ -95,7 +103,7 @@ export async function runStartupRecovery({ startup, artifacts, restoreGpuIds, re
       if (result?.state !== "error" || result.decision !== "COMMITTED" || !(hardware || placement)) return result;
     }
     try {
-      await refitSavedSelection({ state: now, capacity, restoreGpuIds, ramChanged, operation, runFacts, readState, issueLease, admit });
+      await refitSavedSelection({ state: now, reselected, capacity, restoreGpuIds, ramChanged, operation, runFacts, readState, issueLease, admit });
       return { state: modelState().state, decision: "COMMITTED" };
     } catch (error) {
       reject(error);

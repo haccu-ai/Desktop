@@ -2,6 +2,11 @@ import { headingMarkup } from "./control-heading.js";
 
 // Destination brand paths from Simple Icons 14.15.0 (CC0).
 const shapes = Object.freeze({
+  projectFiles: '<path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+  viewCode: '<path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/>',
+  codeOutline: '<path d="M8 4H4v4h4zM6 8v10h7M6 12h7M14 10h6v4h-6zM14 16h6v4h-6z"/>',
+  codeDependencies: '<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/>',
+  codeChanges: '<path d="M7 3v11m10-4v4a5 5 0 0 1-5 5h-2M14 6l3-3 3 3M17 3v8"/><circle cx="7" cy="18" r="3"/>',
   firstMatch: '<path d="M6 5v14 M17 6l-6 6 6 6"/>',
   previousMatch: '<path d="M15 6l-6 6 6 6"/>',
   nextMatch: '<path d="M9 6l6 6-6 6"/>',

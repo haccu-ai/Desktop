@@ -1,3 +1,4 @@
+import {liveTokens} from "./reply-tokens.mjs";
 import { estimateTokens } from "@earendil-works/pi-coding-agent";
 
 // Presentation only. Pi owns the stream, token estimator, history and retries.
@@ -10,6 +11,7 @@ export function publishGenerationProgress(aggregate, record, event, continuity) 
     const now = performance.now();
     let retry, percent;
     if (aggregate.records && !aggregate.records.includes(record)) return;
+    const counts = liveTokens(aggregate,event);
     if (event.type === "prompt_progress") {
       // llama's processed count already includes cached input. Never count this as output.
       const { processed, total } = event.progress;
@@ -33,7 +35,7 @@ export function publishGenerationProgress(aggregate, record, event, continuity) 
     } else if (event.type === "compaction_start") phase = "compacting";
     else if (event.type !== "compaction_end" && !(event.type === "agent_start" && aggregate.records?.length > 1)) return;
     if (!Number.isSafeInteger(tokens) || tokens < 0) return;
-    const value = { v: 1, phase, tokens, estimated, ...retry };
+    const value = { v: 1, phase, tokens, estimated, ...retry, ...counts };
     if (phase === "prefill") value.percent = percent;
     if (aggregate.records?.length > 1 && record.persona) {
       value.speaker = record.persona.title; value.position = record.index + 1; value.total = aggregate.records.length;

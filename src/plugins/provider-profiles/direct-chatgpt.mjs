@@ -35,16 +35,12 @@ export function createDirectChatGptSession(dataRoot, fetchFn = globalThis.fetch,
   const directory = join(dataRoot, "pi");
   const authPath = join(directory, "auth.json");
   const cataloguePath = join(directory, "chatgpt-catalogue.json");
-  const fetchCatalogue = boundedFetch(async (...args) => {
-    let response;
-    try { response = await fetchFn(...args); }
-    catch { throw profileError("PROVIDER_CATALOGUE_TEMPORARY", 503); }
-    if (response.status >= 500 || response.status === 429) {
-      await response.body?.cancel();
-      throw profileError("PROVIDER_CATALOGUE_TEMPORARY", 503);
-    }
-    return response;
-  }, "openai-chatgpt");
+  // Keep one private failure receipt. Never persist auth, payloads or exception text.
+  async function recordFailure(stage, status) {
+    const report = { at:new Date().toISOString(), stage };
+    if (Number.isInteger(status) && status >= 400 && status <= 599) report.httpStatus = status;
+    await atomicReplaceFile(join(dataRoot, "last-chatgpt-catalogue-failure.json"), JSON.stringify(report) + "\n").catch(() => {});
+  }
   const revocation = createDirectRevocation(directory, fetchFn, operations);
   let models;
   function storedGrant() {
@@ -134,22 +130,49 @@ export function createDirectChatGptSession(dataRoot, fetchFn = globalThis.fetch,
     // Discovery does not publish or delete anything. Startup can wait for the
     // network without reserving the provider writer or invalidating sessions.
     async discover(signal) {
-      const clientId = storedGrant()?.clientId;
-      const grant = await models.getAuth("openai", { signal });
-      if (!grant?.auth.apiKey || grant.source !== "OAuth") throw profileError("PROVIDER_PROFILE_UNAVAILABLE", 409);
-      const response = await fetchCatalogue("https://api.openai.com/v1/models", {
-        headers: { Authorization: "Bearer " + grant.auth.apiKey }, signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]), redirect: "error",
-      });
-      if (!response.ok) throw profileError("PROVIDER_PROFILE_UNAVAILABLE", 409);
-      const body = await response.json();
-      const { visible, cache } = project(body?.models, models);
-      const credential = storedGrant();
-      if (!clientId || credential?.clientId !== clientId) throw profileError("PROVIDER_PROFILE_UNAVAILABLE", 409);
-      return { clientId, visible, cache };
+      let stage = "authorization", status, request;
+      const fetchCatalogue = boundedFetch(async (...args) => {
+        let response;
+        try { response = await fetchFn(...args); }
+        catch { throw profileError("PROVIDER_CATALOGUE_TEMPORARY", 503); }
+        status = response.status;
+        if (status >= 500 || status === 429) {
+          await response.body?.cancel();
+          throw profileError("PROVIDER_CATALOGUE_TEMPORARY", 503);
+        }
+        if (response.ok) stage = "response";
+        return response;
+      }, "openai-chatgpt");
+      try {
+        const clientId = storedGrant()?.clientId;
+        const grant = await models.getAuth("openai", { signal });
+        if (!grant?.auth.apiKey || grant.source !== "OAuth") throw profileError("PROVIDER_PROFILE_UNAVAILABLE", 409);
+        stage = "request";
+        request = AbortSignal.any([signal, AbortSignal.timeout(15000)]);
+        const response = await fetchCatalogue("https://api.openai.com/v1/models", {
+          headers: { Authorization: "Bearer " + grant.auth.apiKey }, signal: request, redirect: "error",
+        });
+        if (!response.ok) throw profileError("PROVIDER_PROFILE_UNAVAILABLE", 409);
+        const body = await response.json();
+        if (Array.isArray(body?.models) && !body.models.length) stage = "empty";
+        const { visible, cache } = project(body?.models, models);
+        stage = "account-check";
+        const credential = storedGrant();
+        if (!clientId || credential?.clientId !== clientId) throw profileError("PROVIDER_PROFILE_UNAVAILABLE", 409);
+        return { clientId, visible, cache };
+      } catch (error) {
+        const timeout = (request ?? signal).reason?.name === "TimeoutError" || error?.name === "TimeoutError";
+        if (!signal.aborted || timeout) await recordFailure(timeout ? "timeout" : stage, status);
+        throw error;
+      }
     },
     async publish({ clientId, visible, cache }, signal) {
       if (storedGrant()?.clientId !== clientId) throw profileError("PROVIDER_PROFILE_UNAVAILABLE", 409);
-      await atomicReplaceFile(cataloguePath, JSON.stringify({clientId, models:cache}), {signal});
+      try { await atomicReplaceFile(cataloguePath, JSON.stringify({clientId, models:cache}), {signal}); }
+      catch (error) {
+        if (!signal.aborted) await recordFailure("save");
+        throw error;
+      }
       return visible;
     },
     clearCatalogue,

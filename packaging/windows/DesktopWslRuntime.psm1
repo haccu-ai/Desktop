@@ -171,8 +171,26 @@ function New-DesktopRuntimeCommandResult {
     }
 }
 
+# This is optional telemetry, never a prerequisite or a writable path from the UI.
+function Wait-DesktopUpdaterActivity($Process, $ProgressId) {
+    $map = $view = $null
+    try {
+        $map = [IO.MemoryMappedFiles.MemoryMappedFile]::CreateNew("Local\HACCU.Setup.$ProgressId.IO", 16)
+        $view = $map.CreateViewAccessor()
+        while (!$Process.WaitForExit(1000)) {
+            $row = Get-CimInstance Win32_Process -Filter "ProcessId = $($Process.Id)" -Property ReadTransferCount,WriteTransferCount -OperationTimeoutSec 2 -ErrorAction Stop
+            if (!$row -or $Process.HasExited) { break }
+            $view.Write(0, [long]$row.ReadTransferCount)
+            $view.Write(8, [long]$row.WriteTransferCount)
+        }
+    } catch { } finally {
+        if ($view) { $view.Dispose() }
+        if ($map) { $map.Dispose() }
+    }
+}
+
 function Invoke-DesktopRuntimeNativeCommand {
-    param([Parameter(Mandatory = $true)][string]$FilePath, [string[]]$Arguments = @(), [int]$TimeoutMs = 0)
+    param([Parameter(Mandatory = $true)][string]$FilePath, [string[]]$Arguments = @(), [int]$TimeoutMs = 0, [string]$ProgressId)
 
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = $FilePath
@@ -198,6 +216,7 @@ function Invoke-DesktopRuntimeNativeCommand {
         try { if (!$process.HasExited) { $process.Kill() } } finally { $process.Dispose() }
         return New-DesktopRuntimeCommandResult -Command "$FilePath $($startInfo.Arguments)" -ExitCode -1 -Stderr @("probe_timeout")
     }
+    if (!$TimeoutMs -and $ProgressId -cmatch '^[a-f0-9]{32}$') { Wait-DesktopUpdaterActivity $process $ProgressId }
     if (!$TimeoutMs) { $process.WaitForExit() }
     $stdout = $stdoutRead.GetAwaiter().GetResult()
     $stderr = $stderrRead.GetAwaiter().GetResult()
@@ -219,7 +238,7 @@ function ConvertTo-DesktopRuntimeCommandResult {
 }
 
 function Invoke-DesktopRuntimeWslCommand {
-    param([string[]]$Arguments = @(), [scriptblock]$CommandRunner = $null, [switch]$SetupProbe)
+    param([string[]]$Arguments = @(), [scriptblock]$CommandRunner = $null, [switch]$SetupProbe, [string]$ProgressId)
 
     $command = ("wsl.exe " + (ConvertTo-DesktopRuntimeArgumentString $Arguments)).Trim()
     if ($null -ne $CommandRunner) {
@@ -234,7 +253,7 @@ function Invoke-DesktopRuntimeWslCommand {
         }
         return $read
     }
-    return Invoke-DesktopRuntimeNativeCommand -FilePath "wsl.exe" -Arguments $Arguments
+    return Invoke-DesktopRuntimeNativeCommand -FilePath "wsl.exe" -Arguments $Arguments -ProgressId $ProgressId
 }
 
 function Get-DesktopRuntimeDistroFromList {
@@ -340,6 +359,17 @@ function Invoke-DesktopRuntimePreflight {
         [switch]$SetupProbe, [string]$ProgressPath = ""
     )
 
+    function Get-DesktopPlatformBlock {
+        $disabled = if ($null -ne $DisabledFeatureResolver) {
+            [bool](& $DisabledFeatureResolver)
+        } elseif ($null -eq $CommandRunner) {
+            try {
+                $vmp = Get-CimInstance Win32_OptionalFeature -Filter "Name='VirtualMachinePlatform'" -ErrorAction Stop
+                $null -ne $vmp -and $vmp.InstallState -eq 2
+            } catch { $false }
+        } else { $false }
+        if ($disabled) { New-DesktopRuntimeClassification "blocked" "wsl_features_disabled" "missing" "not_run" "pass" "pass" "Enable Windows Subsystem for Linux and Virtual Machine Platform to continue" }
+    }
     if ($ProgressPath) { [IO.File]::WriteAllText($ProgressPath,"checkingWindows") }
     $configuration = Get-DesktopRuntimeConfiguration
     $result = [ordered]@{ schema_version=$script:DesktopRuntimeSchemaVersion; wsl_exe=$false; edge_path=$null; storage=$null; status=$null; version=$null; list=$null; distro=$null; classification=$null }
@@ -357,6 +387,23 @@ function Invoke-DesktopRuntimePreflight {
         return [pscustomobject]$result
     }
     $result.wsl_exe = $true
+    $inbox = if ($InboxResolver) { & $InboxResolver } elseif (!$CommandRunner) {
+        try { !(Get-Service -ErrorAction Stop | Where-Object Name -eq 'WslService') } catch { $null }
+    }
+    # Even --version can spawn a separate interactive updater from the Windows
+    # inbox client. Do not execute it until the user has approved installation.
+    # A supplied runner is the isolated command simulator, never Windows.
+    if ($SetupProbe -and !$CommandRunner -and $null -eq $inbox) {
+        $result.classification = New-DesktopRuntimeClassification 'blocked' 'wsl_probe_failed' 'blocked' 'not_run' 'pass' 'pass' 'Cannot determine WslService registration'
+        return [pscustomobject]$result
+    }
+    if ($SetupProbe -and !$CommandRunner -and $inbox) {
+        $result.classification = Get-DesktopPlatformBlock
+        if (!$result.classification) {
+            $result.classification = New-DesktopRuntimeClassification 'blocked' 'wsl_update_required' 'missing' 'not_run' 'pass' 'pass' 'Windows inbox WSL client without WslService'
+        }
+        return [pscustomobject]$result
+    }
     # Bound only setup's read-only probes. Never infer absence from a failed
     # version/list command, and never time-limit imports, updates or installation.
     if (!$SetupProbe) { $status = Invoke-DesktopRuntimeWslCommand -Arguments @("--status") -CommandRunner $CommandRunner -SetupProbe:$SetupProbe }
@@ -376,18 +423,8 @@ function Invoke-DesktopRuntimePreflight {
     if ($stub -or $merged -match 'virtualization|virtual machine platform|hyper-v|hypervisor') {
         # wsl.exe can already exist even when Windows has disabled WSL2.
         # Win32_OptionalFeature is readable without elevating the launcher.
-        $featuresDisabled = if ($null -ne $DisabledFeatureResolver) {
-            [bool](& $DisabledFeatureResolver)
-        } elseif ($null -eq $CommandRunner) {
-            try {
-                $vmp = Get-CimInstance Win32_OptionalFeature -Filter "Name='VirtualMachinePlatform'" -ErrorAction Stop
-                $null -ne $vmp -and $vmp.InstallState -eq 2
-            } catch { $false }
-        } else { $false }
-        if ($featuresDisabled) {
-            $result.classification = New-DesktopRuntimeClassification "blocked" "wsl_features_disabled" "missing" "not_run" "pass" "pass" "Enable Windows Subsystem for Linux and Virtual Machine Platform to continue"
-            return [pscustomobject]$result
-        }
+        $result.classification = Get-DesktopPlatformBlock
+        if ($result.classification) { return [pscustomobject]$result }
     }
     if ($merged -match 'virtualization|virtual machine platform|hyper-v|hypervisor') { $result.classification=New-DesktopRuntimeClassification "blocked" "wsl2_virtualization_unavailable" "blocked" "not_run" "pass" "pass" "WSL2 virtualization is unavailable"; return [pscustomobject]$result }
     if ($version.exit_code -ne 0 -or $distroStatus.list.exit_code -ne 0) {
@@ -396,9 +433,6 @@ function Invoke-DesktopRuntimePreflight {
         if ($version.exit_code -ne 0) {
             # Only the inbox client without the modern service needs bootstrapping.
             # Failed service enumeration, a list failure or a modern client are not upgrade evidence.
-            $inbox = if ($InboxResolver) { & $InboxResolver } elseif (!$CommandRunner) {
-                try { !(Get-Service -ErrorAction Stop | Where-Object Name -eq 'WslService') } catch { $false }
-            }
             if ($inbox -and $version.exit_code -notin @(5, 1223) -and $merged -notmatch '0x80070005|access denied|access is denied') { $code = 'wsl_update_required' }
         }
         $result.classification = New-DesktopRuntimeClassification 'blocked' $code 'blocked' 'not_run' 'pass' 'pass' (Get-WslFailureDetail $failed)
@@ -547,9 +581,24 @@ function Import-DesktopRuntimeDistribution {
 . (Join-Path $script:DesktopRuntimeModuleRoot 'DesktopRuntimePackage.ps1')
 
 # Presentation only. Never signal or terminate the shared WSLg host.
+function Get-DesktopRuntimeBrandIcon {
+    # The MSI ships Mira.ico only in its Icon table; the installed Start Menu
+    # shortcut points at that cached copy.
+    try {
+        $product = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'product.json') -Raw | ConvertFrom-Json
+        $name = "$($product.name) $($product.displayVersion)"
+        $link = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$name\$name.lnk"
+        $location = (New-Object -ComObject WScript.Shell).CreateShortcut($link).IconLocation
+        $path = ($location -replace ',-?\d+$', '').Trim('"')
+        if ($path -and (Test-Path -LiteralPath $path -PathType Leaf)) { return $path }
+    } catch {
+        # The logo is optional.
+    }
+}
+
 function Get-DesktopWslWindow {
     . (Join-Path $script:DesktopRuntimeModuleRoot 'windows-window-owner.ps1')
-    Get-MiraWslWindow -Distro (Get-DesktopRuntimeConfiguration).distroId
+    Get-MiraWslWindow -ProductRoot $script:DesktopRuntimeModuleRoot -Distro (Get-DesktopRuntimeConfiguration).distroId
 }
 
 . (Join-Path $script:DesktopRuntimeModuleRoot 'DesktopRuntimeStorage.ps1')
@@ -580,7 +629,7 @@ Export-ModuleMember -Function `
     Import-DesktopRuntimeDistribution, `
     Install-DesktopRuntimePackage, `
     Test-DesktopShortcutRequested, `
-    Get-DesktopWslWindow
+    Get-DesktopRuntimeBrandIcon, Get-DesktopWslWindow
 
 . (Join-Path $PSScriptRoot "DesktopRuntimeMaintenance.ps1")
 Export-ModuleMember -Function Start-DesktopRuntimeMaintenance, Stop-DesktopRuntimeMaintenance, Get-RunningApplicationRuntime, Request-ApplicationExit, Stop-DesktopRuntimeForUpdate, Start-DesktopLaunchTrace, Receive-DesktopLaunchTrace

@@ -1,3 +1,4 @@
+import {mergeLocalServers, portableSettings} from "./portable-settings.js";
 // The browser's side of a chat import (O4, O12, O21, O26): the chats live in the
 // interface's own database ("LlamaUi"), so what is already there, what is
 // written and what is taken away again are all decided here, whole or not at all.
@@ -266,27 +267,24 @@ function currentWindow(row) {
 export function verifyWindow(rows) {
   for (const row of rows) if (row.before !== currentWindow(row)) throw fail("MIRA_CHAT_IMPORT_CHANGED");
 }
+// Stock persists a JSON array; older exports can carry a name-keyed map.
+function serverRows(value) {
+  if(value==="")return [];
+  const rows = typeof value === "string" ? parsed(value, null) : value ?? [];
+  if (Array.isArray(rows)) return rows;
+  if (rows && typeof rows === "object")
+    return Object.entries(rows).map(([key, row]) => ({ ...row, name: row?.name ?? key }));
+  throw fail("MIRA_CHAT_IMPORT_CHANGED");
+}
 // Authenticated connections belong to this machine. Keep omitted connections
 // and never attach their headers to a different address or name.
 function localSettings(value, includeSecrets = false) {
   const current = parsed(storage().getItem("LlamaUi.config"), {});
-  const mine = parsed(current.mcpServers, []);
-  const next = { ...value.config };
-  delete next.apiKey;
+  const mine = serverRows(current.mcpServers);
+  const next = portableSettings(value.config);
   if (includeSecrets && current.apiKey !== undefined) next.apiKey = current.apiKey;
-  const incoming = parsed(next.mcpServers, []);
-  if (!Array.isArray(incoming) || !Array.isArray(mine)) throw fail("MIRA_CHAT_IMPORT_CHANGED");
-  const servers = incoming.map(({ headers, ...server }) => server);
-  const matched = new Set();
-  for (const local of mine) {
-    if (!local?.headers) continue;
-    const index = servers.findIndex((server, i) => !matched.has(i) && server.url === local.url && server.name === local.name);
-    const at = index < 0 ? servers.length : index;
-    matched.add(at);
-    const { headers, ...safe } = local;
-    if (index < 0) servers.push(safe);
-    if (includeSecrets) servers[at].headers = headers;
-  }
+  const incoming = serverRows(next.mcpServers);
+  const servers = mergeLocalServers(incoming, mine, includeSecrets);
   if (servers.length || next.mcpServers !== undefined) next.mcpServers = JSON.stringify(servers);
   return { ...value, config: next };
 }

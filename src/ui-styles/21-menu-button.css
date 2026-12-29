@@ -44,7 +44,7 @@
   background:var(--mira-color-surface-highlight);
 }
 .mira-menu-button--on-row-hover {
-  width:23px;
+  width:var(--mira-title-action-size);
   height:var(--mira-height-submenu-trigger);
   border:0;
   border-radius:var(--mira-radius-field);

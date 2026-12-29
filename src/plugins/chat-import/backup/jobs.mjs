@@ -1,3 +1,4 @@
+import {portableSettings} from "../../../ui/portable-settings.js";
 // Backup jobs (O3, O29): the tick list, the browser's chats and settings
 // staged into the job's folder, the archive written there, and the save
 // through the native save chooser, which leaves no partial file. The staged
@@ -8,33 +9,18 @@ import { join } from "node:path";
 import { isSessionRecord, isSettingsFile } from "../adapters/mira-backup.mjs";
 import { assemble, published } from "../transfer.mjs";
 import { JOB_LIMITS, createCleanupQueue, createJob } from "../job.mjs";
+import {codingLabels} from "../coding-labels.mjs";
 import { BACKUP_LIMIT, backupContents, checkSelection, captureBackup, selectedBytes, writeBackup } from "./collect.mjs";
 
 const fail = (code) => { const error = new Error(code); error.code = code; throw error; };
 const plain = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
-// The interface's settings in their own export shape, without the API key or
-// any MCP server's headers (A21), whatever the browser sent.
 export function withoutSecrets(settings) {
   if (!plain(settings)) fail("MIRA_BACKUP_INPUT");
-  const copy = structuredClone(settings);
-  const config = plain(copy.config) ? copy.config : copy;
-  delete copy.apiKey;
-  delete config.apiKey;
-  let servers = config.mcpServers;
-  const asText = typeof servers === "string";
-  if (asText) { try { servers = JSON.parse(servers); } catch { servers = undefined; delete config.mcpServers; } }
-  if (Array.isArray(servers)) {
-    for (const server of servers) if (plain(server)) delete server.headers;
-    config.mcpServers = asText ? JSON.stringify(servers) : servers;
-  } else if (plain(servers)) {
-    for (const server of Object.values(servers)) if (plain(server)) delete server.headers;
-    config.mcpServers = asText ? JSON.stringify(servers) : servers;
-  } else delete config.mcpServers;
-  return copy;
+  return portableSettings(settings);
 }
 
-export function createBackupJobs({ dataRoot, parts, saveBackup, resolvePublic, appVersion = "", limit = BACKUP_LIMIT, track = (work) => work, isOpen = () => true }) {
+export function createBackupJobs({ dataRoot, portableCoding, parts, saveBackup, resolvePublic, appVersion = "", limit = BACKUP_LIMIT, track = (work) => work, isOpen = () => true }) {
   const jobs = new Map(), cleanup = createCleanupQueue();
   const entry = (id) => jobs.get(id) ?? fail("MIRA_CHAT_IMPORT_UNKNOWN_JOB");
   const pending = new Map();
@@ -126,18 +112,29 @@ export function createBackupJobs({ dataRoot, parts, saveBackup, resolvePublic, a
         if (!plain(chat) || typeof chat.id !== "string" || !wanted.has(chat.id) || typeof chat.jsonl !== "string") fail("MIRA_BACKUP_INPUT");
         if (held.ids.has(chat.id)) fail("MIRA_BACKUP_INPUT");
         let records = 0;
+        let jsonl=chat.jsonl;
         for (const line of chat.jsonl.split("\n")) {
           if (Buffer.byteLength(line) > JOB_LIMITS.lineBytes) fail("MIRA_BACKUP_TOO_LARGE");
           if (!line.trim() && records) continue;
           let record;
           try { record = JSON.parse(line); } catch { fail("MIRA_BACKUP_INPUT"); }
           if (!isSessionRecord(record, records) || (records === 0 && record.id !== chat.id)) fail("MIRA_BACKUP_INPUT");
+          if(!records){
+            const labels=codingLabels(record,held.codingLabels?.get(chat.id));
+            if(labels || Object.hasOwn(record,"miraSeam")){
+              delete record.miraSeam;
+              if(labels)record.miraSeam=labels;
+              const first=JSON.stringify(record);
+              if(Buffer.byteLength(first)>JOB_LIMITS.lineBytes)fail("MIRA_BACKUP_TOO_LARGE");
+              jsonl=first+jsonl.slice(line.length);
+            }
+          }
           records += 1;
         }
         if (records < 2) fail("MIRA_BACKUP_INPUT");
         held.ids.add(chat.id);
         held.chats += 1;
-        await stage(`chats/${String(held.chats).padStart(6, "0")}.jsonl`, chat.jsonl);
+        await stage(`chats/${String(held.chats).padStart(6, "0")}.jsonl`, jsonl);
       }
       const ticked = (itemId) => {
         if (held.settings.has(itemId)) return false;
@@ -175,15 +172,25 @@ export function createBackupJobs({ dataRoot, parts, saveBackup, resolvePublic, a
           if (!present || item.documents?.some((id) => !present.children?.documents?.some((doc) => doc.id === id))) fail("MIRA_BACKUP_CHANGED");
         }
         const job = await createJob({ dataRoot, id, limits: { importBytes: limit } });
+        let codingLabelsSkipped=false;
         try {
           check();
+          const ids=chosen.filter(row=>row.kind==="chats").map(row=>row.id);
+          if(ids.length && portableCoding){
+            try{captures.set("codingLabels",await portableCoding(ids));}
+            catch(error){
+              if(error?.code!=="MIRA_CODESEAM_INVALID")throw error;
+              codingLabelsSkipped=true;
+              try{process.stderr.write("MIRA_DIAGNOSTIC code=backup_coding_labels_skipped\n")}catch{/* Never lose the chat backup to a diagnostic. */}
+            }
+          }
           await captureBackup(parts, chosen, job, controller.signal, captures);
           check();
         } catch (error) { await cleanup.run(job.id, () => job.remove()); throw error; }
-        jobs.set(job.id, { job, controller, chosen, ids: new Set(), settings: new Set(), chats: 0, archive: null });
+        jobs.set(job.id, { job, controller, chosen, codingLabels:captures.get("codingLabels"), ids: new Set(), settings: new Set(), chats: 0, archive: null });
         // Use the actual owner projections, not whatever the current page happened to display.
         const documentIds=[...captures.values()].flatMap(part=>part.documentIds??[]);
-        return { jobId: job.id, documentIds };
+        return { jobId: job.id, documentIds, ...(codingLabelsSkipped?{codingLabelsSkipped:true}:{}) };
       }, requestSignal, id);
     },
     // One batch of the browser's chosen chats, and its settings, staged into the job.

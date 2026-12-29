@@ -32,7 +32,7 @@ export function createFixedProviderService({ operations, invalidateRoleBindings,
     await durableUnlink(marker(id));
     disabled.delete(id);
   }
-  let current, catalogueNotice;
+  let current, catalogueNotice, startupPublication;
   const observed = new Map(), blocked = new Set(), revisions = new Map(ids.map((id) => [id, 0]));
   const assert = () => { operations.assertCurrent(); if (!current) throw profileError("PROVIDER_RUNTIME_RETIRED", 503); return current; };
   const allowed = (id) => { if (!ids.includes(id)) throw profileError("PROVIDER_UNKNOWN", 404); };
@@ -96,7 +96,7 @@ export function createFixedProviderService({ operations, invalidateRoleBindings,
     const signal = AbortSignal.any([operations.signal, AbortSignal.timeout(15_000)]);
     if (!await direct.configured(signal)) return;
     read.assertCurrent();
-    let result;
+    let result, denial;
     try { result = await direct.discover(signal); }
     catch (error) {
       read.assertCurrent();
@@ -106,7 +106,7 @@ export function createFixedProviderService({ operations, invalidateRoleBindings,
         catalogueNotice = "catalogueUnavailable";
         return;
       }
-      // Definitive account failures use the manual refresh's fail-closed policy.
+      denial = error;
     }
     read.assertCurrent();
     signal.throwIfAborted();
@@ -114,7 +114,7 @@ export function createFixedProviderService({ operations, invalidateRoleBindings,
       catalogueNotice = undefined;
       return;
     }
-    await mutate(id, operations.signal, async (_, combined) => {
+    startupPublication = mutate(id, operations.signal, async (_, combined) => {
       if (result) {
         observed.set(id, await direct.publish(result, combined));
         catalogueNotice = undefined;
@@ -123,7 +123,12 @@ export function createFixedProviderService({ operations, invalidateRoleBindings,
         observed.delete(id);
         catalogueNotice = "catalogueUnavailable";
       }
+    }).then(snapshot => {
+      if (denial) throw typeof denial.code === "string" && denial.code.startsWith("PROVIDER_") ? denial : profileError("PROVIDER_OPERATION_FAILED", 502);
+      return snapshot;
     });
+    try { await startupPublication; }
+    finally { startupPublication = undefined; }
   }
   return Object.freeze({
     refreshAtStartup() {
@@ -181,6 +186,19 @@ export function createFixedProviderService({ operations, invalidateRoleBindings,
       else await runtime.logout(piProviderId(id), { signal: combined });
       observed.delete(id); }); },
     refresh(id, { signal } = {}) {
+      // Manual discovery still supersedes startup reads. Only share the
+      // short, exclusive publication of this account's catalogue.
+      if (id === "openai-chatgpt" && startupPublication) {
+        assert();
+        if (!signal) return startupPublication;
+        const publication = startupPublication;
+        return new Promise((resolve, reject) => {
+          const cancel = () => reject(profileError("PROVIDER_OPERATION_CANCELLED", 409));
+          if (signal.aborted) return cancel();
+          signal.addEventListener("abort", cancel, {once:true});
+          publication.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
+        });
+      }
       return mutate(id, signal, async (runtime, combined) => {
         if (disabled.has(id)) throw profileError("PROVIDER_PROFILE_UNAVAILABLE", 409);
         if (id === "openai-chatgpt") {

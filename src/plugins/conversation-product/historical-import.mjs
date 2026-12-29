@@ -2,7 +2,7 @@ import { matchesTruncatedDelivery } from "./truncated-delivery.mjs";
 import { interruptedGroups } from "./interrupted-tool-history.mjs";
 import { importPublicRound } from "./conference-context.mjs";
 import { browserMessageIdentitySha256, browserMessageCorrelationDigests } from "./browser-message.mjs";
-import { appendCorrelation, readCorrelation, validateCorrelationData } from "./correlation.mjs";
+import { appendImportedMessages, readCorrelation, validateCorrelationData } from "./correlation.mjs";
 import { canonicalizeRfc8785, validateBrowserPathSnapshot } from "./browser-path.mjs";
 import { projectBrowserBranch, readTurnProjections } from "./turn-projection.mjs";
 import { createHash } from "node:crypto";
@@ -235,10 +235,6 @@ export function realizeHistoricalImport(plan) {
     parent = importPublicRound(manager, round, parent);
     return Object.freeze({ ancestor: parent, appended: additions.length });
   }
-  for (const item of additions) {
-    const piEntryId = manager.appendMessage(item.message);
-    appendCorrelation(manager, { ...item.correlation, piEntryId }, { expectedParentId: parent });
-    parent = piEntryId;
-  }
+  parent = appendImportedMessages(manager, additions, parent);
   return Object.freeze({ ancestor: parent, appended: additions.length });
 }

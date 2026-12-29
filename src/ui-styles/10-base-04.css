@@ -67,7 +67,7 @@ form.conversation-chat-form > div:has(#local-ui-controls) {
 html[data-local-ui-project-composer="true"] .local-ui-composer-footer {
   z-index:var(--mira-z-composer-overlay);
 }
-html[data-local-ui-project-composer="true"] #local-ui-project-dialog {
+html[data-local-ui-project-composer="true"] .mira-page--workspace:not([hidden]) {
   bottom:var(--mira-composer-footer-height,0px);
 }
 /* vendor adaptation: stock DOM */
@@ -110,4 +110,11 @@ html[data-local-ui-chat-route="true"] .chat-screen {
 }
 .mira-dialog--provider .local-ui-right-pane-inline-form {
   flex-wrap:wrap;
+}
+
+/* Vendor activity is two nested gap grids. Compact only the activity stack;
+   keep paragraphs, code and the answer's own margins untouched. */
+/* vendor adaptation: stock DOM */
+.chat-message-assistant.local-ui-show-activity .agentic-content:has(> .agentic-turn > [data-collapsible-root]),.chat-message-assistant.local-ui-show-activity .agentic-turn:has(> [data-collapsible-root]) {
+  row-gap:0;
 }

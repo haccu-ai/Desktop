@@ -116,10 +116,6 @@
     dialog.remove(); return choice;
   }
   const continuation = (action, value, signal, rememberedId) => planningRequest("/_runtime/models/browse/gpu", { method: "POST", headers: { "content-type": "application/json", ...(rememberedId && {"x-mira-remembered-model":rememberedId}) }, body: JSON.stringify({ ...value, actionToken: action.actionToken, incarnationId: action.incarnationId, uiRevision: action.uiRevision }), signal });
-  async function choose(action, signal, rememberedId) {
-    const choice = await gpuChoiceDialog(action);
-    return continuation(action, choice, signal, rememberedId);
-  }
   // F00-G2/G4 — the startup GPU decision, initiated at DOM-ready before any
   // local model browse. The decision is incarnation-scoped and server-owned:
   // every tab and reload re-attaches to the same pending or settled state,
@@ -132,7 +128,7 @@
     const promise = (async () => {
       const response = await nativeBrowserFetch("/_runtime/gpu/startup", { method: "GET" });
       const body = await response.clone().json().catch(() => null);
-      if (response.status === 200 && body?.kind === "selected") return true;
+      if (response.status === 200 && (body?.kind === "selected" || body?.kind === "deferred")) return true;
       if (response.status === 202 && body?.kind === "gpu-choice") {
         let action = body;
         for (;;) {
@@ -189,7 +185,7 @@
     // incarnation's startup decision is settled (or explicitly left unset)
     // before the browse request reaches the server. Unrelated requests are
     // untouched.
-    if (browse) {
+    if (browse && new Headers(init?.headers).get("x-mira-gpu-settings") !== "1") {
       if (!(await ensureStartupDecision())) {
         // F00-G2 (R2-003) — a cancelled (or lapsed) startup decision ends
         // this browse attempt with the server's own cancelled-browse shape:
@@ -201,7 +197,26 @@
     const initial = await (browse || gpu ? planningRequest(input, init) : nativeFetch(input, init));
     if (!browse || initial.status !== 202) { if (browse || gpu) await retainCorrelation(initial); return initial; }
     const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined); let response = initial;
-    while (response.status === 202) { const action = await response.clone().json(); if (action?.kind !== "gpu-choice") return response; response = await choose(action, callerSignal, new Headers(init?.headers).get("x-mira-remembered-model")); }
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+    const rememberedId = headers.get("x-mira-remembered-model");
+    let refreshed = false;
+    while (response.status === 202) {
+      const action = await response.clone().json();
+      if (action?.kind !== "gpu-choice") return response;
+      const choice = await gpuChoiceDialog(action);
+      response = await continuation(action, choice, callerSignal, rememberedId);
+      // Only renew a pre-commit chooser. Never replay a choice, a native
+      // file picker, a model load or a request from a different page.
+      if (!refreshed && response.status === 409 && !callerSignal?.aborted &&
+          action.incarnationId === planningPage.incarnationId && action.uiRevision === planningPage.uiRevision &&
+          (await response.clone().json()).error?.code === "PHASE3_CYCLE_A_ACTION_STALE") {
+        if (choice.kind === "cancel") return new Response(JSON.stringify({cancelled:true}),{headers:{"content-type":"application/json"}});
+        if (rememberedId) {
+          refreshed = true;
+          response = await planningRequest("/_runtime/models/browse",{method:"POST", headers, signal:callerSignal});
+        }
+      }
+    }
     await retainCorrelation(response); return response;
   };
   const whenReady = () => document.readyState === "loading" ? new Promise((resolve) => document.addEventListener("DOMContentLoaded", resolve, { once: true })) : Promise.resolve();

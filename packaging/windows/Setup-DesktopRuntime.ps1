@@ -19,6 +19,7 @@ $launchScript = Join-Path $PSScriptRoot "Launch-DesktopRuntime.ps1"
 Import-Module (Join-Path $PSScriptRoot "DesktopWslRuntime.psm1") -Force
 
 . (Join-Path $PSScriptRoot 'SetupRecovery.ps1')
+. (Join-Path $PSScriptRoot 'DesktopSetupWindow.ps1')
 . (Join-Path $PSScriptRoot 'DesktopRuntimeReports.ps1')
 # Serialize preparation, retries and removal across app launches.
 try { $setupLock = @{ held = Enter-DesktopRuntimeOperation Setup } }
@@ -43,6 +44,7 @@ function Get-SetupCopy {
 
 function Get-SetupFailureText($Report) {
     if ($Report) {
+        if ($Report.failure_code -eq 'windows_prerequisite_elevation_cancelled') { return Get-SetupCopy 'windowsSetup.permissionNeeded' }
         if ($Report.failure_code -eq 'windows_dependency_download_failed') { return Get-SetupCopy 'windowsSetup.downloadFailed' }
         if ($Report.failure_code -in 'wsl_probe_failed','wsl_probe_timeout') { return Get-SetupCopy 'windowsSetup.checkFailed' }
         if ($Report.failure_code -in 'windows_prerequisite_enable_failed','wsl_update_required','wsl_missing','wsl_features_disabled') {
@@ -83,8 +85,10 @@ function Clear-DesktopRuntimeResume {
     Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce" -Name "LocalAIDesktopRuntimeSetup" -ErrorAction SilentlyContinue
 }
 
+
 [Windows.Forms.Application]::EnableVisualStyles()
 $form = [Windows.Forms.Form]::new()
+Set-DesktopSetupBrand $form
 $form.Text = $displayName
 $form.StartPosition = "CenterScreen"
 $form.ClientSize = [Drawing.Size]::new(520, 210)
@@ -171,12 +175,32 @@ foreach ($button in $retry,$remove) {
     $button.Visible = $false
     $form.Controls.Add($button)
 }
+$resumeApproval = [Windows.Forms.Button]::new()
+$resumeApproval.Text = Get-SetupCopy 'common.continue'
+$resumeApproval.Location = $close.Location
+$resumeApproval.Size = $close.Size
+$resumeApproval.FlatStyle = $close.FlatStyle
+$resumeApproval.ForeColor = $close.ForeColor
+$resumeApproval.BackColor = $close.BackColor
+$resumeApproval.Visible = $false
+$form.Controls.Add($resumeApproval)
+$resumeApproval.Add_Click({
+    $resumeApproval.Visible = $false
+    $progress.Visible = $true
+    try {
+        $process.StandardInput.WriteLine('continue')
+    } catch [IO.IOException] { } # Worker exit is handled by the timer.
+    finally { $process.StandardInput.Close() }
+})
 $retry.Add_Click({
     $retry.Visible = $remove.Visible = $close.Visible = $false
     $progress.Visible = $true
     $progress.Style = "Marquee"
     $title.Text = $preparingTitle
     $status.Text = Get-SetupCopy "windowsSetup.checking" @{ productName=$displayName }
+    # Retry is itself an explicit interaction. Do not ask twice.
+    $startInfo.RedirectStandardInput = $false
+    $script:arguments = @($arguments | Where-Object { $_ -ne '-WaitForSetupWindow' })
     Start-SetupWorker
 })
 $remove.Add_Click({
@@ -192,54 +216,6 @@ $remove.Add_Click({
     finally { $form.UseWaitCursor = $false }
 })
 
-# The worker only publishes stages and measured byte counts. Never estimate a percentage from time.
-function Update-SetupProgress {
-    param($State, $StageLine, $Stages, $Bar, $Label, $Archive)
-    $parts = ([string]$StageLine).Trim() -split '\|',3
-    $stage = $parts[0]
-    if ($stage -eq 'windowsPrerequisite' -and $parts.Count -eq 2 -and $parts[1] -match '^[a-f0-9]{32}$') {
-        foreach ($key in 'enableWsl','enablePlatform','updateWsl','installWsl') {
-            $handle = $null
-            try {
-                if ([Threading.EventWaitHandle]::TryOpenExisting("Local\HACCU.Setup.$($parts[1]).$key", [Security.AccessControl.EventWaitHandleRights]::Synchronize, [ref]$handle)) {
-                    $State.operation = $parts[1]
-                    $stage = $key
-                    break
-                }
-            } catch { } finally { if ($handle) { $handle.Dispose() } }
-        }
-        # Don't return to the consent prompt between commands or during exit.
-        if ($stage -eq 'windowsPrerequisite' -and $State.operation -eq $parts[1]) { return }
-    }
-    if (!$stage -or !$Stages.PSObject.Properties[$stage]) { return }
-    if ($State.stage -ne $stage) {
-        $State.stage = $stage
-        Write-DesktopCheckpoint $State.report $stageLog $stage
-        $State.bytes = -1
-        $State.idle.Restart()
-        $Bar.Style = "Marquee"
-    }
-    $text = $Stages.PSObject.Properties[$stage].Value
-    if ($stage -eq 'downloadingComponents' -and $parts.Count -eq 3 -and !$parts[2] -and $parts[1] -match '^[0-9]{1,10}$') {
-        $text += "`r`n{0:N1} MB" -f ([long]$parts[1] / 1000000)
-    }
-    if ($stage -eq "downloadingUbuntu") {
-        $received = 0L
-        if ($parts.Count -gt 1 -and ($parts.Count -ne 3 -or $parts[2] -or ![long]::TryParse($parts[1],[ref]$received))) { return }
-        if ($received -lt 0 -or $received -gt $Archive.bytes -or $received -lt $State.bytes) { return }
-        if ($received -ne $State.bytes) { $State.bytes = $received; $State.idle.Restart() }
-        if ($State.idle.Elapsed.TotalSeconds -ge 15) { $text = $Stages.waitingDownload }
-        $Bar.Style = "Continuous"
-        $Bar.Value = [int][Math]::Floor(100.0 * $received / $Archive.bytes)
-        $info = "{0:N1} / {1:N1} MB   ({2}%)" -f ($received / 1000000),($Archive.bytes / 1000000),$Bar.Value
-        $text = "$text`r`n$info"
-    }
-    if ($stage -eq "installingDesktop" -and $parts.Count -eq 3 -and !$parts[2] -and
-        $parts[1] -cmatch '^[a-z0-9][a-z0-9.+-]{1,47}\z' -and $parts[1] -notmatch 'ubuntu|mira|^local-llm-desktop$|^dpkg-exec$|^[0-9]+$') {
-        $text = "$text`r`n$($parts[1])"
-    }
-    $Label.Text = $text
-}
 
 $stageState = @{ stage=""; bytes=-1; operation=""; idle=[Diagnostics.Stopwatch]::new() }
 $archive = (Get-DesktopRuntimeConfiguration).rootfs
@@ -312,10 +288,24 @@ $timer.Add_Tick({
     }
     if (-not $process.HasExited) {
         $stage = Get-Content -LiteralPath $progressPath -Raw -ErrorAction SilentlyContinue
-        Update-SetupProgress $stageState $stage $progressStages $progress $status $archive
+        if ($stage -eq 'approvalPending') {
+            if ($stageState.stage -ne 'approvalPending') {
+                $stageState.stage = 'approvalPending'
+                $progress.Visible = $false
+                $status.Text = $progressStages.windowsPrerequisite
+                $resumeApproval.Visible = $true
+                Write-DesktopCheckpoint $progressReport $stageLog 'approvalPending'
+            }
+            return
+        }
+        Update-SetupProgress $stageState $stage $progressStages $progress $status $archive $form
         return
     }
     $timer.Stop()
+    if ($startInfo.RedirectStandardInput) {
+        $resumeApproval.Visible = $false
+        $process.StandardInput.Close()
+    }
     $progress.Style = "Continuous"
     $progress.Value = if ($process.ExitCode -eq 0) { 100 } else { 0 }
     $report = Get-Content -LiteralPath $resultPath -Encoding UTF8 -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
@@ -368,9 +358,7 @@ $timer.Add_Tick({
         $remove.Visible = $null -ne $attempt
         Clear-DesktopRuntimeResume
         $title.Text = Get-SetupCopy "windowsSetup.failed" @{ productName=$displayName }
-        $status.Text = if ($null -ne $report -and $report.failure_code -eq "windows_prerequisite_elevation_cancelled") {
-            Get-SetupCopy "windowsSetup.permissionNeeded"
-        } elseif ($null -ne $report -and $report.failure_code -eq "windows_install_space_insufficient") {
+        $status.Text = if ($null -ne $report -and $report.failure_code -eq "windows_install_space_insufficient") {
             Get-SetupCopy "windowsSetup.spaceNeeded"
         } elseif ($null -ne $report -and $report.failure_code -eq "windows_application_running") {
             Get-SetupCopy "windowsSetup.closeApplication"
@@ -380,6 +368,9 @@ $timer.Add_Tick({
             Get-SetupFailureText $report
         }
         $close.Visible = $true
+        if ($report -and $report.failure_code -eq 'windows_prerequisite_elevation_cancelled') {
+            Show-SetupWindow $form
+        }
     }
 })
 
@@ -405,13 +396,17 @@ $headingPulse.Add_Tick({
 
 $form.Add_FormClosing({
     param($sender,$eventArgs)
+    if ($resumeApproval.Visible) {
+        $process.StandardInput.Close()
+        return
+    }
     if ($timer.Enabled -and $null -eq $handoff.process -and -not $process.HasExited) { $eventArgs.Cancel = $true }
 })
 $form.Add_Shown({
-    $form.Activate()
+    Show-SetupWindow $form
     if ($env:HACCU_SETUP_RESUME -eq '1') {
-        $form.TopMost = $true
-        $form.TopMost = $false
+        $startInfo.RedirectStandardInput = $true
+        $script:arguments += '-WaitForSetupWindow'
         $form.Refresh()
         Clear-DesktopRuntimeResume
     }
@@ -426,6 +421,7 @@ try {
 } finally {
     Release-SetupLock
     $headingPulse.Dispose()
+    $form.Dispose()
     if ($progressPath) { Remove-Item -LiteralPath $progressPath -ErrorAction SilentlyContinue }
     if ($handoff.windowPath) { Remove-Item -LiteralPath $handoff.windowPath -ErrorAction SilentlyContinue }
     if ($handoff.process) { $handoff.process.Dispose() }

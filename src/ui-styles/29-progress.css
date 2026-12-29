@@ -45,9 +45,11 @@
   .mira-pulse { animation:local-ui-provider-connection-pulse 2s ease-in-out infinite; }
   .mira-pulse--reply { animation-name:var(--mira-reply-pulse); }
   .mira-pulse--busy[aria-busy="true"],
-  [data-state="loading"] .mira-pulse--during-load,
-  [data-local-ui-turn-active="true"] > .mira-pulse--during-turn {
+  [data-state="loading"] .mira-pulse--during-load {
     animation:local-ui-provider-connection-pulse 2.4s ease-in-out infinite;
+  }
+  [data-local-ui-turn-active="true"] > .mira-pulse--during-turn {
+    animation:var(--mira-reply-pulse) 2.4s ease-in-out infinite;
   }
 }
 .mira-pulse--during-load {

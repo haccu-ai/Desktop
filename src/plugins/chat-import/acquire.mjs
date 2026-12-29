@@ -1,3 +1,4 @@
+import {codingSelection} from "./local/coding.mjs";
 // One selection per job. Only staged inputs, never credentials or paths, reach preview.
 import {discover,take} from "./local/discover.mjs";
 const invalid=()=>{throw Object.assign(new Error("MIRA_CHAT_IMPORT_INPUT"),{code:"MIRA_CHAT_IMPORT_INPUT"});};
@@ -29,8 +30,13 @@ export function acquisition({registry,state,context}) {
         signal.throwIfAborted();return {reason:"reason.cantRead"};
       }
     },
-    async local(id,{app,account,inspect},request) {
+    async local(id,{app,account,inspect,ids},request) {
       const mine=state(id),{job,signal}=this.job(id,request);
+      if (app && registry.get(app)?.manifest.getExport?.transcript) {
+        if (account !== undefined || job.files.length || mine.acquired) invalid();
+        return codingSelection({app,inspect,ids,job,mine,signal,context,invalid});
+      }
+      if (ids !== undefined) invalid();
       if(job.files.length) {
         if(!mine.fileAccounts||app!==mine.fileAccounts.app||!mine.fileAccounts.accounts.some(a=>a.id===account)) invalid();
         mine.fileAccount=account;mine.held=null;mine.previewId++;
@@ -64,7 +70,7 @@ export function acquisition({registry,state,context}) {
 export function resources(mine,context,job) {
   if(mine.acquired&&mine.mapFile) return {...mine.acquired,inputs:[mine.acquired.inputs[0],mine.mapFile]};
   mine.fileAccounts=null;
-  return mine.acquired??{account:mine.fileAccount,requireAccount:(app,accounts)=>{mine.fileAccounts={app,accounts};},lookup:async(adapter,ids,signal)=>{
+  return mine.acquired??{codingTitles:mine.codingTitles,account:mine.fileAccount,requireAccount:(app,accounts)=>{mine.fileAccounts={app,accounts};},lookup:async(adapter,ids,signal)=>{
     try {
       const copy=await take(adapter,context,job,signal,{foldersOnly:true});
       return adapter.local.lookup(copy,ids);

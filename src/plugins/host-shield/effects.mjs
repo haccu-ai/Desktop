@@ -29,8 +29,18 @@ export function createHostEffects({
       !["list", "read", "write", "run"].includes(kind)
     )
       throw unavailable();
-    run.assertCurrent();
-    const conversationId = run.conversationId;
+    return acquire(run.conversationId,kind,signal,run);
+  }
+  // Explicit editor actions have no model run. They still occupy the same
+  // physical ledger and are fenced by access epoch and registry revision.
+  function beginEditor(conversationId,kind,signal) {
+    assertLive();
+    if(typeof conversationId!=="string" || !conversationId || !["read","write"].includes(kind) ||
+       !(signal instanceof AbortSignal))throw unavailable();
+    return acquire(conversationId,kind,signal,null);
+  }
+  function acquire(conversationId,kind,signal,run) {
+    run?.assertCurrent();
     const access = readAccess(conversationId);
     const state = readRegistryState();
     if (
@@ -39,7 +49,7 @@ export function createHostEffects({
       state.mutating ||
       state.blocked ||
       signal?.aborted ||
-      run.signal?.aborted
+      run?.signal?.aborted
     )
       throw unavailable();
     const controller = new AbortController();
@@ -47,7 +57,7 @@ export function createHostEffects({
       controller.signal,
       ...(retirementSignal ? [retirementSignal] : []),
       ...(signal ? [signal] : []),
-      ...(run.signal ? [run.signal] : []),
+      ...(run?.signal ? [run.signal] : []),
     ]);
     const id = ++serial;
     let released = false,
@@ -85,7 +95,7 @@ export function createHostEffects({
       signal: joined,
       assertCurrent() {
         assertLive();
-        run.assertCurrent();
+        run?.assertCurrent();
         const current = readAccess(conversationId),
           currentState = readRegistryState();
         if (
@@ -125,7 +135,7 @@ export function createHostEffects({
         debt = error instanceof Error ? error : failure("HOST_EFFECT_CLEANUP_DEBT", error);
         controller.abort(debt);
         try {
-          run.markCleanupDebt(debt);
+          run?.markCleanupDebt(debt);
         } catch (callbackError) {
           debt = new AggregateError([debt, callbackError], debt.message);
         }
@@ -139,7 +149,7 @@ export function createHostEffects({
     entries.set(id, entry);
     known.set(lease, entry);
     try {
-      run.trackEffect(releasedPromise);
+      run?.trackEffect(releasedPromise);
     } catch (error) {
       controller.abort(error);
       void lease.release();
@@ -197,5 +207,5 @@ export function createHostEffects({
       .map((outcome) => outcome.reason);
     if (failures.length) throw new AggregateError(failures, "HOST_EFFECT_CLEANUP_DEBT");
   }
-  return Object.freeze({ begin, cancelWhere, join, hasActive, beginRetire, quiesce });
+  return Object.freeze({ begin, beginEditor, cancelWhere, join, hasActive, beginRetire, quiesce });
 }

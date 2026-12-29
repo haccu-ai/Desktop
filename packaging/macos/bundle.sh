@@ -18,7 +18,7 @@ test -z "$(find "$stage/Notices" -type l -print -quit)"
 ditto "$stage/Notices" "$contents/Resources/Notices"
 cp "$stage/Info.plist" "$contents/"
 plutil -extract CFBundleVersion raw "$contents/Info.plist" >/dev/null
-for input in Image session.initrd runtime.sq; do
+for input in Image session.initrd runtime.sq browser-failures.json; do
   [[ -f "$stage/$input" && ! -L "$stage/$input" ]]
   cp "$stage/$input" "$contents/Resources/"
   chmod 644 "$contents/Resources/$input"

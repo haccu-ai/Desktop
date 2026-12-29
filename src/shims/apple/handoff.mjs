@@ -34,9 +34,9 @@ async function openLogin(url,signal,onRetire) {
     return {socket,closed};
   });
   let retiring;
-  const release = () => retiring ??= opened.then(async ({socket,closed}) => {
+  const release = complete => retiring ??= opened.then(async ({socket,closed}) => {
     socket.setTimeout(5000,() => socket.destroy());
-    if (!socket.destroyed) socket.write(Buffer.of(0));
+    if (!socket.destroyed) socket.write(Buffer.of(complete === true ? 1 : 0));
     await closed;
   },() => {});
   logins.set(signal,release);

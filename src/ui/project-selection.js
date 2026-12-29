@@ -8,9 +8,9 @@ export function projectCheckbox(name) {
 }
 
 // A row menu always acts on its own thread, whatever else is checked.
-export function projectThreadActions({record, menu, close, run}) {
+export function projectThreadActions({record, menu, close, run, choices = listActionChoices}) {
   let busy = false;
-  for (const [label, kind] of listActionChoices) {
+  for (const [label, kind] of choices) {
     menu.append(dropdownItem(label, { variant:"action", action:async () => {
       if (busy) return;
       close();

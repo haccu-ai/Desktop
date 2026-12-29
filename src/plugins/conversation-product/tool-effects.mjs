@@ -1,3 +1,4 @@
+import { managedOwners } from "./managed-owners.mjs";
 // T03/T11/T12 — claimed tool-effect dispatch.
 //
 // The C-R15 registry (tool-handoff.mjs) owns claims, groups and cells. This
@@ -22,11 +23,6 @@ const NAME_BYTES = TOOL_HANDOFF_LIMITS_AND_RESULTS.maxNameBytes;
 // Allow-listed safe failure messages: the raw exception/stack/provider
 // response is never serialized into a receipt (T12).
 const FAILURE_TEXT = Object.freeze({
-  host: "The host operation could not be completed.",
-  search: "The source search could not be completed.",
-  recall: "The context recall could not be completed.",
-  recallUnavailable: "Context recall is currently unavailable.",
-  specialist: "The specialist operation could not be completed.",
   llama: "The local model tool could not be completed.",
   envelope: "The tool result exceeded its bounded envelope.",
 });
@@ -70,7 +66,7 @@ function composeSignal(registrySignal, requestSignal) {
   return signals.length === 1 ? signals[0] : AbortSignal.any(signals);
 }
 
-export function createToolEffects({ searchThreads, handoff, hostShield, projectsRag, miracle, mirabile, privateTools }) {
+export function createToolEffects({ searchThreads, handoff, hostShield, projectsRag, miracle, mirabile, privateTools, owners = managedOwners({hostShield, projectsRag, miracle, mirabile}) }) {
   const invalid = fail("MIRA_TOOL_EFFECTS_COMPOSITION_INVALID", 503);
   if (!handoff || typeof handoff.consumeClaim !== "function" || typeof handoff.resolveLiveRun !== "function" || typeof handoff.recordEffect !== "function") throw invalid;
   if (!hostShield?.execute || !projectsRag?.retrieval?.search || !projectsRag?.documents?.execute || !mirabile?.executeOptional) throw invalid;
@@ -106,94 +102,20 @@ export function createToolEffects({ searchThreads, handoff, hostShield, projects
     if (request.recovery) validated.signal?.throwIfAborted();
     const consumed = handoff.consumeClaim({ wireId: validated.wireId, turnToken: validated.turnToken, claim: validated.claim, class: "managed_mira", name: validated.name, arguments: validated.arguments, recovery: request.recovery === true });
     if (consumed.recovered || consumed.notDispatched) return consumed.recovered ?? consumed;
-    const live = handoff.resolveLiveRun(consumed.ref);
-    const effectSignal = composeSignal(consumed.signal, validated.signal);
-    const args = consumed.arguments;
-    // The exact dispatch table (T12): the sole owner call after consumeClaim.
-    let ownerCall, project, failureText;
-    switch (validated.name) {
-      case "host_list":
-      case "host_read":
-      case "host_write":
-      case "host_run": {
-        // R04-L: the public Host kind is exactly run; no host_run alias.
-        const kind = validated.name.slice("host_".length);
-        ownerCall = (signal) => hostShield.execute(consumed.ref, { kind, args }, signal);
-        failureText = FAILURE_TEXT.host;
-        project = (result) => {
-          if (kind === "run") {
-            const text = `exit: ${result.commandExitCode === null ? "null" : String(result.commandExitCode)}\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`;
-            return {
-              content: Object.freeze([{ type: "text", text }]),
-              isError: !(result.outcome === "completed" && result.effectSettled === true),
-              structuredContent: Object.freeze({ outcome: result.outcome, errorCode: result.errorCode ?? null, outputTruncated: result.outputTruncated === true }),
-            };
-          }
-          const structuredContent = kind === "write"
-            ? Object.freeze({ path: result.path, bytes: result.bytes, committed: result.committed === true })
-            : Object.freeze({ path: result.path, truncated: result.truncated === true });
-          return { content: Object.freeze([{ type: "text", text: result.text }]), isError: false, structuredContent };
-        };
-        break;
-      }
-      case "search_project_sources": {
-        if (args.scope === "threads") {
-          ownerCall = signal => searchThreads(consumed.ref, args, request.threadHeaders, signal);
-          failureText = "Could not search earlier chats.";
-          project = results => ({ content: [{ type: "text", text: results.length
-            ? JSON.stringify(results) : "No matching thread in this chat’s scope." }], isError: false, structuredContent: { results } });
-          break;
-        }
-        const { scope, ...documentArgs } = args;
-        ownerCall = (signal) => projectsRag.retrieval.search(consumed.ref, documentArgs, signal);
-        failureText = FAILURE_TEXT.search;
-        project = (result) => {
-          const rows = Array.isArray(result?.results) ? result.results : [];
-          const text = rows.length === 0
-            ? "No indexed passage matched. A source may still be indexing; check Sources, or read a small source directly."
-            : rows.map((row, index) => {
-              const origin = row?.origin && typeof row.origin.type === "string" && typeof row.origin.name === "string" ? `${row.origin.type}: ${row.origin.name} — ` : "";
-              const location = typeof row?.location === "string" && row.location ? ` — ${row.location}` : "";
-              return `[${index + 1}] ${origin}${row.source}${location}\n${row.text}`;
-            }).join("\n\n") + "\n\nCite claims using the filename and page, slide, sheet or section shown above.";
-          // MCP CallToolResult.structuredContent must be a JSON object (record);
-          // an array is rejected by the pinned stock MCP client (T12).
-          return { content: Object.freeze([{ type: "text", text }]), isError: false, structuredContent: Object.freeze({ results: rows }) };
-        };
-        break;
-      }
-      case "mira_context_recall": {
-        // The exact active persona slot's actual public product binding (T12);
-        // no shared miracle.recall method exists. Disabling MIRACLE gives a
-        // bounded unavailable result without reading another session.
-        const memory = live.admission?.binding?.memory;
-        if (!memory || typeof memory.recallAfterClaim !== "function") return managedFailure(validated.name, validated.claim, FAILURE_TEXT.recallUnavailable, consumed.receiptToken);
-        ownerCall = (signal) => memory.recallAfterClaim(args, signal);
-        failureText = FAILURE_TEXT.recall;
-        project = (result) => ({ content: Object.freeze([{ type: "text", text: JSON.stringify(result) }]), isError: false, structuredContent: result });
-        break;
-      }
-      case "mira_specialist": {
-        ownerCall = (signal) => mirabile.executeOptional(consumed.ref, args, signal);
-        failureText = FAILURE_TEXT.specialist;
-        project = (result) => {
-          if (result?.action === "generate_image") {
-            const artifacts = Array.isArray(result.artifacts) ? result.artifacts : [];
-            return {
-              content: Object.freeze([Object.freeze({ type: "text", text: result.text }), ...artifactLinks(artifacts)]),
-              isError: false,
-              structuredContent: Object.freeze({ action: result.action, text: result.text, artifacts: Object.freeze(artifacts) }),
-              artifactRefs: Object.freeze(artifacts.filter((ref) => ref && typeof ref.id === "string").map((ref) => ref.id)),
-            };
-          }
-          return { content: Object.freeze([{ type: "text", text: result.text }]), isError: false,
-            structuredContent: Object.freeze({ action: args.action, text: result.text }) };
-        };
-        break;
-      }
-      default:
-        throw fail("MIRA_TOOL_EFFECT_NAME_UNKNOWN", 409);
+    let prepared, live, effectSignal;
+    try {
+      live = handoff.resolveLiveRun(consumed.ref);
+      effectSignal = composeSignal(consumed.signal, validated.signal);
+      const prepare = owners.get(validated.name) ?? live.aggregate?.connectionOwner?.(validated.name);
+      if (prepare) prepared = prepare({ args:consumed.arguments, validated, consumed, live,
+        request, searchThreads, hostShield, projectsRag, mirabile, artifactLinks });
+    } catch {
+      // A claim already exists: do not leave a retry free to duplicate work.
     }
+    if (!prepared) return managedFailure(validated.name, validated.claim, FAILURE_TEXT.llama, consumed.receiptToken);
+    const { ownerCall, project } = prepared;
+    let { failureText } = prepared;
+    if (!ownerCall) return managedFailure(validated.name, validated.claim, failureText, consumed.receiptToken);
     const details = Object.freeze({ provenance: "managed_mira", effectVerified: true, toolName: validated.name, invocationId: validated.claim });
     let work;
     try { work = tracked(live, ownerCall, effectSignal); }
@@ -219,6 +141,7 @@ export function createToolEffects({ searchThreads, handoff, hostShield, projects
     let projected;
     try { projected = project(ownerResult); }
     catch { return managedFailure(validated.name, validated.claim, failureText, consumed.receiptToken); }
+    let receipt;
     try {
       const callToolResult = projected.structuredContent !== undefined
         ? Object.freeze({ content: projected.content, isError: projected.isError, structuredContent: projected.structuredContent })
@@ -230,10 +153,11 @@ export function createToolEffects({ searchThreads, handoff, hostShield, projects
         ? Object.freeze({ ...details, artifactRefs: projected.artifactRefs })
         : details;
       const wire = stockMcpResult(callToolResult);
-      return record(consumed.receiptToken, { rawResult: wire.rawResult, content: projected.content, isError: projected.isError, details: receivedDetails, callToolResult });
+      receipt = { rawResult: wire.rawResult, content: projected.content, isError: projected.isError, details: receivedDetails, callToolResult };
     } catch {
       return managedFailure(validated.name, validated.claim, FAILURE_TEXT.envelope, consumed.receiptToken);
     }
+    return record(consumed.receiptToken, receipt);
   }
 
   async function executeLlama(request) {
@@ -241,8 +165,7 @@ export function createToolEffects({ searchThreads, handoff, hostShield, projects
     if (request.recovery) validated.signal?.throwIfAborted();
     const consumed = handoff.consumeClaim({ wireId: validated.wireId, turnToken: validated.turnToken, claim: validated.claim, class: "llama_mcp", name: validated.name, arguments: validated.arguments, recovery: request.recovery === true });
     if (consumed.recovered || consumed.notDispatched) return consumed.recovered ?? consumed;
-    const live = handoff.resolveLiveRun(consumed.ref);
-    const effectSignal = composeSignal(consumed.signal, validated.signal);
+
     const args = consumed.arguments;
     const details = Object.freeze({ provenance: "llama_mcp", effectVerified: true, toolName: validated.name, invocationId: validated.claim });
     const failure = (text) => {
@@ -251,6 +174,11 @@ export function createToolEffects({ searchThreads, handoff, hostShield, projects
       const wire = stockServerResult(response);
       return record(consumed.receiptToken, { rawResult: wire.rawResult, content, isError: true, details, response });
     };
+    let live, effectSignal;
+    try {
+      live = handoff.resolveLiveRun(consumed.ref);
+      effectSignal = composeSignal(consumed.signal, validated.signal);
+    } catch { return failure(FAILURE_TEXT.llama); }
     // Documents uses the signed operation scope and staging contract from the
     // Documents compiler; every other llama_mcp tool goes once through the
     // existing private llama /tools (T03).
@@ -281,9 +209,11 @@ export function createToolEffects({ searchThreads, handoff, hostShield, projects
     let projected;
     try { projected = project(await work); }
     catch { return failure(FAILURE_TEXT.llama); }
-    try { assertBoundedJson(projected.response, ENVELOPE); }
-    catch { return failure(FAILURE_TEXT.envelope); }
-    const wire = stockServerResult(projected.response);
+    let wire;
+    try {
+      assertBoundedJson(projected.response, ENVELOPE);
+      wire = stockServerResult(projected.response);
+    } catch { return failure(FAILURE_TEXT.envelope); }
     return record(consumed.receiptToken, { rawResult: wire.rawResult, content: projected.content, isError: projected.isError, details, response: projected.response });
   }
 

@@ -63,7 +63,7 @@ export function createLocalRuntimeIncarnation({ warmStartup, library, router, po
   // CAPACITY_BINDING C1/C2: the same existing capacity instance receives the
   // already available actual llama artifact ID; only the new prepareDecoder
   // seam consults the capture.
-  const auxiliary = capacity ? createAuxiliaryResourceBinding({ capacity, assertIncarnation, readImagePlacement: cycleA?.imagePlacement, llamaArtifactId: artifacts?.llama?.artifactId ?? null }) : undefined;
+  const auxiliary = capacity ? createAuxiliaryResourceBinding({ capacity, assertIncarnation, readImagePlacement: signal => cycleA?.imagePlacement?.(signal, selection?.activeGpuSelection), llamaArtifactId: artifacts?.llama?.artifactId ?? null }) : undefined;
   const embeddingUse = auxiliary && typeof startAuxiliary === "function" && llamaArtifact ? createEmbeddingUse({ auxiliary, runFacts, startAuxiliary, llamaArtifact, llamaArtifactId: artifacts?.llama?.artifactId, assertIncarnation, retirementSignal }) : undefined;
   const contribution = () => ({ id: "phase2-local-runtime-readiness", version: 1, pluginId: "local-runtime", value: { ready, routerTruthOwner: "llama.cpp" } });
   const provider = createProvider({ id: "llama.cpp", name: "llama.cpp", baseUrl: `http://127.0.0.1:${port}/v1`, auth: { apiKey: { name: "MIRA internal llama router", check: async () => ({ type: "api_key", source: "MIRA application-owned loopback" }), resolve: async () => ({ auth: { apiKey: bearer, baseUrl: `http://127.0.0.1:${port}/v1` }, source: "MIRA application-owned loopback" }) } }, models: [], fetchModels: async () => (await router.models()).map((record) => projectRouterRecord(record, port, reasoningQualification.projection(record?.id))).filter(Boolean), api: openAICompletionsApi() });

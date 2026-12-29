@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { freemem } from "node:os";
 import { holdEmbeddingModel } from "./embedding-input.mjs";
 import { startEmbeddingResourceGuard } from "./embedding-resource-guard.mjs";
+import { addAbortListener } from "node:events";
 import { inspectCycleAModel } from "./model-facts.mjs";
 import { createEmbeddingUseSettlement } from "./embedding-use-settlement.mjs";
 
@@ -24,7 +25,7 @@ function qualificationFor(value) { if (!value || typeof value !== "object" || !N
 export function createEmbeddingUse({ auxiliary, runFacts, startAuxiliary, llamaArtifact, llamaArtifactId, assertIncarnation, retirementSignal } = {}) {
   if (!auxiliary || !["acquireTransition", "reserve", "releaseAfterSettlement", "readEpoch", "observe"].every(key => typeof auxiliary[key] === "function") || typeof runFacts !== "function" || typeof startAuxiliary !== "function" || !llamaArtifact || typeof assertIncarnation !== "function") throw fail("MIRA_EMBEDDING_DEPENDENCY_INVALID");
   const lifecycle = new AbortController(), lifetime = AbortSignal.any([lifecycle.signal, retirementSignal].filter(Boolean));
-  let retired = false, retainedFailure = null;
+  let retired = false, retainedFailure = null, idleRelease = null;
   const uses = new Map(), owned = new Set();
   // R07 same-owner extraction: the attempt/resident owner-state bundle is
   // mutated only through this object by the settlement helpers.
@@ -108,7 +109,10 @@ export function createEmbeddingUse({ auxiliary, runFacts, startAuxiliary, llamaA
     try {
       await value.cleanup;
     } catch (error) {
-      recordFailure(value.error ?? error);
+      // Do not lose a real physical cleanup failure behind the interrupted observation.
+      recordFailure(value.error?.code === "MIRA_AUXILIARY_MEMORY_ENDED" && error !== value.error
+        ? new AggregateError([value.error, error], value.error.message)
+        : value.error ?? error);
       throw retainedFailure;
     }
   }
@@ -161,6 +165,14 @@ export function createEmbeddingUse({ auxiliary, runFacts, startAuxiliary, llamaA
         readFreeRam: () => freemem(),
         signal: AbortSignal.any([lifetime, startup.signal]),
         onFailure: async error => {
+          // Low headroom can evict an idle reader. Never excuse an overrun,
+          // an active failure or a failed physical release.
+          if (error.lowHeadroom && !retired && !uses.size && state.resident?.child === child) {
+            value.guard.beginRetire();
+            idleRelease = settlement.retireResident(null, true);
+            try { await idleRelease; } finally { idleRelease = null; }
+            return "idle-released";
+          }
           recordFailure(error);
           try { child.retire(); } catch (retireError) { recordFailure(retireError); }
           const carried = Object.assign(error, { physicalSettlement: child.settled });
@@ -185,6 +197,10 @@ export function createEmbeddingUse({ auxiliary, runFacts, startAuxiliary, llamaA
       return complete;
     } catch (error) {
       detach();
+      // A stop may win the race with the loading child's first RSS sample.
+      // Capture provenance before any await: a later stop cannot excuse a fault.
+      const endedAtStop = retired && startup.signal.aborted && value.child &&
+        error?.code === "MIRA_AUXILIARY_MEMORY_ENDED" && error.physicalSettlement === value.child.settled;
       // Every post-admission failure must leave through the ownership path
       // selected by whether U13 has accepted a child.  In particular, an
       // invalid health projection is not a preadmission failure merely
@@ -196,7 +212,10 @@ export function createEmbeddingUse({ auxiliary, runFacts, startAuxiliary, llamaA
       } else if (state.resident?.child === value.child) {
         await settlement.retireResident(error).catch(() => {});
       } else if (value.child && !value.cleanup) {
-        const carried = error?.physicalSettlement
+        const carried = error?.code === "MIRA_AUXILIARY_MEMORY_ENDED"
+          ? Object.assign(new Error(error.message, {cause:error}), {code:error.code,physicalSettlement:
+              endedAtStop && typeof error.joinStop === "function" ? error.joinStop() : value.child.settled})
+          : error?.physicalSettlement
           ? error
           : Object.assign(error, { physicalSettlement: value.child.settled });
         await failStart(value, carried, true).catch(() => {});
@@ -224,7 +243,11 @@ export function createEmbeddingUse({ auxiliary, runFacts, startAuxiliary, llamaA
         !value.reservation && !value.transitionFailure && error?.constructor === Error &&
         error.message === "PHASE3_CYCLE_A_HELPER_ABORTED" &&
         Reflect.ownKeys(error).every(key => key === "message" || key === "stack");
-      if (cancelled) {
+      // The caller still fails admission. Only the shutdown join may succeed,
+      // after physical settlement and both capacity releases have succeeded.
+      const stoppedCleanly = endedAtStop && value.cleanup &&
+        await value.cleanup.then(() => true, () => false) && !value.transition && !retainedFailure;
+      if (cancelled || stoppedCleanly) {
         startupDone.resolve();
         requestSignal?.throwIfAborted();
       }
@@ -234,6 +257,14 @@ export function createEmbeddingUse({ auxiliary, runFacts, startAuxiliary, llamaA
   }
 
   async function acquire(request, signal) {
+    if (idleRelease) {
+      const waiting = signal ? AbortSignal.any([lifetime, signal]) : lifetime;
+      waiting.throwIfAborted();
+      const cancelled = Promise.withResolvers();
+      const listener = addAbortListener(waiting, () => cancelled.reject(waiting.reason));
+      try { await Promise.race([idleRelease, cancelled.promise]); }
+      finally { listener[Symbol.dispose](); }
+    }
     assertLive(); signal?.throwIfAborted(); if (retainedFailure) throw retainedFailure;
     if (state.attempt || uses.size) throw fail("MIRA_AUXILIARY_RESOURCE_BUSY"); // C6-F01: the R07 extraction retained the bundle on state
     const value = state.resident ?? await createResident(request, signal);

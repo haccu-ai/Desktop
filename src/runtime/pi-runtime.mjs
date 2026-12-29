@@ -1,3 +1,5 @@
+import {abortPiSession,piSessionBusy} from "./pi-settlement.mjs";
+import {runWorkerSession} from "./pi-worker.mjs";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { ModelRuntime, SettingsManager, SessionManager, createAgentSessionServices, createAgentSessionFromServices } from "@earendil-works/pi-coding-agent";
@@ -24,7 +26,7 @@ export class PiRuntimeOwner {
     this.sessionServicesFactory = sessionServicesFactory; this.agentSessionFactory = agentSessionFactory;
     this.generation = 1; this.ready = false; this.retireController = new AbortController();
   }
-  get hasActiveTurn() { return [...this.#sessions].some((session) => !session.isIdle || session.isRetrying || session.isCompacting || session.isBashRunning); }
+  get hasActiveTurn() { return [...this.#sessions].some(piSessionBusy); }
   get activeSessionCount() { return this.#sessions.size; }
   // F0-15 — this is the first Pi1.5 writable runtime construction: the
   // dataRoot/pi mkdir and ModelRuntime.create (AuthStorage.ensureFileExists
@@ -112,6 +114,8 @@ export class PiRuntimeOwner {
     this.#sessions.add(session);
     return {
       prompt: (text) => this.track((async () => { this.assertCurrent(generation); const result=await session.prompt(text); this.assertCurrent(generation); return result; })()),
+      worker: options => this.track(runWorkerSession(session,{...options,
+        assertCurrent:()=>{this.assertCurrent(generation);options.assertCurrent()}})),
       promptForSmoke: (text) => this.track((async () => {
         this.assertCurrent(generation); let output = "";
         const unsubscribe = session.subscribe((event) => { if (event.type === "message_update" && event.message.role === "assistant" && event.assistantMessageEvent.type === "text_delta") output += event.assistantMessageEvent.delta; });
@@ -130,9 +134,8 @@ export class PiRuntimeOwner {
     this.retirePromise = (async () => {
       const aborting = new Set();
       const requestAbort = (session) => {
-        session.abortRetry?.(); session.abortCompaction?.(); session.abortBranchSummary?.(); session.abortBash?.();
-        if (aborting.has(session)) return;
-        const pending = Promise.resolve().then(() => session.abort?.()).catch(() => {}).finally(() => aborting.delete(session));
+        if (aborting.has(session)) { if (session.isBashRunning) session.abortBash(); return; }
+        const pending = abortPiSession(session).catch(() => {}).finally(() => aborting.delete(session));
         aborting.add(session); return pending;
       };
       for (const session of sessions) requestAbort(session);
@@ -141,10 +144,10 @@ export class PiRuntimeOwner {
       let productsSettled = false;
       const productSettlement = Promise.all([...products.map(product => product.dispose()), this.providerProfiles?.quiesce()]);
       productSettlement.then(() => { productsSettled = true; }, () => { productsSettled = true; });
-      while (this.#inflight.size || !productsSettled ||
-        sessions.some(session => !session.isIdle || session.isRetrying || session.isCompacting || session.isBashRunning)) {
+      while (aborting.size || this.#inflight.size || !productsSettled ||
+        sessions.some(piSessionBusy)) {
         if (performance.now() > deadline) throw new Error("MIRA_PI_QUIESCE_TIMEOUT");
-        for (const session of sessions) requestAbort(session);
+        for (const session of sessions) if (piSessionBusy(session)) requestAbort(session);
         await new Promise(done => setTimeout(done, 10));
       }
       await productSettlement;

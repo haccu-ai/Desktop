@@ -1,3 +1,4 @@
+import {managedOwners,externalOwner} from "./managed-owners.mjs";
 // T13 — exact private/public native discovery boundary; T08 — initial tool
 // inventory binding; T09 — immutable ordered definitions plus digest.
 //
@@ -38,6 +39,7 @@
 // table, no defaults, no mutation of the raw canonical digest.
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import {planDiscovery} from "./tool-discovery.mjs";
 import { validateToolArguments } from "@earendil-works/pi-ai";
 import { canonicalizeRfc8785 } from "./browser-path.mjs";
 import { TOOL_HANDOFF_LIMITS_AND_RESULTS } from "./tool-handoff.mjs";
@@ -64,12 +66,6 @@ const CONFIGURED_NAMES = new Map();
 for (const [server, tools] of Object.entries(CONFIGURED_SERVICES)) {
   for (const tool of tools) CONFIGURED_NAMES.set(`${server}_${tool}`, server);
 }
-// The reserved intrinsic names: every managed owner name is reserved
-// independent of the request inventory (T08).
-const RESERVED_INTRINSICS = Object.freeze([
-  "search_project_sources", "host_list", "host_read", "host_write", "host_run",
-  "mira_context_recall", "mira_specialist",
-]);
 // Exact pinned vendor row shape (server-tools.cpp to_json).
 const ROW_KEYS = Object.freeze(["definition", "display_name", "permissions", "tool", "type", "uses_cwd"]);
 const DEFINITION_KEYS = Object.freeze(["function", "type"]);
@@ -199,24 +195,10 @@ const normalizeOwnerDefinition = (def, className) => {
   });
 };
 
-export function createToolProjection({ readPrivateTools, hostShield, projectsRag, miracle, mirabile }) {
+export function createToolProjection({ readPrivateTools, hostShield, projectsRag, miracle, mirabile, owners = managedOwners({hostShield, projectsRag, miracle, mirabile}) }) {
   if (typeof readPrivateTools !== "function") throw fail("MIRA_TOOL_PROJECTION_INVALID", 503);
-  const hostDefinitions = hostShield?.toolDefinitions;
-  if (!hostDefinitions || !Array.isArray(hostDefinitions) || hostDefinitions.length !== 4) throw fail("MIRA_TOOL_MANAGED_INVALID", 503);
-  for (const def of [projectsRag?.retrieval?.toolDefinition, miracle?.recallDefinition, mirabile?.toolDefinition, ...hostDefinitions]) {
-    if (!def || typeof def !== "object") throw fail("MIRA_TOOL_MANAGED_INVALID", 503);
-  }
-
-  // T12: the seven exact owner definitions in order. Requires no private
-  // request.
-  const managedDefinitions = Object.freeze([
-    normalizeOwnerDefinition(projectsRag.retrieval.toolDefinition, MANAGED_CLASS),
-    ...hostDefinitions.map((def) => normalizeOwnerDefinition(def, MANAGED_CLASS)),
-    normalizeOwnerDefinition(miracle.recallDefinition, MANAGED_CLASS),
-    normalizeOwnerDefinition(mirabile.toolDefinition, MANAGED_CLASS),
-  ]);
-  const managedNames = new Set(managedDefinitions.map((def) => def.name));
-  if (managedNames.size !== 7 || !RESERVED_INTRINSICS.every((name) => managedNames.has(name))) throw fail("MIRA_TOOL_MANAGED_INVALID", 503);
+  const managedDefinitions = Object.freeze(owners.definitions().map(def => normalizeOwnerDefinition(def, MANAGED_CLASS)));
+  const managedNames = new Set(managedDefinitions.map(def => def.name));
 
   const unavailable = (diagnostic) => Object.freeze({
     nativeState: "unavailable", native: Object.freeze([]),
@@ -272,7 +254,7 @@ export function createToolProjection({ readPrivateTools, hostShield, projectsRag
   }
 
   // T08 capture: classify the supplied body.tools for this fresh admission.
-  async function capture({ tools, signal }) {
+  async function capture({ tools, signal, conversationId, access, seam, localParent }) {
     signal?.throwIfAborted?.();
     // R04-I: absent means none advertised; a present non-array is invalid.
     const supplied = tools === undefined ? [] : tools;
@@ -280,6 +262,8 @@ export function createToolProjection({ readPrivateTools, hostShield, projectsRag
     boundedEnvelope(supplied, "MIRA_TOOL_INVENTORY_ENVELOPE");
     if (!depthBounded(supplied)) throw fail("MIRA_TOOL_INVENTORY_ENVELOPE", 400);
     const inventory = await readInventory(signal);
+    const admitted=new Map();
+    let connections;
     const managedByName = new Map(managedDefinitions.map((def) => [def.name, def]));
     const nativeByName = new Map(inventory.native.map((row) => [row.tool, row]));
     const definitions = [];
@@ -306,7 +290,16 @@ export function createToolProjection({ readPrivateTools, hostShield, projectsRag
           name: row.tool, title: row.display_name, description: row.definition.function.description,
           parameters: row.definition.function.parameters, class: LLAMA_CLASS,
         }));
-      } else if (RESERVED_INTRINSICS.includes(name)) {
+      } else if (owners.connections?.reserved(name)) {
+        connections??=owners.connections.bindings();
+        const matches=connections.filter(row=>row.definition.name===name);
+        if(matches.length!==1)throw fail("MIRA_TOOL_INVENTORY_RESERVED",409);
+        const def=normalizeOwnerDefinition(matches[0].definition,MANAGED_CLASS);
+        if(!isDeepStrictEqual(parameters,def.parameters) || description!==def.description)
+          throw fail("MIRA_TOOL_INVENTORY_SCHEMA_MISMATCH",409);
+        admitted.set(name,externalOwner(matches[0]));
+        definitions.push(def);
+      } else if (owners.reserved(name)) {
         // Known-but-disabled intrinsic: reject, never external.
         throw fail("MIRA_TOOL_INVENTORY_RESERVED", 409);
       } else {
@@ -315,12 +308,68 @@ export function createToolProjection({ readPrivateTools, hostShield, projectsRag
         }));
       }
     }
+    // An explicit seam has a narrower filesystem surface. Never combine it
+    // with ordinary host writes or commands; no implicit grant from the UI.
+    let codingScope;
+    // Never let an older client omit the workspace tools to regain raw host access.
+    const isHost=item=>item.name.startsWith("host_");
+    const isScoped=item=>isHost(item) || item.name===owners.helper?.name || Boolean(owners.scope?.names.includes(item.name));
+    const hasHost=definitions.some(isHost);
+    let linked=false;
+    if(owners.scope && conversationId && definitions.some(isScoped)){
+      try { linked=await owners.scope.isLinked(conversationId); }
+      catch(error){
+        if(error?.code!=="MIRA_CODESEAM_INVALID")throw error;
+        // Unreadable membership: chat continues without Host or workspace tools.
+        for(let at=definitions.length-1;at>=0;at--) if(isScoped(definitions[at]))definitions.splice(at,1);
+      }
+      if(linked && hasHost)throw fail("MIRA_TOOL_INVENTORY_RESERVED",409);
+    }
+    if(owners.scope && definitions.some(item=>owners.scope.names.includes(item.name))){
+      if(!conversationId || access?.conversationId!==conversationId || hasHost)throw fail("MIRA_TOOL_INVENTORY_RESERVED",409);
+      codingScope=await owners.scope.capture(conversationId,access.mode);
+      if(!codingScope || codingScope.workspaceId!==seam?.workspaceId || codingScope.revision!==seam?.revision)throw fail("MIRA_TOOL_INVENTORY_RESERVED",409);
+      // A client may narrow the captured turn, never supply a worker identity.
+      if(localParent || seam.coordinatorOnly===true) codingScope=Object.freeze({...codingScope,worker:null});
+      if(!codingScope.worker){
+        const at=definitions.findIndex(item=>item.name==="seam_delegate");
+        if(at>=0)definitions.splice(at,1);
+      }
+    }
+    const helper = owners.helper;
+    let localHelper;
+    if (helper) {
+      const at = definitions.findIndex(item=>item.name===helper.name);
+      if (at >= 0) {
+        if (!linked && !seam && !codingScope && !localParent && conversationId && access?.conversationId===conversationId)
+          localHelper = helper.capture();
+        if (!localHelper) definitions.splice(at,1);
+      }
+    }
+    // Only stable target facts belong in the inventory: changing counters
+    // must not invalidate a bound Pi session after every delegation.
+    const workerIdentity=localHelper ?? codingScope?.worker;
+    const readers=codingScope ? ["seam_read"] : ["host_read","search_project_sources"];
+    const helperReads=Object.freeze(readers.filter(name=>definitions.some(d=>d.name===name)));
+    const workerIndex=definitions.findIndex(d=>d.name==="seam_delegate" || d.name==="mira_local_worker");
+    if(workerIdentity && workerIndex>=0 && helper?.describe){
+      const def=definitions[workerIndex], facts=helper.describe(workerIdentity);
+      if(!facts) {
+        definitions.splice(workerIndex,1); localHelper=null;
+        if(codingScope)codingScope=Object.freeze({...codingScope,worker:null});
+      }
+      else definitions[workerIndex]=Object.freeze({...def,description:def.description+" "+JSON.stringify({
+        ...facts,setting:"Local Model Assistance",scope:codingScope?"CodeSeam":"Chats",sourceReaders:helperReads
+      })});
+    }
     // T09: ordered records {name,description,parameters,class}; the digest is
     // ephemeral binding metadata, never browser-authoritative.
+    const deferred = owners.connections && planDiscovery(definitions,admitted);
     const digest = sha256(canonicalizeRfc8785(definitions.map((def) => ({
       class: def.class, description: def.description, name: def.name, parameters: def.parameters,
     }))));
-    return Object.freeze({ digest, definitions: Object.freeze(definitions) });
+    return Object.freeze({ digest, definitions: Object.freeze(definitions), ...(deferred?{deferred}:{}), ...(codingScope?{codingScope}:{}), ...(localHelper?{localHelper}:{}),...(localHelper || codingScope?.worker ? {helperReads}:{}),
+      ...(admitted.size?{connectionOwner:name=>admitted.get(name)}:{}) });
   }
 
   // T13 claim-integrity residual: run the actual public Pi validator on a

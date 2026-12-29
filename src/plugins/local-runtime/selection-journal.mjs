@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, mkdir, open, readdir, unlink } from "node:fs/promises";
+import { lstat, mkdir, open, readFile, readdir, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { atomicReplaceFile, syncDirectory } from "../../lib/atomic-file.mjs";
 import { durableSelectionRecord, serializeSelection, selectionBytesDigest } from "./selection-state.mjs";
@@ -253,4 +253,20 @@ export async function readTransactionState(options) {
   const selectionSnapshot = await readSelectionSnapshot(options);
   const journalSnapshot = await readJournalSnapshot(options);
   return {selectionSnapshot, journalSnapshot, classification:classifyTransaction(selectionSnapshot, journalSnapshot)};
+}
+
+export async function persistJournal(path, journal, effects, signal) {
+    const bytes = serializeJournal(journal);
+    let result;
+    try { result = await atomicReplaceFile(path, bytes, { signal }); }
+    catch (error) {
+      if (journal.phase === "PREPARED") { effects.preparedReplaced = Boolean(error.atomicFileEffects?.renamed); effects.preparedVerified = Boolean(error.atomicFileEffects?.readbackVerified); }
+      if (journal.phase === "COMMITTED") { effects.committedReplaced = Boolean(error.atomicFileEffects?.renamed); effects.committedVerified = Boolean(error.atomicFileEffects?.readbackVerified); }
+      throw error;
+    }
+    if (journal.phase === "PREPARED") effects.preparedReplaced = result.renamed;
+    if (journal.phase === "COMMITTED") effects.committedReplaced = result.renamed;
+    if (!Buffer.from(await readFile(path)).equals(bytes)) fail("PHASE3_CYCLE_C_JOURNAL_READBACK_FAILED");
+    if (journal.phase === "PREPARED") effects.preparedVerified = true;
+    if (journal.phase === "COMMITTED") effects.committedVerified = true;
 }

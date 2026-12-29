@@ -93,7 +93,7 @@ export async function splitJsonArray(source, { maxElement, onElement, onMalforme
 }
 
 // Splits JSONL into lines, each refused as soon as it passes maxLine.
-export async function splitLines(source, { maxLine, onLine, onMalformed, signal }) {
+export async function splitLines(source, { maxLine, onLine, onMalformed, onTornTail, signal }) {
   let parts = [], size = 0, count = 0;
   function append(bytes) {
     if(size>maxLine||!bytes.length) return;
@@ -104,7 +104,7 @@ export async function splitLines(source, { maxLine, onLine, onMalformed, signal 
     }
     parts.push(bytes);
   }
-  const finish = async () => {
+  const finish = async (tail = false) => {
     if(size>maxLine) {size=0;onMalformed(count++,"reason.tooLarge");return;}
     const bytes = Buffer.concat(parts, size);
     parts = []; size = 0;
@@ -114,6 +114,7 @@ export async function splitLines(source, { maxLine, onLine, onMalformed, signal 
       if(!text) return;
       JSON.parse(text);
     } catch {
+      if (!onMalformed && tail && count && await onTornTail?.(count)) return;
       if(!onMalformed) throw malformed();
       onMalformed(count++,"reason.damaged");return;
     }
@@ -129,7 +130,7 @@ export async function splitLines(source, { maxLine, onLine, onMalformed, signal 
     }
     append(chunk.subarray(from));
   }
-  await finish();
+  await finish(true);
   return count;
 }
 
@@ -184,7 +185,20 @@ export function createReader({ job, resolvePublic, adapters=[], records=null }) 
   }
 
   async function readLines(file,out,container,signal) {
+    const start = out.entries.length;
     await splitLines(createReadStream(file.staged), { maxLine: limits.lineBytes, signal,
+      // Only a recognised append-only transcript can admit a torn last
+      // record. Never relax the archive or ordinary export readers.
+      onTornTail: file.member ? null : async index => {
+        for (const adapter of adapters) {
+          if (!adapter.appendOnly) continue;
+          const complete = out.entries.slice(start);
+          if ((await adapter.recognise(complete)).length !== complete.length) continue;
+          out.refused.push({path:file.path, container, index, reason:"reason.damaged"});
+          return true;
+        }
+        return false;
+      },
       onMalformed:records?(index,reason)=>out.refused.push({path:file.path,container,index,reason}):null,
       onLine:async(bytes,index)=>{
         out.staged.push(await job.stageBuffer(bytes));

@@ -44,7 +44,7 @@ try {
     await closedInput;
   } else {
     const stage = resolve(repoRoot, '../..');
-    if (!/^\/tmp\/mira-package\.[A-Za-z0-9]{8}$/.test(stage)) throw Error('MIRA_MAINTENANCE_STAGE_INVALID');
+    if (!/^\/var\/tmp\/mira-package\.[A-Za-z0-9]{8}$/.test(stage)) throw Error('MIRA_MAINTENANCE_STAGE_INVALID');
     await app.createMarker();
     if (stopping) throw Error('MIRA_MAINTENANCE_CANCELLED');
     const log = createWriteStream(join(stage, 'install-output.log'), { flags: 'wx', mode: 0o600 });

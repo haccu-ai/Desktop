@@ -94,6 +94,25 @@ export function wireProjectCreation({
   });
 }
 
+export function membershipMarkup(title,cancel,add){
+  return `${headingMarkup("section", title)}${buildList({className:"local-ui-thread-manager-list local-ui-pane-list", scroll:"medium", dense:true}).outerHTML}<div class="mira-dialog-actions mira-dialog-actions--end mira-dialog-actions--after-list mira-action-row local-ui-dialog-actions">${buttonMarkup(cancel, {variant:"membershipCancel"})}${buttonMarkup(add, {variant:"membershipAdd"})}</div>`;
+}
+
+export function membershipRows(list,records,empty){
+  list.replaceChildren(...records.map((record) => {
+    const label = buildListRow("projectChoice");
+    const title = document.createElement("span");
+    title.className = "mira-row__title local-ui-selectable-title";
+    title.textContent = record.name;
+    const input = buildChoice({flush:true});
+    input.value = record.id;
+    label.append(title, input);
+    return label;
+  }));
+  if (!records.length) list.textContent = empty;
+  prependBulkChoice(list);
+}
+
 export function createProjectEditorSurfaces(uiHtml, ui) {
     const projectDetailsPage = document.createElement("section");
     projectDetailsPage.id = "local-ui-project-details";
@@ -119,20 +138,10 @@ export function createProjectEditorSurfaces(uiHtml, ui) {
     projectDialog.innerHTML = `
       <div class="mira-dialog__body mira-page__shell--conversation local-ui-project-panel">
         ${workspaceHeading(uiHtml, {title:uiHtml("project.new"), titleClass:"local-ui-project-title", about:ui("project.about"), helpId:"local-ui-project-help", help:uiHtml("project.help"), info:"projectInfo", trail:`<span class="mira-heading__meta mira-page__intro" data-project-trail hidden>${uiHtml("export.project")}</span>`})}
-        <form class="mira-form--new local-ui-create-form local-ui-project-create" hidden novalidate>
-          <label><span>${uiHtml("project.name")}<span class="mira-field__required" aria-hidden="true">*</span></span>${textFieldMarkup({}, {"name":"name","maxlength":"80","required":"","autofocus":""})}</label>
-          ${descriptionFieldMarkup({id:"local-ui-project-create-description", label:uiHtml("project.summary"), required:true, attributes:{name:"summary", maxlength:"1000", rows:"5"}})}
-          <fieldset class="mira-form__group mira-form__group--sources"><legend class="local-ui-right-pane-subheading">${uiHtml("project.sources")}</legend>${fileDropMarkup(ui("sources.drag"), ui("sources.browse"))}${buildList({className:"local-ui-project-create-source-list local-ui-pane-list", dense:true}).outerHTML}</fieldset>
-          <div class="mira-form__group--sections">
-            <fieldset data-project-create-membership="portfolios"><legend class="local-ui-right-pane-subheading">${uiHtml("navigation.portfolios")}</legend><div></div></fieldset>
-            <fieldset data-project-create-membership="libraries"><legend class="local-ui-right-pane-subheading">${uiHtml("navigation.sharedSources")}</legend><div></div></fieldset>
-            <fieldset data-project-create-membership="threads"><legend class="local-ui-right-pane-subheading">${uiHtml("project.threads")}</legend><div></div></fieldset>
-          </div>
-          ${buildStatus({className:"local-ui-project-error", tone:"error", collapse:true}).outerHTML}<div class="mira-dialog-actions mira-action-row local-ui-create-actions">${buttonMarkup(uiHtml("common.cancel"), {variant:"cancel"})}${buttonMarkup(uiHtml("common.save"), {variant:"save", type:"submit"})}</div>
-        </form>
+        ${projectCreationMarkup(uiHtml,ui)}
         <div class="mira-form__sections local-ui-project-settings">
           ${workspaceStrip("projects",ui,uiHtml).outerHTML}
-          <section class="mira-form__panel" data-project-target="add" hidden>${headingMarkup("section", uiHtml("project.addTabTooltip"))}${buildList({className:"local-ui-thread-manager-list local-ui-pane-list", scroll:"medium", dense:true}).outerHTML}<div class="mira-dialog-actions mira-dialog-actions--end mira-dialog-actions--after-list mira-action-row local-ui-dialog-actions">${buttonMarkup(uiHtml("common.cancel"), {variant:"membershipCancel"})}${buttonMarkup(uiHtml("project.addThreads"), {variant:"membershipAdd"})}</div></section>
+          <section class="mira-form__panel" data-project-target="add" hidden>${membershipMarkup(uiHtml("project.addTabTooltip"),uiHtml("common.cancel"),uiHtml("project.addThreads"))}</section>
           <section class="mira-form__panel" data-project-target="reports" hidden></section>
           <section class="mira-form__panel mira-list--section" data-project-target="threads">${buildList({className:"local-ui-project-thread-list local-ui-pane-list", scroll:"tall", dense:true}).outerHTML}</section>
           <section class="mira-form__panel mira-form--drop-section local-ui-project-sources" data-project-target="sources" hidden>${fileDropMarkup(ui("sources.drag"), ui("sources.browse"))}${buildStatus({className:"local-ui-source-status", tag:"div"}).outerHTML}${buildList({className:"local-ui-source-list local-ui-pane-list", scroll:"medium"}).outerHTML}</section>
@@ -150,6 +159,10 @@ export function populateProjectChoices({projectCreateForm, knowledgeUi, allThrea
         ["libraries", knowledgeUi.collection("libraries").map((record) => ({ id: record.id, name: record.name }))],
         ["threads", allThreadRecords().filter(record => record.hasConversation)]
       ];
+      renderCreationChoices(projectCreateForm,groups,enrolRightPaneElement);
+}
+
+export function renderCreationChoices(projectCreateForm,groups,enrolRightPaneElement,assigned){
       for (const [kind, records] of groups) {
         const fieldset = projectCreateForm.querySelector(`[data-project-create-membership="${kind}"]`);
         const list = fieldset.querySelector("div");
@@ -161,7 +174,7 @@ export function populateProjectChoices({projectCreateForm, knowledgeUi, allThrea
           enrolRightPaneElement(input, "choice");
           input.name = kind === "portfolios" ? "portfolioIds" : kind === "libraries" ? "libraryIds" : "threadIds";
           input.value = record.id;
-          input.checked = kind === "threads" && record.id === projectCreateForm.dataset.initialThread;
+          input.checked = kind === "portfolios" ? record.id===assigned : kind === "threads" && record.id === projectCreateForm.dataset.initialThread;
           const title = document.createElement("span");
           title.className = "mira-row__title local-ui-selectable-title";
           title.textContent = record.name;
@@ -171,3 +184,17 @@ export function populateProjectChoices({projectCreateForm, knowledgeUi, allThrea
         prependBulkChoice(list);
       }
     }
+
+export function projectCreationMarkup(uiHtml,ui,task=false){
+  return `<form class="mira-form--new local-ui-create-form local-ui-project-create" hidden novalidate>
+          <label><span>${task?"Task name":uiHtml("project.name")}<span class="mira-field__required" aria-hidden="true">*</span></span>${textFieldMarkup({}, {"name":"name","maxlength":"80","required":"","autofocus":""})}</label>
+          ${descriptionFieldMarkup({id:task?"local-ui-task-create-description":"local-ui-project-create-description", label:uiHtml("project.summary"), required:true, attributes:{name:"summary", maxlength:"1000", rows:"5"}})}
+          ${task?"":`<fieldset class="mira-form__group mira-form__group--sources"><legend class="local-ui-right-pane-subheading">${uiHtml("project.sources")}</legend>${fileDropMarkup(ui("sources.drag"), ui("sources.browse"))}${buildList({className:"local-ui-project-create-source-list local-ui-pane-list", dense:true}).outerHTML}</fieldset>`}
+          <div class="mira-form__group--sections">
+            <fieldset data-project-create-membership="portfolios"><legend class="local-ui-right-pane-subheading">${task?"Workspaces":uiHtml("navigation.portfolios")}</legend><div></div></fieldset>
+          ${task?"":`<fieldset data-project-create-membership="libraries"><legend class="local-ui-right-pane-subheading">${uiHtml("navigation.sharedSources")}</legend><div></div></fieldset>`}
+            <fieldset data-project-create-membership="threads"><legend class="local-ui-right-pane-subheading">${task?"Seams":uiHtml("project.threads")}</legend><div></div></fieldset>
+          </div>
+          ${buildStatus({className:"local-ui-project-error", tone:"error", collapse:true}).outerHTML}<div class="mira-dialog-actions mira-action-row local-ui-create-actions">${buttonMarkup(uiHtml("common.cancel"), {variant:"cancel"})}${buttonMarkup(uiHtml("common.save"), {variant:"save", type:"submit"})}</div>
+        </form>`;
+}

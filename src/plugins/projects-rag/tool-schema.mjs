@@ -8,7 +8,7 @@ export const projectSearchToolDefinition = freeze({
     type: "object", additionalProperties: false,
     properties: {
       threadId: { type: "string", minLength: 1, maxLength: 512, description: "For scope threads, read recent public messages in this returned thread" },
-      query: { type: "string", minLength: 1, maxLength: 8000, description: "Required for documents. For threads omit to list most recent first, or supply keywords. A search miss returns labelled recent suggestions." },
+      query: { type: "string", minLength: 1, maxLength: 8000, description: "Required for documents. For threads omit to list most recent first, or supply keywords. If no keywords match, no results are returned. Omit the query only when the user asks for recent conversations." },
       scope: { type: "string", enum: ["documents", "threads"], default: "documents" },
       limit: { type: "integer", minimum: 1, maximum: 20, default: 8 },
     },

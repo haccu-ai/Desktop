@@ -6,7 +6,7 @@ import { showProjectNotes } from "./project-review-notes.js";
 import { showHeadingTagResults } from "./heading-tag-results.js";
 import { showProjectTags } from "./project-review-tags.js";
 
-const singular = {portfolios:"portfolio", libraries:"library", personas:"persona"};
+const singular = {workspaces:"workspace",tasks:"task",portfolios:"portfolio", libraries:"library", personas:"persona"};
 
 // Saved workspaces (portfolios, libraries, personas) reuse the project review and report renderers.
 // Reports are saved locally under kind+"."+id and are only exported or added to real projects on request.
@@ -63,6 +63,8 @@ export function createWorkspaceReports({contextFor,modelFor, showReportBuilder, 
       } else if (work.section === "reports") {
         return showProjectReports(work.host, reportStorage(storageScope(work), []), work.record.name,
           draft => open(work, {draft,close:draft ? undefined : work.home}), {heading: "Saved reports", empty: {
+            workspaces:"No reports have been created yet in this workspace.",
+            tasks:"No reports have been created yet in this task.",
             personas:"No reports have been created yet for this persona.",
             portfolios:"No reports have been created yet in this portfolio.",
             libraries:"No reports have been created yet for this shared source."

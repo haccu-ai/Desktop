@@ -79,6 +79,12 @@ export function projectValidatedBranch({ manager, leafId, projections, correlati
   // Assemble consecutive completed spans and legacy observations together in
   // semantic order.  A single requested branch can contain several C-R9
   // spans; treating each span as an independent whole answer loses them.
+  const byMessage = new Map();
+  for (const record of correlations) {
+    const id = record.data.piEntryId;
+    if (!byMessage.has(id)) byMessage.set(id, []);
+    byMessage.get(id).push(record);
+  }
   const branchIds = new Set(manager.getBranch(leafId).map(entry => entry.id));
   const cancellations = spans.filter(span => span.cancelled && branchIds.has(span.entryId));
   const appendCancellations = (state, base) => {
@@ -102,11 +108,14 @@ export function projectValidatedBranch({ manager, leafId, projections, correlati
       index += matchingSpans[0].own.length;
       if (matchingSpans.some(span => span.own.length !== matchingSpans[0].own.length)) incomplete();
     } else {
-      const options = correlations.filter(record => record.data.piEntryId === messages[index].id);
+      const options = byMessage.get(messages[index].id) ?? [];
       if (!options.length) incomplete();
       for (const state of states) for (const record of options) next.push(appendCorrelation(state, record, messages[index]));
       index += 1;
     }
+    // No ambiguity to resolve on a single path. Keep the final semantic
+    // verification below; avoid serializing every prefix of a long import.
+    if (next.length === 1) { states = next; continue; }
     const unique = new Map();
     for (const state of next) {
       // Projection-entry metadata is provenance, not browser semantics.  Two
@@ -128,6 +137,6 @@ export function projectValidatedBranch({ manager, leafId, projections, correlati
   const rows = [...canonical.values()][0];
   if (throughBrowserAnchorId === undefined) return Object.freeze(rows);
   const index = rows.findIndex(row => row.id === throughBrowserAnchorId);
-  if (index < 0 || rows.findIndex(row => row.id === throughBrowserAnchorId) !== index) incomplete();
+  if (index < 0 || rows.findLastIndex(row => row.id === throughBrowserAnchorId) !== index) incomplete();
   return Object.freeze(rows.slice(0, index + 1));
 }

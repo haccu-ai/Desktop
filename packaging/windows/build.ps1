@@ -22,7 +22,7 @@ $required = @(
     "Launch-DesktopRuntime.ps1", "windows-window-owner.ps1",
     "Remove-DesktopRuntimeData.ps1",
     "Repair-DesktopRuntime.ps1",
-    "SetupRecovery.ps1", "Prepare-DesktopRuntime.ps1",
+    "SetupRecovery.ps1", "DesktopSetupWindow.ps1", "Prepare-DesktopRuntime.ps1",
     "Setup-DesktopRuntime.ps1",
     "verify-install.ps1",
     "verify-wsl-module.ps1",
@@ -79,7 +79,7 @@ if (Test-Path -LiteralPath $BuildRoot) {
 }
 New-Item -ItemType Directory -Force -Path $Stage, $Obj, (Join-Path $Stage "payload\linux") | Out-Null
 
-foreach ($name in @("DesktopWslRuntime.psm1", "offline-apt.sh", "DesktopRuntimePackage.ps1", "DesktopRuntimeDependencies.ps1", "ubuntu-dependencies.sh", "DesktopRuntimeStorage.ps1", "DesktopRuntimeMaintenance.ps1", "DesktopRuntimeReports.ps1", "Enable-DesktopRuntimePrerequisites.ps1", "Install-DesktopRuntime.ps1", "Launch-DesktopRuntime.ps1", "windows-window-owner.ps1", "Remove-DesktopRuntimeData.ps1", "SetupRecovery.ps1", "Prepare-DesktopRuntime.ps1", "Repair-DesktopRuntime.ps1", "Setup-DesktopRuntime.ps1", "verify-install.ps1", "runtime-config.json", "product.json", "ui-text.json", "linux-package.json", "mira-browser-supervisor.exe", "windows-browser.json", "MinGW-runtime-copyright", "MinGW-w64-runtime.txt", "WiX-LICENSE.txt", "WiX-SOURCE.txt", "wix3-3.14.1-wrapper-source.tar.gz")) {
+foreach ($name in @("DesktopWslRuntime.psm1", "offline-apt.sh", "DesktopRuntimePackage.ps1", "DesktopRuntimeDependencies.ps1", "ubuntu-dependencies.sh", "DesktopRuntimeStorage.ps1", "DesktopRuntimeMaintenance.ps1", "DesktopRuntimeReports.ps1", "Enable-DesktopRuntimePrerequisites.ps1", "Install-DesktopRuntime.ps1", "Launch-DesktopRuntime.ps1", "windows-window-owner.ps1", "Remove-DesktopRuntimeData.ps1", "SetupRecovery.ps1", "DesktopSetupWindow.ps1", "Prepare-DesktopRuntime.ps1", "Repair-DesktopRuntime.ps1", "Setup-DesktopRuntime.ps1", "verify-install.ps1", "runtime-config.json", "product.json", "ui-text.json", "linux-package.json", "mira-browser-supervisor.exe", "windows-browser.json", "MinGW-runtime-copyright", "MinGW-w64-runtime.txt", "WiX-LICENSE.txt", "WiX-SOURCE.txt", "wix3-3.14.1-wrapper-source.tar.gz")) {
     Copy-Item -LiteralPath (Join-Path $InputDir $name) -Destination (Join-Path $Stage $name)
 }
 $stagedDeb = Join-Path (Join-Path $Stage "payload\linux") $packages[0]

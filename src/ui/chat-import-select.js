@@ -1,29 +1,17 @@
-import {rowsOf,workCount,backupRows,shortDate,SLOTS,BACKUP_GROUPS} from "./chat-import-rows.js";
+import {nativeDropdown} from "./control-dropdown.js";
+export {fillText} from "./chat-import-rows.js";
+import {fillText,rowsOf,workCount,backupRows,shortDate,SLOTS,BACKUP_GROUPS} from "./chat-import-rows.js";
 import { toggleBulkRows, reflectBulkChoice, buildDialogSummary, buildButton, buildEditorStack, buildChoice, buildChoiceGrid, buildFieldChoice, buildDropdownChevron, buildLineItemCard, buildList, buildStatus } from "./style-central.js";
 
 // The select panel (D4, D14, D17, O20, O26): what the source holds, what is already in MIRA, and the owner's choices.
-// Replaces <token> placeholders; a list of values fills the same token in order (<n> of <n>).
-export const fillText = (text, values = {}) => {
-  const used = {};
-  // Inflect the template, never a filename or app name inserted into it.
-  return text.replace(/<([A-Za-z]+)>( (?:[A-Za-z]+ )?(?:workspaces|accounts|chats|projects|portfolios|libraries|personas|files|documents|notes|items|conflicts|folders)\b)?/g, (token, name, noun = "") => {
-    if (!Object.hasOwn(values, name)) return token;
-    const supplied = values[name];
-    used[name] = (used[name] ?? -1) + 1;
-    const value = Array.isArray(supplied) ? supplied[Math.min(used[name], supplied.length - 1)] : supplied;
-    if (name !== "n" || !Number.isSafeInteger(value)) return String(value) + noun;
-    const suffix = value === 1 ? noun.replace(/ies$/, "y").replace(/s$/, "") : noun;
-    return (noun ? value.toLocaleString("en-GB") : String(value)) + suffix;
-  });
-};
 export function identityOf(label, detail, line = false) {
   const name = document.createElement("strong"); name.className = "mira-card__label local-ui-pane-list-item-label"; name.textContent = label;
   const meta = document.createElement("span"); meta.className = "mira-card__meta local-ui-pane-item-meta"; meta.textContent = detail;
-  const identity = document.createElement("span"); identity.className = `mira-card__identity mira-card__identity--columns ${line ? "mira-card__identity--line" : "mira-card__identity--multiline"} local-ui-provider-identity`; identity.append(name, meta);
+  const identity = document.createElement("span"); identity.className = `mira-card__identity mira-card__identity--columns ${line ? "mira-card__identity--line" : ""} local-ui-provider-identity`; identity.append(name, meta);
   return identity;
 }
 
-export function createSelectPanel({ pendingFolders, ui, createRightPaneElement, createRightPaneField, createRightPaneAction, chooseFolder, onChange, page = null }) {
+export function createSelectPanel({ coding, pendingFolders, ui, createRightPaneElement, createRightPaneField, createRightPaneAction, chooseFolder, onChange, page = null }) {
   const element = buildEditorStack(createRightPaneElement);
   const holdsLine = buildStatus({ className: "local-ui-import-holds" }), totalsLine = buildStatus({ className: "local-ui-import-totals" });
   let model = null;
@@ -243,7 +231,6 @@ export function createSelectPanel({ pendingFolders, ui, createRightPaneElement, 
     const label = (key, values) => fillText(ui("chatImport.find." + key), values);
     const line = (identity, depth, box) => {
       const { heading, actions } = buildLineItemCard(createRightPaneElement, identity, {layout:"choice-grid",depth});
-      if (identity.querySelector(".mira-card__meta")?.textContent) heading.classList.add("mira-card--stacked");
       const tick = document.createElement("span");
       if (box) tick.append(box);
       actions.append(...SLOTS.map(()=>document.createElement("span")),tick);
@@ -328,7 +315,7 @@ export function createSelectPanel({ pendingFolders, ui, createRightPaneElement, 
   function render(preview, states, finder) {
     const previous = model;
     if (preview.backup) return renderBackup(preview, states, previous);
-    model = { preview, states, rows: rowsOf(preview, states, text), mode: "newPortfolio", portfolioName: preview.appLabel };
+    model = { preview, states, rows: rowsOf(preview, states, text), mode: coding?"straight":"newPortfolio", portfolioName: preview.appLabel };
     model.refresh = [];
     model.rows = prepareRows(model.rows);
     preserve(previous);
@@ -344,6 +331,24 @@ export function createSelectPanel({ pendingFolders, ui, createRightPaneElement, 
     if (preview.find) {
       model.finder = finder ?? missingFiles(preview,states,previous?.finder?.resume() ?? []);
       list.append(...model.finder.nodes);
+    }
+    if(coding){
+      element.replaceChildren(buildDialogSummary(holdsLine,totalsLine),viewport);
+      const tasks=coding.state?.tasks??[];
+      if(tasks.length){
+        const target=nativeDropdown({"aria-label":"Task"});
+        target.add(new Option("No task",""));
+        for(const task of tasks){
+          const parent=coding.state.workspaces.find(w=>w.id===task.workspaceId);
+          target.add(new Option(parent.name+" / "+task.name,task.id));
+        }
+        target.value=previous?.destination ? previous.destination()?.id??"" : coding.taskId??"";
+        viewport.before(target);
+        coding.createHouseSelect(target);
+        model.destination=()=>tasks.find(task=>task.id===target.value);
+      }
+      update();
+      return;
     }
     // D4: copying into a new portfolio shows Memory and missing files; merging shows the whole grid.
     const sync = () => { for (const heading of viewport.querySelectorAll(".mira-row--heading")) heading.hidden = model.mode === "newPortfolio"; for (const node of hideable) node.hidden = model.mode === "newPortfolio"; viewport.hidden = model.mode === "newPortfolio" && !preview.find && !model.rows.some((row) => row.kind === "memory"); };
@@ -402,5 +407,5 @@ export function createSelectPanel({ pendingFolders, ui, createRightPaneElement, 
   // Nothing at all would change: only Close is offered (O20).
   const nothingNew = () => model?.backup ? !model.rows.some(row => backupWork(row, true)) : Boolean(model) && !model.finder?.pending() && model.mode === "straight" && model.preview.news.projects === 0 && model.preview.news.sources === 0
     && model.preview.chats.every((chat) => !chat.conversationId || (model.states[chat.sourceId] && !["differs", "collision"].includes(states(chat)) && !(model.states[chat.sourceId].state === "unassigned" && model.filing.has(chat.sourceId))));
-  return Object.freeze({ element, render, choices, searching: () => Boolean(model?.finder?.searching()), states: () => model.states, hasWork: () => model?.hasWork && !model.finder?.pending(), nothingNew, nothingText: () => ui("chatImport.select.nothingNew") });
+  return Object.freeze({ element, destination:()=>model?.destination?.(), render, choices, searching: () => Boolean(model?.finder?.searching()), states: () => model.states, hasWork: () => model?.hasWork && !model.finder?.pending(), nothingNew, nothingText: () => ui("chatImport.select.nothingNew") });
 }

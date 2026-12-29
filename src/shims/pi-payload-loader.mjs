@@ -4,11 +4,14 @@ import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 // F0-13 — the accepted public caller specifiers: the root/SDK pair, the
-// retained .lazy subpath, and the three exact selected-1.5 public subpaths
+// retained .lazy subpath, bundled MCP, package host and selected API subpaths
 // imported by src/main.mjs and src/runtime/phase4-composition.mjs.  No
 // wildcard package prefix and no private dist import may enter this set.
 const publicSpecifiers = new Set([
   "@earendil-works/pi-tui",
+  "@earendil-works/pi-mcp",
+  "@earendil-works/pi-mcp/oauth",
+  "@earendil-works/pi-agent-core",
   "marked",
   "openai",
   "@anthropic-ai/sdk",
@@ -21,6 +24,18 @@ const publicSpecifiers = new Set([
   "@earendil-works/pi-ai/providers/openrouter",
 ]);
 let installed;
+
+// Child processes do not inherit Node resolution hooks. Pass only the
+// selected path from this process, never one from an extension or request.
+export function canonicalPiRoot() {
+  if (!installed) throw Error("VENDOR_PI_RESOLUTION_UNVERIFIED");
+  return installed.payloadRoot;
+}
+
+export function canonicalPiArtifactId() {
+  if (!installed) throw Error("VENDOR_PI_RESOLUTION_UNVERIFIED");
+  return installed.artifactId;
+}
 
 // Documents is a separately verified payload.  Keeping this narrow projection
 // here prevents callers from treating it as another Pi installation or from

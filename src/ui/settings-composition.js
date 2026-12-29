@@ -1,3 +1,5 @@
+import { assistanceSettings } from "./local-assistance.js";
+import { createExtensionSettings } from "./extensions.js";
 import { createPreferences } from "./preferences.js";
 import { createStyleCentral } from "./style-central.js";
 import { headingMarkup } from "./control-heading.js";
@@ -10,6 +12,7 @@ import { createChatImport } from "./chat-import.js";
 import { stockConfigStorageKey } from "./ui-constants.js";
 
 export function createSettingsPages({
+  seams,
   googleSignin, access, api, ui, uiHtml, productName, createHouseSelect, syncHouseSelectAdapters, configureMenuSurface, positionRowMenu,
   modelSelectorUi, sidebarTooltip, onDateFormatChanged, alignRightPaneFooter, showAppMessage, reconcileUi, createAppModal, openMessageDialog
 }) {
@@ -24,17 +27,18 @@ export function createSettingsPages({
   const styleCentral = createStyleCentral({ ui, createHouseSelect });
   const { createRightPaneElement, createRightPaneAction, createRightPaneField, attachSecretToggle,
     createRightPaneLayout, setRightPaneModifier, enrolRightPaneElement } = styleCentral;
-  const chatImport = createChatImport({ ui, attachSecretToggle, createAppModal, createRightPaneElement, createRightPaneField, createRightPaneAction, openMessageDialog, positionRowMenu,
+  const chatImport = createChatImport({ seams, createHouseSelect, ui, attachSecretToggle, createAppModal, createRightPaneElement, createRightPaneField, createRightPaneAction, openMessageDialog, positionRowMenu,
     showAppMessage: (...args) => showAppMessage(...args) });
   let settingsShellUi, focusSpeech = false;
   const { section: protectedLocationSettings, refresh: refreshProtectedLocations } = createProtectedLocationSettings({ api, ui, uiHtml, enrolRightPaneElement });
 
+  const extensions = createExtensionSettings({api, ui});
   const securitySettingsLayout = createRightPaneLayout({
     titleMarkup: `${shieldSvg("mira-icon--heading mira-icon--security mira-icon--shield-footprint")}${headingMarkup("section", uiHtml("protectedLocations.security"))}`
   });
   const securitySettingsShell = securitySettingsLayout.layout;
   securitySettingsShell.hidden = true;
-  securitySettingsLayout.scroll.append(createDefaultAccessSetting({access, ui, createHouseSelect, createRightPaneElement}), protectedLocationSettings);
+  securitySettingsLayout.scroll.append(createDefaultAccessSetting({access, ui, createHouseSelect, createRightPaneElement}), protectedLocationSettings, extensions.section);
 
   const modelProvidersUi = createModelProvidersUi({ createHouseSelect,
     api, ui, uiHtml, modelsSvg, createRightPaneElement, createRightPaneAction, createRightPaneField,
@@ -63,14 +67,14 @@ export function createSettingsPages({
     getPrimaryIdentity: () => { const resolution = modelSelectorUi.currentResolution(); return resolution.state === "ready" ? resolution.identity : null; },
     onLocalExecutionChanged: () => modelSelectorUi.prepareLocalExecutionChange()
   });
-  modelProvidersUi.advanced.append(roleManager.element);
+  modelProvidersUi.advanced.append(roleManager.element, assistanceSettings(ui, createRightPaneElement, createHouseSelect));
   modelProvidersUi.advanced.addEventListener("toggle", () => {
     if (modelProvidersUi.advanced.open) void roleManager.refresh();
   });
   settingsShellUi = createSettingsShell({
     preferences: preferencesUi,
     pages: [
-      { key: "security", route: "#/settings/security", shell: securitySettingsShell, navigation: { icon: () => shieldSvg("mira-icon--security mira-icon--shield-footprint"), label: () => uiHtml("protectedLocations.security") }, onEnter: refreshProtectedLocations },
+      { key: "security", route: "#/settings/security", shell: securitySettingsShell, navigation: { icon: () => shieldSvg("mira-icon--security mira-icon--shield-footprint"), label: () => uiHtml("protectedLocations.security") }, onEnter: () => Promise.all([refreshProtectedLocations(), extensions.refresh()]) },
       { key: "models", route: "#/settings/models", shell: modelsSettingsShell, navigation: { icon: () => modelsSvg(), label: () => uiHtml("modelProviders.settings") }, onEnter: refreshModelProviders }
     ],
     alignFooter: alignRightPaneFooter,
@@ -102,5 +106,5 @@ export function createSettingsPages({
     modelProvidersUi.advanced.open = true;
     settingsShellUi.open("models");
   }
-  return { openSpeechSettings, styleCentral, preferencesUi, modelProvidersUi, settingsShellUi, reconcileStockControls, refreshVisibleCapabilities, openPageExport: chatImport.exportPage, openPageImport: chatImport.importPage };
+  return { openSpeechSettings, styleCentral, preferencesUi, modelProvidersUi, settingsShellUi, reconcileStockControls, refreshVisibleCapabilities, openPageExport: chatImport.exportPage, openPageImport: chatImport.importPage, openCodingImport: chatImport.openCodingImport };
 }

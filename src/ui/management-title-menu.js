@@ -6,7 +6,7 @@ import { buildTextField, editorMenuItems, infoButtonMarkup } from "./style-centr
 export function workspaceHeading(uiHtml, {title, titleClass = "", about, helpId, help = "", info, trail = ""}) {
   return `<div class="mira-dialog__header mira-page__heading local-ui-model-heading">
     <div>${trail}<div class="mira-dialog__title-row local-ui-title-line">
-      ${headingMarkup("panel", title, {className:titleClass})}${infoButtonMarkup(about, helpId, info)}
+      ${headingMarkup("panel", title, {className:titleClass})}${info !== false ? infoButtonMarkup(about, helpId, info) : ""}
       <div class="mira-menubar__end mira-menubar__end--inline local-ui-management-title-menu" hidden>
         <template data-editor-settings="${uiHtml("common.sectionSettings")}"></template>
         <div class="local-ui-sidebar-group-menu" role="menu" hidden>${editorMenuItems(uiHtml)}</div>

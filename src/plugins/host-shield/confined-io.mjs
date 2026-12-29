@@ -14,11 +14,11 @@ async function assertBound(policy, handle, expected) {
   if (path !== expected || policy.scopeForPath(path).state !== "included" || await markerAncestor(policy,path))
     throw error("HOST_SCOPE_DENIED");
 }
-export async function listHost({ policy, path, lease }) {
+export async function listHost({ policy, path, lease, expectedPath, includeEntry }) {
   lease.assertCurrent();
   const target = await resolveExistingTarget(policy, path);
   lease.assertCurrent();
-  if (!target.stat.isDirectory()) throw error("HOST_SCOPE_DENIED");
+  if ((expectedPath && target.canonicalPath!==expectedPath) || !target.stat.isDirectory()) throw error("HOST_SCOPE_DENIED");
   let handle;
   try {
     handle = await open(
@@ -36,6 +36,7 @@ export async function listHost({ policy, path, lease }) {
       if (
         row.name === ".agentdenied" ||
         row.isSymbolicLink() ||
+        (includeEntry && !includeEntry(row)) ||
         policy.scopeForPath(`${target.canonicalPath}/${row.name}`).state !== "included"
       )
         continue;
@@ -43,9 +44,11 @@ export async function listHost({ policy, path, lease }) {
         truncated = true;
         continue;
       }
-      visible.push(`${row.isDirectory() ? "d" : "f"}\t${row.name}`);
+      if (includeEntry) visible.push({name:row.name, kind:row.isDirectory() ? "directory" : "file"});
+      else visible.push(`${row.isDirectory() ? "d" : "f"}\t${row.name}`);
     }
     lease.assertCurrent();
+    if (includeEntry) return {entries:visible, truncated};
     return Object.freeze({
       text: visible.join("\n") || "Directory is empty.",
       path: target.canonicalPath,

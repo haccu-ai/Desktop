@@ -35,6 +35,8 @@ export function buildMenuButton({ surface, label }) {
   button.setAttribute("aria-expanded", "false");
   if (surface === "editor") {
     button.setAttribute("aria-label", label);
+    button.dataset.localUiTooltip = label;
+    button.classList.add("mira-tooltip--below-end");
     button.innerHTML = editorGear;
   } else configureMenuButton(button, label);
   return button;

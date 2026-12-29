@@ -28,7 +28,7 @@ async function silentRecording(file, signal) {
 
 // Composer recognition and submission guards. Model state remains with the
 // model selector and response anchoring remains with response-view.
-export function createComposer({ ui, openSpeechSettings, getModelIdentity, hasConfiguredModel, showModelSetupRequired, closeManagementPages, beginResponseAnchor, syncResponse, showAppMessage }) {
+export function createComposer({ coding, ui, openSpeechSettings, getModelIdentity, hasConfiguredModel, showModelSetupRequired, closeManagementPages, beginResponseAnchor, syncResponse, showAppMessage }) {
   let footerObserver = null;
   let observedFooter = null;
   let dictation = null;
@@ -36,7 +36,9 @@ export function createComposer({ ui, openSpeechSettings, getModelIdentity, hasCo
   const currentDraft = () => document.querySelector("form.conversation-chat-form textarea");
   const routeIdentity = () => location.pathname + location.search + location.hash;
   const dictationCurrent = (operation) => operation.textarea.isConnected && currentDraft() === operation.textarea && routeIdentity() === operation.route;
-  const composerPlaceholder = () => document.documentElement.dataset.localUiProjectComposer === "true" ? ui("project.startThread") : ui("composer.placeholder");
+  let codeButton;
+  const codingHere = () => (document.documentElement.dataset.localUiProjectComposer !== "true" || document.querySelector('[data-seam-kind="tasks"]:not([hidden])')) && coding?.active();
+  const composerPlaceholder = () => codingHere() ? "Start coding" : document.documentElement.dataset.localUiProjectComposer === "true" ? ui("project.startThread") : ui("composer.placeholder");
   function finishDictation(operation) {
     if (operation !== dictation) return;
     dictation = null;
@@ -277,6 +279,19 @@ export function createComposer({ ui, openSpeechSettings, getModelIdentity, hasCo
       if (exportButton.parentElement !== toolbar) toolbar.insertBefore(exportButton, controls);
       if (accessButton.parentElement !== toolbar || accessButton.previousElementSibling !== exportButton) exportButton.insertAdjacentElement("afterend", accessButton);
     }
+    if (codingHere()) {
+      if (!codeButton) {
+        codeButton = buildButton("", {variant:"roundel"});
+        codeButton.id = "local-ui-view-code";
+        codeButton.dataset.localUiTooltip = "View code";
+        codeButton.setAttribute("aria-label","View code");
+        codeButton.innerHTML = iconMarkup("viewCode",{size:"toolbar",bold:true});
+        codeButton.addEventListener("click", () => { if (codingHere()) coding.open(); });
+      }
+      if (stockAddButton) adoptComposerRoundel(codeButton, stockAddButton);
+      codeButton.disabled = coding.canViewCode?.() === false;
+      if (accessButton.nextElementSibling !== codeButton) accessButton.after(codeButton);
+    } else codeButton?.remove();
     adoptStockModelPicker(stockModelButton, { modelMenu, openModelMenu, ui });
     if (stockModelButton) {
       const selectorGroup = stockModelButton.parentElement;
@@ -347,10 +362,12 @@ export function createPromptSelectorSurfaces(ui) {
 
 
 export function createMountedComposer({
+  coding,
   vendorDom, ui, openSpeechSettings, modelSelectorUi, responseViewUi, hasConfiguredModel, showModelSetupRequired,
   closeManagementPages, showAppMessage, controls, exportButton, accessButton, modelMenu, attachmentsUi, openModelMenu
 }) {
   const composer = createComposer({
+    coding,
     ui, openSpeechSettings, getModelIdentity: () => modelSelectorUi.currentResolution().identity,
     hasConfiguredModel, showModelSetupRequired, closeManagementPages, showAppMessage,
     beginResponseAnchor: responseViewUi.beginResponseAnchor,

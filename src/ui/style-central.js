@@ -15,7 +15,7 @@ export { styleActionMenu, styleActionMenuItem } from "./control-action-menu.js";
 export { showDialogConfirmation, buildDialog, setDialogNarrow, buildScrollingBody, buildOptionalActions, buildDialogSummary } from "./control-dialog.js";
 import { buildHeading } from "./control-heading.js";
 export { buildHeading, headingMarkup } from "./control-heading.js";
-export { enrolStockListRow, buildListRow, buildAreaCard, buildCardGroup, buildLineItemCard, cardActionColumn } from "./control-card.js";
+export { enrolStockListRow, buildListRow, buildAreaCard, buildCardGroup, buildLineItemCard, buildGuidedCard, cardActionColumn } from "./control-card.js";
 import { buildTextField, textFieldClass, styleFieldGroup } from "./control-field.js";
 export { fileDropMarkup, buildFieldLabel, buildTextField, textFieldMarkup, descriptionFieldMarkup } from "./control-field.js";
 import { dropdownItem, mountDropdowns } from "./control-dropdown.js";
@@ -124,7 +124,7 @@ function enrolRightPaneElement(node, role, modifiers = []) {
   if (role === "field") styleFramedField(node, validModifiers.includes("content-sized"));
   if (role === "line-item") {
     node.dataset.localUiCard = "true";
-    node.classList.toggle("mira-card--line",node.classList.contains("local-ui-settings-line-item"));
+    node.classList.toggle("mira-card--line",node.classList.contains("local-ui-settings-line-item") && !node.classList.contains("mira-card--expanded"));
   }
   if (role === "layout") node.dataset.localUiRightPaneLayout = "true";
   if (role === "scroll") node.dataset.localUiRightPaneScroll = "true";

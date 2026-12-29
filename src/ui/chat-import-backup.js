@@ -1,3 +1,4 @@
+import {portableSettings} from "./portable-settings.js";
 import { showDialogConfirmation, toggleBulkRows, reflectBulkChoice, buildScrollingBody, buildButton, buildChoice, buildDropdownChevron, buildHeading, buildLineItemCard, buildList, buildStatus, updateStatus } from "./style-central.js";
 import { selectedReports } from "./report-portability.js";
 import { fillText, identityOf } from "./chat-import-select.js";
@@ -71,8 +72,7 @@ export function settingsExport() {
   try { config = JSON.parse(readStorage("LlamaUi.config") ?? "null"); } catch { config = null; }
   if (!config || typeof config !== "object") return null;
   try { overrides = JSON.parse(readStorage("LlamaUi.userOverrides") ?? "[]"); } catch { overrides = []; }
-  const { apiKey, ...rest } = config;
-  if ("mcpServers" in rest) { try { rest.mcpServers = JSON.stringify(JSON.parse(rest.mcpServers).map(({ headers, ...server }) => server)); } catch { delete rest.mcpServers; } }
+  const rest = portableSettings(config);
   return { config: rest, timestamp: Date.now(), userOverrides: Array.isArray(overrides) ? overrides : [], version: 1 };
 }
 export const interfacePreferences = () => Object.fromEntries(INTERFACE_KEYS.map((key) => [key, readStorage(key)]).filter(([, value]) => value !== null));
@@ -322,7 +322,7 @@ export function createBackupDialog({ metadata, ui, createAppModal, createRightPa
       if (state !== run) return;
       run.job = null;
       if (!outcome.savedAs) { resume(); return; }
-      exported();
+      exported(host.value.codingLabelsSkipped===true);
     } catch (error) {
       if (signal.aborted) return;
       if (run.job) { void call(`/${run.job}`, { method: "DELETE" }).catch(() => {}); run.job = null; }
@@ -332,12 +332,12 @@ export function createBackupDialog({ metadata, ui, createAppModal, createRightPa
   }
 
   // Only a saved file ends here: a compact pulsing notice that fades and closes itself after three seconds.
-  function exported() {
+  function exported(labelsSkipped) {
     run = null;
     if (dialog.open) dialog.close();
     const element = createAppModal("local-ui-backup-done-dialog", { size: "compact" });
     const message = buildStatus({ className: "mira-pulse" });
-    message.textContent = text("backup.exported");
+    message.textContent = labelsSkipped ? text("backup.codingLabelsSkipped") : text("backup.exported");
     const current = { element, clear: showDialogConfirmation(element, message, () => { if (notice === current) endNotice(); }) };
     element.addEventListener("cancel", (event) => { event.preventDefault(); if (notice?.element === element) endNotice(); });
     document.body.append(element);

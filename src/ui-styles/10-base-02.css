@@ -29,6 +29,19 @@ select[data-local-ui-house-select-source="true"] {
 }
 
 /* vendor adaptation: stock DOM */
+/* Long unbroken paths and code in imported conversations must not widen
+   the central column when the desktop or the reading pane is resized. */
+html[data-local-ui-chat-route="true"] .flex-1:has(>[data-local-ui-chat-scroll="true"]),
+[data-local-ui-chat-scroll="true"], [data-local-ui-chat-scroll="true"]>.chat-screen {
+  min-width:0;
+}
+[data-local-ui-chat-scroll="true"] .chat-message {
+  overflow-wrap:anywhere;
+}
+[data-local-ui-chat-scroll="true"] .chat-message pre {
+  max-width:100%;
+  overflow-x:auto;
+}
 [data-local-ui-chat-scroll="true"]>.chat-screen {
   min-height:100%;
   isolation:isolate;

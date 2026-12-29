@@ -20,8 +20,9 @@ const closeSplash = () => { splash?.close(); splash = null; };
 const startup = new AbortController();
 // File > Exit has already been acknowledged. Ask only our own window to
 // close, without waiting for model retirement. stop() still joins both.
-let exitNotice;
+let diagnostic, exitNotice, exitRequested = false;
 function onDesktopExit(id) {
+  exitRequested = true;
   if (window && window.child.exitCode === null && window.child.signalCode === null) {
     window.child.kill('SIGTERM');
   } else if (noBrowser && process.env.MIRA_WINDOWS_BROWSER_DATA_ROOT) {
@@ -70,7 +71,15 @@ function listenForActivation() {
   } catch { /* The window and launch lock still work without file notifications. */ }
 }
 const reported = new Set();
-let phase = 'profile';
+let phase = 'profile', privateRoot = false;
+function browserFailure() {
+  const { exitCode, signalCode } = window.child;
+  const reason = signalCode ? 'TERMINATED_BY_SIGNAL' : 'EXIT_NONZERO';
+  const status = signalCode || 'EXIT_' + exitCode;
+  const symptoms = window.symptoms?.() ?? [];
+  const codes = [reason, status, ...symptoms].map(key => 'MIRA_BROWSER_' + key);
+  return new AggregateError(codes.slice(1).map(key => Error(key)), codes[0]);
+}
 function reportFailure(error) {
   failed = true;
   process.exitCode = 1;
@@ -92,6 +101,11 @@ function reportFailure(error) {
   }
   if (!codes.size) codes.add('MIRA_DESKTOP_FAILED');
   console.error('HACCU_LAUNCH ' + phase + ' ' + [...codes].join(' '));
+  if (privateRoot && phase !== 'shutdown') {
+    const detail = [...codes].map(code => code.replace(/^MIRA_/, '').replaceAll('_', ' ').toLowerCase()).join('; ');
+    const report = {utc:new Date().toISOString(), stage:phase, codes:[...codes], detail};
+    diagnostic = atomicReplaceFile(join(dataRoot,'last-launch-failure.json'),JSON.stringify(report)+'\n').catch(()=>{});
+  }
 }
 const signal = () => {
   if (!running) closeSplash();
@@ -108,6 +122,7 @@ try {
     installation.reportSharedDataRoot({ dataRoot, headless:noBrowser });
     throw Error('MIRA_DATA_ROOT_UNSAFE');
   }
+  privateRoot = true;
   if (!await installation.prepareLinuxInstallation({ dataRoot, repoRoot, headless:noBrowser })) process.exit(0);
   startup.signal.throwIfAborted();
   splash = startStartupSplash({ noBrowser });
@@ -120,6 +135,10 @@ try {
     if (!noBrowser) window = await openDesktopWindow(existing.publicUrl, dataRoot);
     startup.signal.throwIfAborted();
     closeSplash();
+    if (window) {
+      await window.closed;
+      if (!startup.signal.aborted && (window.child.signalCode || window.child.exitCode)) throw browserFailure();
+    }
   } else {
     let saved;
     try { saved = JSON.parse(await readFile(join(dataRoot, 'browser-origin.json'), 'utf8')); }
@@ -130,7 +149,7 @@ try {
     phase = 'runtime';
     const { startPhase2 } = await import('./main.mjs');
     startup.signal.throwIfAborted();
-    app = await startPhase2({ repoRoot, dataRoot, uiPort: port, openDuringModelRestore: true, desktopLauncher: true, onStartupStage: stage => { phase = stage; }, onDesktopExit, abortSignal: startup.signal });
+    app = await startPhase2({ repoRoot, dataRoot, uiPort: port, openDuringModelRestore: true, desktopLauncher: true, interactiveGraphics: !noBrowser, onStartupStage: stage => { phase = stage; }, onDesktopExit, abortSignal: startup.signal });
     phase = 'publish';
     incarnationId = app.host.status().incarnationId;
     const nativeClosed = app.app.childClosePromise;
@@ -152,7 +171,13 @@ try {
     phase = 'running';
     running = true;
     listenForActivation();
-    await (window ? Promise.race([nativeClosed, window.closed]) : nativeClosed);
+    // Spawn is not proof that Chromium stayed alive. A resolved close
+    // promise also carries crash exits, before WSLg can present a window.
+    const ended = await (window ? Promise.race([nativeClosed.then(() => "runtime"), window.closed]) : nativeClosed);
+    if (!exitRequested && !startup.signal.aborted) {
+      if (ended === "runtime" || (!window && app.app.dead)) throw Error("LLAMA_CHILD_EXITED");
+      if (window?.child.signalCode || window?.child.exitCode) throw browserFailure();
+    }
     phase = 'shutdown';
     await stop();
   }
@@ -165,6 +190,7 @@ try {
     reportFailure(cleanupError);
   }
 } finally {
+  await diagnostic;
   const notice = await exitNotice;
   if (notice) await rm(notice, { force:true }).catch(() => {});
   activation?.close();

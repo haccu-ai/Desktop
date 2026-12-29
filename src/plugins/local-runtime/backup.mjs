@@ -8,7 +8,7 @@ import { modelId } from "./remembered-models.mjs";
 import { lstat, readlink } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileBackupPart } from "../../lib/backup-files.mjs";
-import { evaluateRememberedStartupSelection } from "./gpu-policy.mjs";
+import { validateModelChoice, modelGpuChoices, evaluateRememberedStartupSelection } from "./gpu-policy.mjs";
 import { readCycleADevices } from "./gpu-facts.mjs";
 
 async function folderName(dataRoot) {
@@ -20,7 +20,22 @@ async function isFile(path) {
 }
 const parse = (bytes) => { try { return JSON.parse(bytes.toString("utf8")); } catch { return null; } };
 
-// The GPU selection and the model chosen on it go together; a selection naming GPUs that are not here takes both out.
+// Preserve the original bytes on an exact match. Never lose unrelated
+// models because a different model was last used with another GPU set.
+export function fitModelChoices(files, gpu, found, notHere) {
+  const models = modelGpuChoices(gpu);
+  const current = parse(files.get("local-runtime/model-selection.json"))?.fileFactDigest;
+  for (const [key, choice] of Object.entries(models)) {
+    if (/^[a-f0-9]{64}$/.test(key) && validateModelChoice(choice, found)) continue;
+    delete models[key];
+    if (key === current) files.set("local-runtime/model-selection.json", null);
+    const names = Array.isArray(choice?.inventory) && Array.isArray(choice?.selected)
+      ? choice.inventory.filter(card => choice.selected.includes(card?.id)).map(card => card?.name).filter(name => typeof name === "string") : [];
+    notHere.push(...(names.length ? names : [""]));
+  }
+  if (notHere.length) files.set("gpu-selection.json", Buffer.from(JSON.stringify({v:2, models})+"\n"));
+}
+
 async function fitSelection({ files }, devices, signal) {
   const notHere = [];
   const gpu = files.get("gpu-selection.json");
@@ -28,7 +43,8 @@ async function fitSelection({ files }, devices, signal) {
     let found = [];
     try { found = await devices(signal); } catch (error) { signal?.throwIfAborted(); found = []; }
     const { reason } = evaluateRememberedStartupSelection(gpu, found);
-    if (reason !== null && reason !== "NOT_REMEMBERED") {
+    if (parse(gpu)?.v === 2) fitModelChoices(files, gpu, found, notHere);
+    else if (reason !== null && reason !== "NOT_REMEMBERED") {
       const preference = parse(gpu);
       const names = Array.isArray(preference?.inventory) ? preference.inventory.filter((item) => preference.selected?.includes(item?.id)).map((item) => item.name) : [];
       notHere.push(...(names.length ? names : [""]));
@@ -62,11 +78,15 @@ async function gpuDescription(dataRoot, signal) {
   try {
     const info = await lstat(path);
     if (!info.isFile() || info.size > 1024 * 1024) return "";
-    const preference = parse(await readCheckedFile(path, info, undefined, signal));
-    if (!Array.isArray(preference?.inventory) || !Array.isArray(preference.selected)) return "";
+    const bytes = await readCheckedFile(path, info, undefined, signal);
+    const record = parse(bytes);
+    const preference = record?.v === 2 ? { inventory: Object.values(modelGpuChoices(bytes))
+      .flatMap(row => row?.inventory?.filter(card => row.selected?.includes(card.id)) ?? [])
+      .filter((card,index,list) => list.findIndex(other => other.id === card.id) === index) } : record;
+    if (!Array.isArray(preference?.inventory)) return "";
     const names = new Map();
     for (const item of preference.inventory) {
-      if (!item?.name || typeof item.name !== "string" || !preference.selected.includes(item.id)) continue;
+      if (!item?.name || typeof item.name !== "string" || (record.v !== 2 && !preference.selected?.includes(item.id))) continue;
       names.set(item.name, (names.get(item.name) ?? 0) + 1);
     }
     return [...names].map(([name, count]) => count === 1 ? name : name + " × " + count).join(", ");
@@ -79,7 +99,7 @@ export function createLocalRuntimeBackup({ dataRoot, readImportRecovery, runFact
   const part = fileBackupPart({ dataRoot, readImportRecovery, owner: "local-runtime", items: async () => [
   { kind: "models", id: "remembered", labelKey: "backup.remembered", meta: { key: "backup.rememberedMeta" }, files: ["local-runtime/remembered-models.json"], fit: fitRemembered,
     validate: value => Array.isArray(value) && value.every(row => typeof row?.file === "string" && row.id === modelId(row.file)) },
-  { kind: "computer", id: "gpu", labelKey: "backup.gpu", files: ["gpu-selection.json", "local-runtime/model-selection.json"], validate: (value, relative) => relative === "gpu-selection.json" ? value.v === 1 && typeof value.remember === "boolean" : typeof value.file === "string",
+  { kind: "computer", id: "gpu", labelKey: "backup.gpu", files: ["gpu-selection.json", "local-runtime/model-selection.json"], validate: (value, relative) => relative === "gpu-selection.json" ? (value.v === 1 && typeof value.remember === "boolean" || value.v === 2 && !!value.models && typeof value.models === "object" && !Array.isArray(value.models)) : typeof value.file === "string",
     fit: (found, signal) => fitSelection(found, devices, signal) },
   { kind: "computer", id: "modelsFolder", labelKey: "backup.modelsFolder", meta: { key: "backup.modelsFolderMeta" }, data: () => folderName(dataRoot) },
 ] });

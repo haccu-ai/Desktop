@@ -57,6 +57,14 @@ async function verifyPayloadContents(root, manifest, signal) {
   await walk(); files.sort((a, b) => lexical(a.path, b.path));
   if (JSON.stringify(files) !== JSON.stringify(manifest.files) || jsonHash({ v: 1, files }) !== manifest.identity.inventoryDigest) integrity();
 }
+// No acquisition or ambient home-directory lookup in the package process.
+export async function verifyPackageHostPi(repoRoot, root) {
+  const manifest = selectedInputs(repoRoot).pi;
+  if (!root || resolve(root) !== root) integrity();
+  await verifyPayload(root, manifest);
+  return Object.freeze({component:manifest.component,artifactId:manifest.artifactId,root,manifest});
+}
+
 async function verifyPayload(root, manifest, signal) {
   if (manifest.component === COMPONENTS.documents) return verifyServicePayload(root, manifest, signal);
   try { await verifyPayloadContents(root, manifest, signal); }

@@ -85,7 +85,7 @@ function Initialize-DesktopUbuntuDependencies {
     }
 }
 
-function Get-DesktopUbuntuInbox([ValidatePattern('^/tmp/mira-package[.][a-zA-Z0-9]{8}$')][string]$Stage) {
+function Get-DesktopUbuntuInbox([ValidatePattern('^/(?:var/)?tmp/mira-package[.][a-zA-Z0-9]{8}$')][string]$Stage) {
     Join-Path ([IO.Path]::GetTempPath()) ('HACCU-Ubuntu-' + $Stage.Substring($Stage.Length - 8))
 }
 

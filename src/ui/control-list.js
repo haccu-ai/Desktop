@@ -82,3 +82,12 @@ export function prependBulkChoice(list) {
   header.append(master);
   list.prepend(header);
 }
+
+export const wireRecentSection = (button, toggle, list, overview) => {
+  button.addEventListener("click", () => overview(button));
+  toggle.addEventListener("click", () => {
+    if (toggle.closest("aside")?.dataset.localUiExpanded === "false") return overview(button);
+    list.hidden = !list.hidden;
+    toggle.setAttribute("aria-expanded",String(!list.hidden));
+  });
+};

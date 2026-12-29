@@ -23,7 +23,7 @@
 .mira-list--recent[hidden],.mira-list--navigation[hidden] {
   display:none;
 }
-aside[data-local-ui-expanded="false"] .mira-nav-collections :is(.local-ui-sidebar-link,.local-ui-sidebar-group-menu-button,.local-ui-sidebar-group-menu,.local-ui-sidebar-submenu) {
+aside[data-local-ui-expanded="false"] .mira-nav-collections :is(.local-ui-sidebar-link:not(.mira-nav-row--single),.local-ui-sidebar-group-menu-button,.local-ui-sidebar-group-menu,.local-ui-sidebar-submenu) {
   display:none;
 }
 aside[data-local-ui-expanded="false"] .local-ui-collection-toggle-button {

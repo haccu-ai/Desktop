@@ -1,4 +1,4 @@
-import { availableAuxiliaryBytes } from "./auxiliary-memory.mjs";
+import { availableAuxiliaryBytes, encoderAllowance } from "./auxiliary-memory.mjs";
 import { matchesExecutionTarget, executionClassKeys } from "../../shims/execution-target.mjs";
 import { createHash } from "node:crypto";
 
@@ -150,9 +150,7 @@ export function createAuxiliaryResourceBinding({ capacity, assertIncarnation = (
     async reserve(request = {}, signal) {
       if (retiring || retainedDebt) throw fail();
       let { transition, owner, class: kind, upperHostBytes, executionClassDigest, qualification, expected } = request;
-      // Every embedding admission is qualification-bound.  The retained
-      // scalar reservation shape remains available only to the other existing
-      // auxiliary classes; omission cannot select a legacy embedding route.
+      // Only reserveRuntime can originate an unqualified encoder budget.
       const embedding = owner === "embedding" && kind === "embedding";
       // CAPACITY_BINDING C4: the explicit caller-retained transition mode for
       // prepared decoder/conversion admissions.  Omission/false keeps the
@@ -180,7 +178,20 @@ export function createAuxiliaryResourceBinding({ capacity, assertIncarnation = (
         // reservation.  Subtract it once; the separate field is evidence,
         // not a second resource charge.
         const available = availableAuxiliaryBytes(admission);
-        if (!Number.isSafeInteger(available) || available < upperHostBytes) throw fail();
+        if (embedding && runtimeBudgets.has(request) && admission.runtimeAllowanceBytes == null)
+          upperHostBytes = encoderAllowance(upperHostBytes, available);
+        if (!Number.isSafeInteger(available)) throw fail();
+        if (available < upperHostBytes) {
+          // A bounded guest can have room while the host still has idle GPU
+          // pages wired. Let the indexer's existing cancellable admission
+          // backoff resample after unwind. Never retry an admitted operation.
+          if (embedding && runtimeBudgets.has(request) && admission.runtimeAllowanceBytes === upperHostBytes &&
+              Number.isSafeInteger(admission.guestBudgetBytes) &&
+              admission.guestBudgetBytes - admission.outstandingUpperBytes >= upperHostBytes &&
+              admission.totalRamBytes - admission.hostReserveBytes - admission.topologyAllowanceBytes >= upperHostBytes)
+            throw fail("MIRA_AUXILIARY_RESOURCE_BUSY");
+          throw fail();
+        }
         capacityLease = capacity.reserveAuxiliary({ transition: transition.token, owner, class: kind, upperHostBytes, executionClassDigest });
       } catch (error) {
         // Embedding already owns this transition before reserve and keeps it

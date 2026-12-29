@@ -419,5 +419,5 @@ export function createLocationRegistry({ file, controlRoots = [], assertIncarnat
     if (slot) await Promise.allSettled([slot]);
     if (retainedDebt || folderDebt) throw retainedDebt ?? folderDebt;
   }
-  return Object.freeze({ initialize, snapshot, refresh, mutate, pickIncluded, includePath, beginRetire, quiesce });
+  return Object.freeze({ identity:id=>runtimeIdentities.get(id), initialize, snapshot, refresh, mutate, pickIncluded, includePath, beginRetire, quiesce });
 }

@@ -2,7 +2,7 @@ import { createBwrapStatusParser } from "./bwrap-status.mjs";
 
 // AppProcess invokes synchronously immediately after spawn, before yielding.
 // signalOwnedGroup is a capability; this module never stores/kills a numeric PID.
-export function observeBwrapCommand({ child, statusFd, lifeFd, signal, timeoutMs = 30000,
+export function observeBwrapCommand({ child, statusFd, lifeFd, signal, timeoutMs = 30000, onOutput,
   signalOwnedGroup, timers = { setTimeout, clearTimeout } }) {
   if (!child || typeof child.on !== "function" || typeof signalOwnedGroup !== "function" ||
       !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000 ||
@@ -82,6 +82,10 @@ export function observeBwrapCommand({ child, statusFd, lifeFd, signal, timeoutMs
         outputBytes = Math.min(Number.MAX_SAFE_INTEGER, outputBytes + chunk.length);
         const keep = Math.min(chunk.length, 2097152 - capturedBytes);
         if (keep > 0) { output[name].push(Buffer.from(chunk.subarray(0, keep))); capturedBytes += keep; }
+        // Presentation has no ownership of the captured receipt or the child.
+        if (keep && onOutput && !reported && !terminal && !cancellation && !signal?.aborted) {
+          try { onOutput(name, Buffer.from(chunk.subarray(0, keep))); } catch { /* optional */ }
+        }
         if (outputBytes > 2097152) cancel("HOST_COMMAND_OUTPUT_LIMIT");
       } else if (name === "life") {
         if (chunk.length) cancel("HOST_COMMAND_LIFETIME_PROTOCOL_INVALID");

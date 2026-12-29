@@ -1,4 +1,11 @@
 {
+  "assistance": {
+    "heading": "Local Model Assistance",
+    "description": "When a paid-for subscription has been chosen as the main conversational model or as a persona model, do you want to optimise paid token use by allowing it to hand off work to the currently connected local model? This is recommended, as it can potentially reduce your paid-for token usage considerably and extend the life of the thread without reducing quality.",
+    "on": "On",
+    "chats": "Chats",
+    "codeSeam": "CodeSeam"
+  },
   "common": {
     "about": "About",
     "requiredField": "Required field",
@@ -44,6 +51,9 @@
     "checking": "Checking…",
     "thinking": "Thinking",
     "processingReply": "Processing reply",
+    "mainTokens": "Main model: {count} tokens",
+    "helperTokens": "Local assistance: {count} tokens",
+    "partial": "partial count",
     "thinkingActive": "Thinking…"
   },
   "preferences": {
@@ -199,8 +209,6 @@
     "cancelling": "Cancelling login.",
     "loginComplete": "Signed in.",
     "createApiKey": "Create an OpenAI API key",
-    "pasteCallback": "Paste the final browser redirect URL",
-    "catalogueUnavailable": "Connected. The model list could not be updated.",
     "signOutPending": "Signed out locally. Waiting for OpenAI to confirm.",
     "signOutUnconfirmed": "OpenAI could not confirm sign-out. You can disconnect HACCU Desktop in ChatGPT Settings.",
     "planLimit": "ChatGPT has reached a usage limit. Check ChatGPT Settings → Usage before trying again.",
@@ -299,7 +307,7 @@
   "navigation": {
     "sidebar": "Sidebar",
     "portfolios": "Portfolios",
-    "portfolioOptions": "Portfolio options",
+    "portfolioOptions": "New portfolio…",
     "newPortfolio": "New…",
     "projects": "Projects",
     "projectOptions": "Project options",
@@ -313,6 +321,8 @@
     "recentThreads": "Recent Threads",
     "allThreads": "All Threads",
     "newChat": "New Thread",
+    "newSeam": "New Seam",
+    "importExport": "Import/Export",
     "search": "Search",
     "mcpServers": "MCP Servers",
     "openChats": "Open chats",
@@ -425,6 +435,7 @@
     "deny": "Deny",
     "allowOnce": "Allow Once",
     "alwaysAllow": "Always Allow",
+    "dismissWarning": "Don’t show this dialogue again",
     "fullWarning": "This shield applies to all chats, existing and new, and stays on after you restart until you change it. Full Access lets the agent read and change files and run commands with your account’s permissions. Commands can access even excluded or protected files. Only allow this for tasks you trust.",
     "continueQuestion": "Continue?",
     "read": "Read host files",
@@ -595,9 +606,21 @@
     "changeHostHelp": "Commands require Full Access and can reach files outside Included folders, even protected files.",
     "newAction": "New Server",
     "newTitle": "New MCP Server",
+    "clientId": "Client ID",
     "addServer": "Add MCP Server",
     "addServerHint": "or click to configure",
     "thirdPartyWarning": "Third-party MCP servers are not controlled by Protected Locations and can bypass shield access levels without notification or warning. They may access, change or transmit data according to their own design. Add only servers you trust."
+  },
+  "extensions": {
+    "title": "Extensions",
+    "help": "Supports Pi extensions.",
+    "pick": "Choose folder",
+    "trust": "Trust and load",
+    "load": "Load",
+    "stop": "Stop",
+    "warning": "This extension can access your files and run commands with your permissions. Only continue if you trust its source.",
+    "folder": "Choose the folder containing the extension’s package.json file.",
+    "stopped": "The extension stopped. Check for an updated version or choose another extension."
   },
   "protectedLocations": {
     "security": "Security",
@@ -651,6 +674,7 @@
       "installingDesktop": "Installing HACCU Desktop into the WSL2 runtime…",
       "enableWsl": "Enabling Windows Subsystem for Linux…",
       "enablePlatform": "Enabling Virtual Machine Platform…",
+      "activity": "Read: {read} MB · Written: {written} MB",
       "updateWsl": "Updating Windows Subsystem for Linux…",
       "installWsl": "Installing Windows Subsystem for Linux…",
       "windowsPrerequisite": "Updating Windows components. Windows may ask for your permission.",
@@ -694,7 +718,7 @@
     "preparingProduct": "Preparing {productName}",
     "chooseGraphicsCards": "Choose Graphics Cards",
     "gpuHelp": "Recommended cards are selected from the VRAM currently available. You can leave a busy card free for other work.",
-    "rememberChoice": "Remember this choice",
+    "rememberChoice": "Remember this choice for this model",
     "preparing": "Preparing…",
     "availableOf": "{free} available of {total} · GPU {index}",
     "selectGpu": "Select at least one graphics card.",
@@ -730,14 +754,20 @@
     "cleanupFailed": "Could not confirm cleanup. Model inspection is unavailable."
   },
   "roleManager": {
-    "helperTitle": "Model capabilities",
+    "helperTitle": "Model Capabilities",
+    "onlyHere": "For this local model only",
+    "revisit": "(Change this in Settings → Models)",
     "missingProviderAddress": "Some earlier settings for {models} don’t include the provider address.",
     "confirmProvider": "Confirm provider",
     "confirmProviderBody": "Your earlier settings don’t include the address for {models}. Your data will be sent to {address} and pricing may be different. Are you sure you want to continue?",
     "providerChanged": "Provider changed",
     "providerChangedBody": "The provider for {models} has changed. Your data will be sent to {address} and pricing may be different. Are you sure you want to continue?",
-    "helperOne": "{model} doesn’t provide this feature. You can choose one of your other connected providers to supply it instead.",
-    "helperMany": "{model} doesn’t provide these features. You can choose one of your other connected providers to supply them instead.",
+    "helperOne": "{model} doesn’t provide {features} natively. You can add this feature through {providers}.",
+    "helperLocalOne": "Your local model can then call on the selected model when needed.",
+    "helperHostedOne": "Your hosted model can then call on the selected model when needed.",
+    "helperMany": "{model} doesn’t provide {features} natively. You can add these features through {providers}.",
+    "helperLocalMany": "Your local model can then call on the selected models when needed.",
+    "helperHostedMany": "Your hosted model can then call on the selected models when needed.",
     "usageWarning": "Please bear in mind that this may use your tokens and session allowance.",
     "muteHelpers": "Do not show this message again",
     "preferHelpers": "Always prefer these choices",
@@ -756,6 +786,7 @@
     "textOnly": "Text chat",
     "textImages": "Text and images",
     "helpers": "Optional features",
+    "imageReading": "image reading",
     "imageHelper": "Image reader",
     "speechHelper": "Speech to text",
     "imageMaker": "Image generation",
@@ -956,6 +987,11 @@
       "download": "Download",
       "downloads": "Downloads"
     },
+    "coding": {
+      "title": "Import coding threads",
+      "select": "Select threads to import.",
+      "text": "Choose a file or folder to import."
+    },
     "backupFile": {
       "empty": "This backup file is empty. Choose another backup or export it again.",
       "title": "Import",
@@ -1071,6 +1107,7 @@
       "everything": "Everything",
       "progress": "Saving: <n> of <n>",
       "exported": "Export successful!",
+      "codingLabelsSkipped": "Chats saved without CodeSeam workspace and task labels.",
       "title": "Export",
       "selectAll": "Select all",
       "chatsMeta": "<n> chats · <size>",

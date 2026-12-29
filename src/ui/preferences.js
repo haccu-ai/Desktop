@@ -122,12 +122,17 @@ export function createPreferences({ googleSignin, api, ui, uiHtml, createHouseSe
   let appliedTips, visibleTarget;
   const hideSidebarTooltip = () => {
     visibleTarget = null;
+    if (sidebarTooltip.matches(":popover-open")) sidebarTooltip.hidePopover();
+    sidebarTooltip.removeAttribute("popover");
     sidebarTooltip.hidden = true;
   };
+  const tooltipText = target => target.text || target.element.dataset.localUiFloatingItem ||
+    target.element.dataset.localUiTooltip || target.element.getAttribute("aria-label");
   const nativeTips = new MutationObserver(changes => {
+    const activeTip = visibleTarget && sidebarTooltipTarget(visibleTarget);
     if (visibleTarget && (!visibleTarget.isConnected || sidebarTooltip.hidden ||
-        sidebarTooltipTarget(visibleTarget)?.element !== visibleTarget ||
-        sidebarTooltip.textContent !== (visibleTarget.dataset.localUiFloatingItem || visibleTarget.dataset.localUiTooltip || visibleTarget.getAttribute("aria-label")))) {
+        activeTip?.element !== visibleTarget ||
+        sidebarTooltip.textContent !== tooltipText(activeTip))) {
       hideSidebarTooltip();
     }
     const changed = new Map();
@@ -294,6 +299,8 @@ export function createPreferences({ googleSignin, api, ui, uiHtml, createHouseSe
     const floating = target?.closest?.("[data-local-ui-floating-item]");
     if (floating?.closest(".mira-menubar__pane-controls,.mira-menubar__leading")) return {element:floating,category:"control"};
     if (floating) return { element: floating, category: floating.dataset.localUiSettingsTooltip === "true" ? "settings" : "item" };
+    const clipped = target?.closest?.(".mira-card--line .mira-card__label,.mira-card--line .mira-card__meta");
+    if (clipped && clipped.scrollWidth > clipped.clientWidth) return {element:clipped, category:"item", text:clipped.textContent};
     const control = target?.closest?.("aside[data-local-ui-expanded='false'] [data-local-ui-sidebar-main-tooltip='true']");
     if (control?.dataset.localUiTooltip) return { element: control, category: "main" };
     const item = target?.closest?.("aside[data-local-ui-expanded='true'] [data-local-ui-sidebar-floating-tooltip='true']");
@@ -304,10 +311,15 @@ export function createPreferences({ googleSignin, api, ui, uiHtml, createHouseSe
   const showSidebarTooltip = (target, pointer) => {
     if (!target || !hoverTipsEnabled || tipDisabled(target.category)) return;
     const bounds = target.element.getBoundingClientRect();
-    sidebarTooltip.textContent = target.element.dataset.localUiFloatingItem || target.element.dataset.localUiTooltip || target.element.getAttribute("aria-label");
+    sidebarTooltip.textContent = tooltipText(target);
     sidebarTooltip.dataset.localUiTooltipCategory = target.category;
     visibleTarget = target.element;
     sidebarTooltip.hidden = false;
+    // A body-level tooltip cannot paint above a modal, regardless of z-index.
+    if (target.element.closest("dialog:modal") && !sidebarTooltip.matches(":popover-open")) {
+      sidebarTooltip.popover = "manual";
+      sidebarTooltip.showPopover();
+    }
     const tooltipBounds = sidebarTooltip.getBoundingClientRect();
     const left = target.category !== "main" ? bounds.left : bounds.right + 8;
     const above = bounds.top - tooltipBounds.height - 4;
@@ -323,7 +335,12 @@ export function createPreferences({ googleSignin, api, ui, uiHtml, createHouseSe
   };
   document.addEventListener("scroll", hideSidebarTooltip, true);
   window.addEventListener("resize", hideSidebarTooltip);
-  document.addEventListener("pointerover", (event) => showSidebarTooltip(sidebarTooltipTarget(event.target), event));
+  document.addEventListener("pointerover", (event) => {
+    // A state change can replace the hovered icon before pointerout bubbles.
+    if (visibleTarget && !visibleTarget.contains(event.target) &&
+        !visibleTarget.matches(":focus-visible, :has(:focus-visible)")) hideSidebarTooltip();
+    showSidebarTooltip(sidebarTooltipTarget(event.target), event);
+  });
   document.addEventListener("pointerout", (event) => { const target = sidebarTooltipTarget(event.target); if (target && !target.element.contains(event.relatedTarget)) hideSidebarTooltip(); });
   document.addEventListener("focusin", (event) => showSidebarTooltip(sidebarTooltipTarget(event.target)));
   document.addEventListener("focusout", (event) => { if (sidebarTooltipTarget(event.target)) hideSidebarTooltip(); });

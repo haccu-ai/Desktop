@@ -133,32 +133,37 @@ final class HostBroker: NSObject, VZVirtioSocketListenerDelegate {
             return result
         }
         if args == ["memory"] {
-            // XNU vm_pressure_response: available pages as a percentage of
-            // physical pages. Not swap, not an additional Metal memory pool.
-            let total = ProcessInfo.processInfo.physicalMemory
-            #if QA
-            defer { print("Memory status checked");fflush(stdout) }
-            #endif
-            var available:UInt32 = 0
-            var length = MemoryLayout<UInt32>.size
-            if sysctlbyname("kern.memorystatus_level",&available,&length,nil,0) == 0,
-               length == MemoryLayout<UInt32>.size, available <= 100 {
-                #if QA
-                print("Host available percent",available);fflush(stdout)
-                #endif
-                return ["status":0,"totalBytes":total,"freeBytes":total*UInt64(available)/100]
-            }
-            var info = vm_statistics64()
-            var size = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size/MemoryLayout<integer_t>.size)
-            let result = withUnsafeMutablePointer(to:&info) { ptr in
-                ptr.withMemoryRebound(to:integer_t.self,capacity:Int(size)) {
-                    host_statistics64(mach_host_self(),HOST_VM_INFO64,$0,&size)
-                }
-            }
-            guard result == KERN_SUCCESS else {throw POSIXError(.EIO)}
-            let free = (UInt64(info.free_count)+UInt64(info.inactive_count))*UInt64(vm_page_size)
-            return ["status":0,"totalBytes":total,"freeBytes":min(free,total)]
+            let memory = try hostMemory()
+            return ["status":0,"totalBytes":memory.total,"freeBytes":memory.free]
         }
         return try helper(args,fd)
+    }
+
+    func hostMemory() throws -> (total:UInt64,free:UInt64) {
+        // XNU vm_pressure_response: available pages as a percentage of
+        // physical pages. Not swap, not an additional Metal memory pool.
+        let total = ProcessInfo.processInfo.physicalMemory
+        #if QA
+        defer { print("Memory status checked");fflush(stdout) }
+        #endif
+        var available:UInt32 = 0
+        var length = MemoryLayout<UInt32>.size
+        if sysctlbyname("kern.memorystatus_level",&available,&length,nil,0) == 0,
+           length == MemoryLayout<UInt32>.size, available <= 100 {
+            #if QA
+            print("Host available percent",available);fflush(stdout)
+            #endif
+            return (total,total*UInt64(available)/100)
+        }
+        var info = vm_statistics64()
+        var size = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size/MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to:&info) { ptr in
+            ptr.withMemoryRebound(to:integer_t.self,capacity:Int(size)) {
+                host_statistics64(mach_host_self(),HOST_VM_INFO64,$0,&size)
+            }
+        }
+        guard result == KERN_SUCCESS else {throw POSIXError(.EIO)}
+        let free = (UInt64(info.free_count)+UInt64(info.inactive_count))*UInt64(vm_page_size)
+        return (total,min(free,total))
     }
 }

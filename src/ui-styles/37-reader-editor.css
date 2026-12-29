@@ -1,0 +1,10 @@
+/* vendor adaptation: stock DOM */
+.mira-code-area .cm-editor{height:100%;color:inherit;font-size:var(--mira-type-size-body)}
+/* vendor adaptation: stock DOM */
+.mira-code-area .cm-editor.cm-focused{outline:none}
+/* vendor adaptation: stock DOM */
+.mira-code-area .cm-editor .cm-gutters{background:var(--mira-color-surface-inset);color:var(--mira-color-text-subtle);border-color:var(--mira-color-fine-rule)}
+/* vendor adaptation: stock DOM */
+.mira-code-area .cm-activeLine,.mira-code-area .cm-activeLineGutter{background:var(--mira-color-surface-hover)}
+/* vendor adaptation: stock DOM */
+.mira-code-area .cm-content{caret-color:currentColor}

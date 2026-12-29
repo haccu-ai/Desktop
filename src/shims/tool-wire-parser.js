@@ -67,7 +67,9 @@
           progress.tokens === 0 && progress.estimated === false);
       const validAttempt = !retry || (Number.isSafeInteger(progress.attempt) && Number.isSafeInteger(progress.maxAttempts) &&
         progress.attempt >= 1 && progress.attempt <= progress.maxAttempts);
-      const keys = object(progress) ? Object.keys(progress).filter(k => prefill ? k !== "percent" : !retry || (k !== "attempt" && k !== "maxAttempts")).sort().join(",") : "";
+      const keys = object(progress) ? Object.keys(progress)
+        .filter(k => !((k === "mainTokens" || k === "helperTokens") && Number.isSafeInteger(progress[k]) && progress[k] > 0))
+        .filter(k => prefill ? k !== "percent" : !retry || (k !== "attempt" && k !== "maxAttempts")).sort().join(",") : "";
       if (!terminalSeen && Array.isArray(value?.choices) && value.choices.length === 0 && object(progress) && validPrefill && validAttempt
           && (keys === 'estimated,phase,tokens,v' ||
             keys === 'estimated,phase,position,speaker,tokens,total,v' && typeof progress.speaker === 'string' && progress.speaker.length <= 160 && Number.isInteger(progress.position) && Number.isInteger(progress.total) && progress.position >= 1 && progress.position <= progress.total && progress.total <= 16) && progress.v === 1
@@ -194,11 +196,64 @@
       return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     } finally { try { await reader.cancel(); } catch {} reader.releaseLock(); }
   }
+  const pathOf = input => { const url = new URL(input instanceof Request ? input.url : input, location.href); return url.origin === location.origin ? url.pathname : ''; };
+  const signalOf = (input, init) => init?.signal || (input instanceof Request ? input.signal : undefined);
+  const headersOf = (input, init) => { const h = new Headers(input instanceof Request ? input.headers : undefined); new Headers(init?.headers).forEach((v,k) => h.set(k,v)); return h; };
   async function bodyOf(input, init) {
     if (typeof init?.body === 'string') return parseJson(init.body);
     if (init?.body !== undefined && init.body !== null) throw new Error('Tool wire requires JSON');
     if (input instanceof Request) return parseJson(await boundedText(input.clone().body));
     return null;
   }
-  globalThis.__miraToolWireParser = Object.freeze({ boundedText, bodyOf, timing, limits, canonical, parseJson, normalizeCall, complete, createReader });
+  function groupKey(calls) { return canonical(calls.map(({id,name,args}) => ({id,name,args}))); }
+  // C-R7: correlation inputs copied verbatim; the backend validates all of them.
+  const segmentPathOf = value => ({ snapshotId:value?.snapshotId ?? null, outputAssistantId:value?.outputAssistantId ?? null,
+    receiptParentId:value?.receiptParentId ?? null, conversationId:value?.conversationId ?? null, triggerUserId:value?.triggerUserId ?? null });
+  function commandResults(group,outcomes,conversationId,publish,written) {
+    if(conversationId && Array.isArray(outcomes)){
+      const accepted=outcomes.slice(-group.length);
+      let changed=false;
+      group.forEach(({name,id,args},index)=>{
+        const outcome=accepted[index];
+        if(!["seam_command","seam_edit","seam_create"].includes(name)||outcome?.toolCallId!==id)return;
+        try{
+          const record=JSON.parse(outcome.rawResult);
+          const receipt=name==="seam_create"?record:record?.id;
+          if(!outcome.isError && typeof receipt==="string" && receipt)changed=true;
+          if(name!=="seam_command")return;
+          const {result,jobId,stale}=record;
+          if(!result||!Array.isArray(args.inputs))return;
+          publish({
+            conversationId,callId:id,paths:args.inputs.map(item=>item.path),
+            jobId,stale,publicationRejected:record.publicationRejected,result
+          });
+        }catch{ /* No presentation failure may repeat a command. */ }
+      });
+      // The event grants no authority and carries no paths or file content.
+      if(changed)try{written?.({conversationId})}catch{}
+    }
+  }
+  // Use the stock SDK's onprogress callback, not another fetch or SSE reader.
+  // Bind the exact invocation before the SDK constructs its transport signal.
+  function commandProgress(commands,signal,publish) {
+    const intent=commands.get(signal);
+    if(intent?.call.name!=="seam_command")return;
+    const {run,call}=intent;
+    let last=0;
+    return {onprogress:({progress,message})=>{
+      if(signal.aborted || run.retired || run.controller.signal.aborted || !call.effect ||
+        !run.calls.includes(call) || commands.get(signal)!==intent ||
+        !Number.isSafeInteger(progress) || progress<=last || progress>128 ||
+        typeof message!=="string" || message.length>8192)return;
+      try {
+        const {stream,text}=JSON.parse(message);
+        if(!["stdout","stderr"].includes(stream) || typeof text!=="string" || text.length>2048)return;
+        last=progress;
+        publish({
+          conversationId:run.browserConversationId,callId:call.id,stream,text,progress
+        });
+      }catch{ /* optional presentation */ }
+    }};
+  }
+  globalThis.__miraToolWireParser = Object.freeze({ commandResults, groupKey, segmentPathOf, commandProgress, boundedText, bodyOf, pathOf, signalOf, headersOf, timing, limits, canonical, parseJson, normalizeCall, complete, createReader });
 })();

@@ -3,6 +3,7 @@
 // Rules 2 to 8 apply to foreign sources only; a native record set is kept
 // exactly as recorded, with rule 1's check, rule 10's measure and the
 // import receipt added.
+import {codingLabels} from "./coding-labels.mjs";
 import { createHash } from "node:crypto";
 import uiText from "../../../config/ui-text.json" with { type: "json" };
 import { checkChat } from "./model.mjs";
@@ -129,6 +130,9 @@ function nativeRecords(chat, options) {
       parent: record.parent === null || record.parent === undefined ? record.parent : map.get(record.parent),
       children: Array.isArray(record.children) ? record.children.map(child => map.get(child) ?? child) : record.children }));
   }
+  const labels=codingLabels(conv);
+  delete conversation.miraSeam;
+  if(labels)conversation.miraSeam=labels;
   conversation.miraImport = { app: options.app, sourceId: conv.id, jobId: options.jobId };
   const outputs = conv.miraImport?.outputs;
   if (typeof outputs === "string" && /^[a-f0-9]{64}$/.test(outputs)) conversation.miraImport.outputs = outputs;

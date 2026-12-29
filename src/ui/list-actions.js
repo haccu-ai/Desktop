@@ -31,12 +31,12 @@ export function listActions({createHouseSelect, openMessageDialog, showAppMessag
     return openMessageDialog({content, confirmLabel:ui("common.ok"), rememberRemoval:skip ? false : key,
       variant:deleting ? "delete" : "confirm"});
   }
-  function mount(list, rows, run, {minimum = 1} = {}) {
+  function mount(list, rows, run, {minimum = 1, choices = listActionChoices} = {}) {
     if (list.nextElementSibling?.matches("[data-list-submit]")) list.nextElementSibling.remove();
     if (rows.length < minimum) return;
     const {header, master} = buildBulkHeader();
     const picker = buildDropdown(createHouseSelect,{label:"Actions",variant:"bounded",
-      options:[["Actions",""],...listActionChoices]});
+      options:[["Actions",""],...choices]});
     const footer = document.createElement("div");
     footer.className = "mira-dialog-actions mira-dialog-actions--end mira-action-row";
     footer.dataset.listSubmit = "";

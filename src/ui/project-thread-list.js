@@ -2,20 +2,20 @@ import {bindWorkspaceSearch} from "./workspace-search.js";
 import {styleActionButton} from "./control-button.js";
 import { annotateHeading } from "./annotation-hosts.js";
 import { createThreadSettings } from "./threads.js";
-import { populateProjectChoices } from "./project-editor.js";
-import { buildButton, buildListRow, buildChoice, prependBulkChoice, buildMenuButton } from "./style-central.js";
+import { populateProjectChoices, membershipRows } from "./project-editor.js";
+import { buildButton, buildListRow, buildMenuButton } from "./style-central.js";
 import {openProjectDocument} from "./project-documents.js";
 import { projectCheckbox, projectThreadActions } from "./project-selection.js";
 import { eligibleAddThreads } from "./project-add-eligibility.js";
 import { createAddTabAvailability } from "./project-add-tab.js";
 export function renderProjectThreadList(projectDialog, projectId, {
-  actions, allThreadRecords, threadInProject, openConversationId, ui, closeProjectThreadMenus,
+  actions, allThreadRecords, threadInProject, openConversationId, ui, closeProjectThreadMenus, emptyText,
    selectionAction, configureMenuSurface, positionRowMenu, createRightPaneElement, enrolRightPane,
-   openReaderThread, readThreadSnapshot, onBuildReport
+   openReaderThread, readThreadSnapshot, onBuildReport, openCode, canViewCode, choices
 }) {
   const list = projectDialog.querySelector(".local-ui-project-thread-list");
   const records = allThreadRecords().filter((record) => threadInProject(record.id, projectId));
-  const signature = JSON.stringify([projectId, ...records.map(record => [record.id, record.name])]);
+  const signature = JSON.stringify([projectId, Boolean(openCode), choices, ...records.map(record => [record.id, record.name, canViewCode?.(record.id)])]);
   if (list.dataset.signature === signature) return;
   const previous = list.dataset.projectId === projectId ? new Set([...list.querySelectorAll("input[data-thread-id]:checked")].map(b => b.dataset.threadId)) : new Set();
   list.dataset.projectId = projectId;
@@ -43,6 +43,17 @@ export function renderProjectThreadList(projectDialog, projectId, {
     openLink.setAttribute("aria-label", ui("project.openThreadAriaLabel", { name: record.name }));
     openLink.classList.add("local-ui-project-thread-open-link");
     openLink.addEventListener("click", (event) => { event.stopPropagation(); openConversationId(record.id, projectId); });
+    let openControls = openLink;
+    if (typeof openCode === "function") {
+      const view = styleActionButton(buildButton("Code"), "text");
+      view.classList.add("local-ui-project-thread-open-link");
+      view.disabled = canViewCode?.(record.id) === false;
+      view.setAttribute("aria-label", "Code " + record.name);
+      view.addEventListener("click", (event) => { event.stopPropagation(); openCode(record.id); });
+      openControls = document.createElement("div");
+      openControls.className = "mira-action-row";
+      openControls.append(openLink, view);
+    }
     const menuButton = buildMenuButton({ surface: "thread", label: ui("threads.options", { name: record.name }) });
     const menu = document.createElement("div");
     menu.className = "local-ui-sidebar-group-menu local-ui-project-thread-menu"; menu.setAttribute("role", "menu"); menu.hidden = true;
@@ -53,10 +64,10 @@ export function renderProjectThreadList(projectDialog, projectId, {
       menu.hidden = !opening; menuButton.setAttribute("aria-expanded", String(opening));
       if (opening) positionRowMenu(menuButton, menu);
     });
-    projectThreadActions({record, menu, close:closeProjectThreadMenus,
+    projectThreadActions({record, menu, close:closeProjectThreadMenus, choices,
       run:(kind, selected) => selectionAction(projectId, kind, selected)});
     item.addEventListener("click", (event) => { if (event.target === item) title.click(); });
-    item.append(title, openLink, menuButton);
+    item.append(title, openControls, menuButton);
     if (records.length > 1) {
       const check = projectCheckbox("Select " + record.name);
       check.dataset.threadId = record.id;
@@ -69,9 +80,9 @@ export function renderProjectThreadList(projectDialog, projectId, {
   }));
   const boxes = [...list.querySelectorAll("input[data-thread-id]")];
   actions.mount(list, records.map((record,i) => ({record,box:boxes[i]})), (kind,selected,current) =>
-    selectionAction(projectId,kind,selected,current), {minimum:2});
+    selectionAction(projectId,kind,selected,current), {minimum:2, choices});
   if (!records.length) {
-    const empty = createRightPaneElement("empty-state", { tag: "p", text: ui("project.noThreads"), className: "local-ui-info-text" });
+    const empty = createRightPaneElement("empty-state", { tag: "p", text: emptyText ?? ui("project.noThreads"), className: "local-ui-info-text" });
     list.append(empty);
   }
   enrolRightPane(projectDialog);
@@ -132,18 +143,7 @@ export function wireAddThreadsPane({addThreadsPane, currentProject, readThreadSn
       const snapshot = await readThreadSnapshot({catalogueOnly:true});
       if (request !== opening || addThreadsPane.hidden || currentProject()?.id !== project.id) return;
       const records = eligibleAddThreads({records:allThreadRecords(snapshot.records), firstPrompts, threadInProject, projectId:project.id});
-      list.replaceChildren(...records.map((record) => {
-        const label = buildListRow("projectChoice");
-        const title = document.createElement("span");
-        title.className = "mira-row__title local-ui-selectable-title";
-        title.textContent = record.name;
-        const input = buildChoice({flush:true});
-        input.value = record.id;
-        label.append(title, input);
-        return label;
-      }));
-      if (!records.length) list.textContent = "No threads available to add.";
-      prependBulkChoice(list);
+      membershipRows(list,records,"No threads available to add.");
     }
 
 

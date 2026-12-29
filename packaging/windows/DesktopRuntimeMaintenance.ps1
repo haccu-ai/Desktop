@@ -164,7 +164,7 @@ function Stop-DesktopRuntimeForUpdate {
 # structured failure, never the vendor's stderr, command line or user paths.
 function Start-DesktopLaunchTrace([Diagnostics.Process]$Process) {
     $worker = [PowerShell]::Create()
-    $state = [hashtable]::Synchronized(@{ stop=$false; failure=$null })
+    $state = [hashtable]::Synchronized(@{ stop=$false; failure=$null; closing=$false })
     try {
         [void]$worker.AddScript({
             param($reader,$state)
@@ -175,14 +175,13 @@ function Start-DesktopLaunchTrace([Diagnostics.Process]$Process) {
                 $read = $reader.ReadAsync($buffer,0,$buffer.Length)
                 while (!$read.Wait(200)) { if ($state.stop) { return } }
                 if (!$read.Result) { break }
-                if ($state.failure) { continue }
                 foreach ($part in ([string]::new($buffer,0,$read.Result) -split '(?<=\n)')) {
                     if (!$discard) { $line += $part }
                     if ($line.Length -gt 600) { $discard = $true; $line = '' }
                     if (!$part.EndsWith("`n")) { continue }
-                    if (!$discard -and $line -cmatch '^HACCU_LAUNCH ([a-z-]{2,24})((?: (?:MIRA_|PI_|LOCAL_MODEL_|APP_SHELL_|LLAMA_|PHASE[0-9]_|E)[A-Z_0-9]{1,80}){1,6})\r?\n\z') {
+                    if (!$discard -and $line -cmatch '^HACCU_CLOSING\r?\n\z') { $state.closing = $true }
+                    if (!$state.failure -and !$discard -and $line -cmatch '^HACCU_LAUNCH ([a-z-]{2,24})((?: (?:MIRA_|PI_|LOCAL_MODEL_|APP_SHELL_|LLAMA_|PHASE[0-9]_|E)[A-Z_0-9]{1,80}){1,6})\r?\n\z') {
                         $state.failure = @{stage=$Matches[1]; codes=$Matches[2].Trim().Split(' ')}
-                        break
                     }
                     $line = ''
                     $discard = $false

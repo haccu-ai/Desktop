@@ -40,7 +40,7 @@ export async function executeHostCommand({
   lease,
   commandCapabilities,
   runHostCommand,
-  timeoutSeconds = 30,
+  timeoutSeconds = 30, onOutput,
 } = {}) {
   let handle;
   try {
@@ -62,7 +62,7 @@ export async function executeHostCommand({
       env: sandbox.env,
       cwd: sandbox.cwd,
       includedHandles: sandbox.includedHandles,
-      timeoutMs: timeoutSeconds * 1000,
+      timeoutMs: timeoutSeconds * 1000, onOutput,
       revalidate: sandbox.revalidate,
       assertCurrent: () => lease.assertCurrent(),
       async release(receipt) {

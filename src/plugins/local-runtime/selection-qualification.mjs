@@ -3,7 +3,7 @@ import { readCycleADevices } from "./gpu-facts.mjs";
 import { assertCycleBFitInputsCurrent, fitCycleBSelection } from "./selection-fit.mjs";
 import { admitCycleAModel } from "./profile-policy.mjs";
 import { durableSelectionRecord, fileFactDigest } from "./selection-state.mjs";
-import { parseStoredBasis } from "./context-native.mjs";
+import { parseStoredBasis, needsBasisRefit } from "./context-native.mjs";
 import { normalizeExecutionConfig, assertAutomaticExecutionBasis } from "./execution-config.mjs";
 import { executionBasis } from "./selection-execution.mjs";
 import { readOwnedExecutionHardware } from "./context-environment.mjs";
@@ -95,7 +95,8 @@ export async function qualifyStoredSelection({ reuseFit, onFit, selection, expec
       // candidate for re-admission. Digest-only drift still fails closed.
       const error = nonrestorable("PHASE3_CYCLE_C_FIT_DRIFT");
       error.placementChanged = basis === "CP" && current.devices.length > 0 && fitted.context === current.context &&
-        JSON.stringify(fitted.fitArgs) !== JSON.stringify(current.fitArgs) && fitted.fitOutputDigest !== current.fitOutputDigest;
+        JSON.stringify(fitted.fitArgs) !== JSON.stringify(current.fitArgs) &&
+        (fitted.fitOutputDigest !== current.fitOutputDigest || needsBasisRefit(current, fitted.fitArgs));
       throw error;
     }
     const execution = await assertRestorableExecution({ current, checked, payloadPid, signal, assertCurrent, resolveQualification });

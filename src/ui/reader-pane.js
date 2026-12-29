@@ -1,4 +1,4 @@
-import { resizeForReading } from "./reader-window.js";
+import { layoutReader, paintReaderToggle } from "./reader-window.js";
 // Read-only portrait reading pane shared by project threads and data
 // sources (#514). The pane never mutates a message or a source; it only
 // hosts the shared annotation controls (Tags/Note) and, for threads, a
@@ -6,7 +6,6 @@ import { resizeForReading } from "./reader-window.js";
 // with the existing report builder (report-builder.js) — this module only
 // reports which passages were selected through `onBuildReport`.
 import { buildButton, buildHeading, buildExportChoice } from "./style-central.js";
-import { iconMarkup } from "./icons.js";
 import { reportPassages } from "./report-builder.js";
 import { renderDocument } from "./reader-documents.js";
 import { annotationPair } from "./annotation-controls.js";
@@ -75,35 +74,33 @@ export function mountReaderPane(deps = {}) {
 
   const state = { open: false, kind: null, id: null, generation: 0, restore: null, onScroll: null };
 
-  function paintToggle() {
-    toggle.innerHTML = iconMarkup(state.open ? "collapseSidebar" : "expandSidebar", { size: "toolbar" });
-    const label = state.open ? "Collapse this pane" : "Expand this pane";
-    toggle.setAttribute("aria-expanded", String(state.open));
-    toggle.setAttribute("aria-label", label);
-    toggle.dataset.localUiFloatingItem = label;
-    toggle.hidden = false;
-  }
-
   function setOpen(open) {
-    if (open !== state.open) resizeForReading(open);
+    layoutReader(state, open);
     const focused = document.activeElement === toggle;
     state.open = open;
     host.hidden = !open;
     document.body.classList.toggle("local-ui-reading", open);
     document.body.classList.toggle("mira-page--reading",open);
-    paintToggle();
+    paintReaderToggle(toggle, state.open);
     if (focused) toggle.focus({preventScroll:true});
     instance.deps.onLayoutChange?.(open);
+    window.dispatchEvent(new Event("mira-reading-layout"));
   }
 
   scroll.addEventListener("scroll", () => { state.onScroll?.(scroll.scrollTop); }, { passive: true });
 
-  function beginSession(kind, id, restoreScrollTop, onScroll, owner) {
+  function beginSession(kind, id, restoreScrollTop, onScroll, owner, companion) {
     state.controller?.abort();
     state.controller = new AbortController();
+    state.companion=companion;
+    if(companion)state.controller.signal.addEventListener("abort",()=>{
+      state.companion=null;
+      companion.dispose();
+    },{once:true});
     state.generation += 1;
     const generation = state.generation;
     state.settings = false;
+    host.classList.toggle("mira-page--code",kind==="code");
     state.kind = kind; state.id = id; state.lastId = id;
     state.onScroll = onScroll || null;
     host.classList.remove("local-ui-reader-pane--evidence", "mira-page--evidence");
@@ -119,6 +116,7 @@ export function mountReaderPane(deps = {}) {
       if (generation !== state.generation) return;
       state.generation++;
       state.controller.abort();
+      host.classList.remove("mira-page--code");
       state.kind = state.id = state.onScroll = null;
       header.querySelector(".local-ui-reader-actions")?.remove();
       scroll.replaceChildren();
@@ -279,17 +277,19 @@ export function mountReaderPane(deps = {}) {
   }
 
   // Generic reader session for caller-built content (e.g. report preview).
-  function openReaderContent({ id = "content", title: heading = "", status: text = "", signal, build } = {}) {
-    const session = beginSession("report", id, 0, null, signal);
+  function openReaderContent({ id = "content", title: heading = "", status: text = "", signal, build, kind = "report", companion } = {}) {
+    const session = beginSession(kind, id, 0, null, signal, companion);
     clearHeadingAnnotations();
     title.textContent = heading;
     status.textContent = text;
     const actions = document.createElement("div");
     actions.className = "mira-stack mira-stack--flow local-ui-reader-actions";
     header.append(actions);
-    build?.({ scroll, actions, status, signal: state.controller.signal });
+    try { build?.({ scroll, actions, status, title, footer, signal: state.controller.signal }); }
+    catch(error){session.dispose();throw error}
     if (signal?.aborted) session.dispose();
-    return { current: session.current, close:session.dispose };
+    return { current: session.current, close:session.dispose,
+      layout(){if(session.current()&&state.open)setOpen(true)} };
   }
 
   function closeReaderPane() { setOpen(false); }
@@ -300,7 +300,7 @@ export function mountReaderPane(deps = {}) {
     }
     setOpen(true);
   } };
-  paintToggle();
+  paintReaderToggle(toggle, state.open);
 
   const api = Object.freeze({
     openReaderThread, openReaderSource, openReaderContent, closeReaderPane,

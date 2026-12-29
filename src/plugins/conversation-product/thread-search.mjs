@@ -70,12 +70,15 @@ export async function searchThreadSessions(entries, visibility, args, headers, s
   }
   const candidates = [...threads.values()];
   const titleHits = new Set(query ? fuzzyFilter(candidates, query, item => item.title) : []);
-  const matches = [], recent = [];
+  const results = [];
   for (const [index, thread] of candidates.entries()) {
     const messages = [...thread.messages.values()].sort((a,b) => a.timestamp - b.timestamp);
     const relevant = messages.filter(({text}) => terms.some(term => text.toLowerCase().includes(term)));
     const matched = terms.length > 0 && (titleHits.has(thread) ||
       terms.every(term => relevant.some(({text}) => text.toLowerCase().includes(term))));
+    // A keyword miss must not inject unrelated recent messages into a turn.
+    // Query-less recency and explicit thread reads still use Pi's public branch.
+    if (query && !matched) continue;
     const reason = args.threadId ? "requested thread" : matched ? "keyword match" : "recent thread";
     const selected = matched && !args.threadId && relevant.length ? relevant : messages;
     const expanded = Boolean(args.threadId) || (!matched && index === 0);
@@ -85,7 +88,7 @@ export async function searchThreadSessions(entries, visibility, args, headers, s
       const start = hit ? Math.max(0, text.toLowerCase().indexOf(hit) - 100) : 0;
       return role + ": " + text.slice(start, start + (expanded ? 1200 : 460));
     }).join("\n");
-    (matched ? matches : recent).push({threadId:thread.id, title:thread.title || "Chat", reason, excerpt});
+    results.push({threadId:thread.id, title:thread.title || "Chat", reason, excerpt});
   }
-  return (matches.length ? matches : recent).slice(0, limit);
+  return results.slice(0, limit);
 }

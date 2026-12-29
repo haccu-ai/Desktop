@@ -1,3 +1,4 @@
+import { decodeTargetIdentity } from "../../lib/model-target-identity.mjs";
 import { automaticGeneration } from "./connected-models.mjs";
 import { reviews, helperCandidates } from "./helper-candidates.mjs";
 
@@ -15,7 +16,7 @@ localRow, LOCAL_ROLES}) {
   const primaryLabel = items.find(item => item.identity === primary?.identity)?.metadata.name || primary?.label;
   result.push(Object.freeze({ id: "primary-conversation", label: "Primary Conversation", binding: null, selectedOptionId: null,
     status: primary ? "ready" : "unavailable", reason: primary ? null : "target_unsupported", options: Object.freeze([]),
-    primary: Object.freeze({ identity: primary?.identity ?? null, label: primaryLabel ?? null }) }));
+    primary: Object.freeze({ local:decodeTargetIdentity(primary?.identity)?.k === "l", identity: primary?.identity ?? null, label: primaryLabel ?? null }) }));
   for (const [roleId, meta] of Object.entries(LOCAL_ROLES)) {
     const row = localRow(captured, roleId, primary, busy, items);
     available.set(roleId,row.choices);

@@ -1,7 +1,8 @@
+import { assistanceEnabled } from "./local-assistance.js";
 import { readShieldMode } from "./access.js";
 
 export function bindTurnObservers({
-  earlyBridge, threadsUi, projectsUi, personasUi, model, reasoning, access,
+  earlyBridge, seams, threadsUi, projectsUi, personasUi, model, reasoning, access,
   getApi, requestReconcile, enterProjectConversation
 }) {
   earlyBridge?.setModelPreparationObserver(async () => { await model()?.refreshLocalExecutionBinding(); });
@@ -18,6 +19,8 @@ export function bindTurnObservers({
   });
   earlyBridge?.setTurnContextObserver(async ({ conversationId, context, signal }) => {
     if (!conversationId || !context) return;
+    context.localAssistance = assistanceEnabled("chats");
+    context.seam = await seams.turn(conversationId,signal);
     // Stock Enter can dispatch a turn directly without a form submit event.
     enterProjectConversation?.(context.activeProjectId);
     await projectsUi.ensureSubmissionMembership(conversationId, context.activeProjectId, getApi(), signal);

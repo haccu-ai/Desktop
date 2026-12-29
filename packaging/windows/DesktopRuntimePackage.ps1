@@ -176,7 +176,7 @@ cmp "$expected_root/release-files.json" "$package_root/release-files.json"
     $prior = Invoke-DesktopRuntimeWslCommand -Arguments @('-d',$configuration.distroId,'-u','root','--','bash','-c','if test -f /root/.haccu-preparing; then cat /root/.haccu-preparing; fi') -CommandRunner $CommandRunner
     if ($prior.exit_code -ne 0) { throw 'windows_maintenance_stage_invalid: Cannot check pending preparation' }
     foreach ($line in $prior.stdout) {
-        if ($line -cmatch '^/tmp/mira-package[.][a-zA-Z0-9]{8}$') { Remove-DesktopUbuntuInbox $line }
+        if ($line -cmatch '^/(?:var/)?tmp/mira-package[.][a-zA-Z0-9]{8}$') { Remove-DesktopUbuntuInbox $line }
     }
     $stageScript = @'
 set -euo pipefail
@@ -187,12 +187,13 @@ exec 9>/root/.haccu-preparation-lock
 flock -w 60 9
 if [[ -f $pending ]]; then
   read -r old < "$pending"
-  [[ $old =~ ^/tmp/mira-package[.][a-zA-Z0-9]{8}$ ]]
+  [[ $old =~ ^/(var/)?tmp/mira-package[.][a-zA-Z0-9]{8}$ ]]
   if [[ -d $old && ! -L $old && $(stat -c %u "$old") == 0 && -f $old/.preparing ]]; then
     rm -rf -- "$old"
   fi
 fi
-stage=$(mktemp -d /tmp/mira-package.XXXXXXXX)
+# WSL can stop during the Windows download. Keep the private stage across guest boots.
+stage=$(mktemp -d /var/tmp/mira-package.XXXXXXXX)
 touch "$stage/.preparing"
 echo "$stage" > "$pending.new"
 mv "$pending.new" "$pending"
@@ -216,7 +217,7 @@ printf '%s\n' "$stage"
         $code=if($write.exit_code -eq 79){'windows_wsl_package_manifest_mismatch'}else{'linux_package_install_failed'}
         return [pscustomobject]@{status='fail';failure_code=$code;detail='The verified package admission owner could not be staged';log_path=$InstallLogPath}
     }
-    $stage=(@($write.stdout) | Where-Object { $_ -match '^/tmp/mira-package[.][a-zA-Z0-9]{8}$' } | Select-Object -Last 1)
+    $stage=(@($write.stdout) | Where-Object { $_ -cmatch '^/var/tmp/mira-package[.][a-zA-Z0-9]{8}$' } | Select-Object -Last 1)
     if ([string]::IsNullOrWhiteSpace($stage)) { throw 'windows_maintenance_stage_invalid: No owned staging directory was returned' }
     # Only the private stage exists here. No mutating installer or owner is
     # running; on fetch failure it is safe to discard this exact stage.

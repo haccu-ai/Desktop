@@ -14,6 +14,7 @@ export function createParentRunProjections({ assertIncarnation, admissionOpen, h
       if (!aggregate) throw fail("MIRA_RUN_STALE");
       const operation = run.operation;
       return Object.freeze({
+        operationId: operation?.operationId,
         conversationId: aggregate.intake.conversationId, signal: operation?.signal ?? aggregate.signal,
         assertCurrent: () => { assertIncarnation(); operation?.assertCurrent?.(); },
         trackEffect: (promise) => { if (!promise || typeof promise.then !== "function") throw fail("MIRA_RUN_EFFECT_INVALID"); operation?.track(promise); },

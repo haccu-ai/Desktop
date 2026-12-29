@@ -128,7 +128,7 @@ export const createLocalModelHttp = ({ host, guard, send }) => {
       };
       if (optedIn && validPlanningRequest() !== 200) return send(res, validPlanningRequest(), JSON.stringify(validPlanningRequest() === 403 ? { error: { code: "MIRA_ORIGIN_INVALID", message: "Model Unavailable" } } : stalePlanning()), { "content-type": "application/json" });
       if (optedIn) { let bodyBytes = 0; for await (const chunk of req) { bodyBytes += chunk.length; if (bodyBytes > 65536) break; } if (bodyBytes !== 0 || req.headers["content-type"] !== undefined) return send(res, bodyBytes > 65536 ? 413 : 400, JSON.stringify({ error: { code: "PHASE3_CYCLE_A_GPU_SELECTION_INVALID", message: "Invalid graphics-card selection" } }), { "content-type": "application/json" }); }
-      if (optedIn) return await streamPlanning(res, send, (options) => host.local.cycleA.beginBrowse({ hasLiveReply, signal: controller.signal, rememberedId:req.headers["x-mira-remembered-model"], ...options }), controller);
+      if (optedIn) return await streamPlanning(res, send, (options) => host.local.cycleA.beginBrowse({ hasLiveReply, signal: controller.signal, reviewGpu:req.headers["x-mira-gpu-review"]==="1", settingsOnly:req.headers["x-mira-gpu-settings"] === "1", rememberedId:req.headers["x-mira-remembered-model"], ...options }), controller);
       const result = await host.local.cycleA.beginBrowse({ hasLiveReply, signal: controller.signal });
       if (controller.signal.aborted || res.destroyed || res.writableEnded) return;
       return send(res, result.status, JSON.stringify(result.body), { "content-type": "application/json" });
@@ -184,7 +184,7 @@ export const createLocalModelHttp = ({ host, guard, send }) => {
     try {
       if (req.headers.host !== `127.0.0.1:${host.port}` || (req.headers.origin !== undefined && req.headers.origin !== `http://127.0.0.1:${host.port}`)) return send(res, 403, JSON.stringify({ error: { code: "MIRA_ORIGIN_INVALID", message: "Model Unavailable" } }), { "content-type": "application/json" });
       let bodyBytes = 0; for await (const chunk of req) { bodyBytes += chunk.length; if (bodyBytes > 65536) break; } if (bodyBytes !== 0) return send(res, 400, JSON.stringify({ error: { code: "PHASE3_CYCLE_A_GPU_SELECTION_INVALID", message: "Invalid graphics-card selection" } }), { "content-type": "application/json" });
-      const result = await host.local.cycleA.startupDecision({ signal: controller.signal });
+      const result = await host.local.cycleA.startupDecision({ signal: controller.signal, countOnly:req.headers["x-mira-gpu-settings"] === "1" });
       if (controller.signal.aborted || res.destroyed || res.writableEnded) return;
       return send(res, result.status, JSON.stringify(result.body), { "content-type": "application/json", "cache-control": "no-store" });
     } finally { scope.release(); }

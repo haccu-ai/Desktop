@@ -431,7 +431,7 @@ export function createModelSelector({
   let pendingModel = null;
   const modelContext = modelDialog.querySelector(".local-ui-model-context");
   const modelUse = modelDialog.querySelector(".local-ui-model-use");
-  const selectedProfileForAuto = profiles => profiles.filter(p => !p.limitedReply && p.available).sort((a,b) => b.context - a.context)[0];
+  const selectedProfileForAuto = profiles => profiles.find(p => p.id === "long" && !p.limitedReply && p.available) ?? profiles.filter(p => !p.limitedReply && p.available).sort((a,b) => b.context - a.context)[0];
   function selectedProfile() {
     const profiles = pendingModel?.profiles.filter(item => !item.limitedReply) || [];
     if (modelContext.value !== "auto") return profiles.find(item => item.id === modelContext.value && item.available);
@@ -488,6 +488,7 @@ export function createModelSelector({
       // Local pipes cover submission; the host still owns detached replies after reload.
       if (generationStopButton() || globalThis.__miraReplyHistory?.generating() || (await api("/_runtime/health")).replyActive) return showAppMessage(ui("model.finishResponse"));
       const headers = rememberedId ? {"x-mira-remembered-model": rememberedId} : {};
+      if(!personaBrowse && (trigger || !rememberedId)) headers["x-mira-gpu-review"]="1";
       const result = await api("/_runtime/models/browse", { method:"POST", headers });
       if (result.cancelled) return setup && !hasConfiguredModel() ? openModelProvidersPage() : undefined;
       if (result.rememberedProfile) await loadLocalModel(result.file, result.rememberedProfile);

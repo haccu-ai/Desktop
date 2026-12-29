@@ -1,3 +1,4 @@
+import { managedOwners } from "./managed-owners.mjs";
 // C-R13 — conversation-product constructor: internal handles and persistent
 // binding assembly. Composition/delegation only (algorithm owners stay put).
 import { admitFresh } from "./fresh-admission.mjs";
@@ -44,7 +45,7 @@ export const descriptor = Object.freeze({
 
 export function createConversationProduct({ dataRoot, repoRoot, incarnation, assertIncarnation, retirementSignal,
   createProductSession, continuity, providerProfiles, localRuntime, hostShield, projectsRag, miracle,
-  mirabile, mirage, readPrivateTools, privateTools, targets = connectedTargetProjection(localRuntime, providerProfiles) }) {
+  mirabile, mirage, readPrivateTools, privateTools, owners = managedOwners({hostShield, projectsRag, miracle, mirabile}), targets = connectedTargetProjection(localRuntime, providerProfiles) }) {
   const invalid = fail("MIRA_CONVERSATION_COMPOSITION_INVALID", 503);
   for (const value of [dataRoot, repoRoot, incarnation]) if (typeof value !== "string" || !value) throw invalid;
   if (!(retirementSignal instanceof AbortSignal)) throw invalid;
@@ -67,8 +68,8 @@ export function createConversationProduct({ dataRoot, repoRoot, incarnation, ass
   const handoff = createToolHandoff({ incarnation, assertIncarnation, retirementSignal, now: () => performance.now(),
     setTimer: setTimeout, clearTimer: clearTimeout,
     onCancel: (ref) => { if (!submissions) throw fail("MIRA_COMPOSITION_NOT_BOUND", 503); return submissions.cancelRun(ref); } });
-  const toolProjection = createToolProjection({ readPrivateTools, hostShield, projectsRag, miracle, mirabile });
-  const toolEffects = createToolEffects({ searchThreads: (ref, args, headers, signal) => sessions.searchThreads(submissions.resolveProjectRun(ref).visibility, args, headers, signal), handoff, hostShield, projectsRag, miracle, mirabile, privateTools });
+  const toolProjection = createToolProjection({ owners, readPrivateTools, hostShield, projectsRag, miracle, mirabile });
+  const toolEffects = createToolEffects({ owners, searchThreads: (ref, args, headers, signal) => sessions.searchThreads(submissions.resolveProjectRun(ref).visibility, args, headers, signal), handoff, hostShield, projectsRag, miracle, mirabile, privateTools });
   submissions = createSubmissions({ dataRoot, repoRoot, incarnation, assertIncarnation, retirementSignal,
     createProductSession, sessions, targets, continuity, tombstones, handoff, toolProjection,
     providerProfiles, localRuntime, hostShield, projectsRag, miracle, mirabile, mirage, reasoningPreferences });

@@ -1,3 +1,4 @@
+import {abortPiSession,piSessionBusy} from "./pi-settlement.mjs";
 import { createSessionCacheReplay } from "./session-cache-replay.mjs";
 import { runContinuation, withAnswerBoundary } from "../plugins/conversation-product/continuation.mjs";
 import { installContextPresentation } from "../plugins/conversation-product/reasoning.mjs";
@@ -8,14 +9,17 @@ const fail = (code) => { throw Object.assign(new Error(code), { code }); };
 const hostBuiltins = new Set(["read", "bash", "edit", "write", "grep", "find", "ls", "powershell"]);
 const callable = (value) => { if (typeof value !== "function") fail("MIRA_PRODUCT_BINDING_INVALID"); };
 const sameNames = (actual, expected) => actual.length === expected.length && new Set(actual).size === actual.length && actual.every(name => expected.includes(name));
-// Pi restores the branch's last tool declarations. An append continuation
-// deliberately had none; the binding's admitted inventory governs the next turn.
-export async function navigateWithTools(session, toolNames, entryId, options) {
-  const result = await session.navigateTree(entryId, options);
+function restoreToolMenu(session, toolNames) {
   if (!sameNames(session.getActiveToolNames(), toolNames)) {
     session.setActiveToolsByName(toolNames);
     if (!sameNames(session.getActiveToolNames(), toolNames)) fail("MIRA_PRODUCT_TOOL_INVENTORY_INVALID");
   }
+}
+// Pi restores the branch's last tool declarations. An append continuation
+// deliberately had none; the binding's admitted inventory governs the next turn.
+export async function navigateWithTools(session, toolNames, entryId, options) {
+  const result = await session.navigateTree(entryId, options);
+  restoreToolMenu(session, toolNames);
   return result;
 }
 export const controlledLoaderOptions = (extensionFactories = []) => ({
@@ -47,7 +51,7 @@ export async function createProductSession({ modelRuntime, cwd, agentDir, sessio
   if (!sessionManager || sessionManager.isPersisted?.() !== true || !settingsManager || !model || !Object.isFrozen(tools.names) ||
     !Array.isArray(tools.names) || !sameNames(tools.names, [...new Set(tools.names)]) ||
     tools.names.some(name => typeof name !== "string" || !name.length || hostBuiltins.has(name) || name === "mira_context_snapshot")) fail("MIRA_PRODUCT_BINDING_INVALID");
-  const toolNames = [...tools.names];
+  const toolNames = tools.names.filter(name => !tools.deferred?.includes(name));
   const nativeCompaction = settingsManager.getCompactionSettings(model);
   const nativeBranchSummary = settingsManager.getBranchSummarySettings();
   let session, stream, unsubscribe, miracleRegistration, presentation, retiring = false, disposal, aborting, abortError = null;
@@ -77,9 +81,9 @@ export async function createProductSession({ modelRuntime, cwd, agentDir, sessio
   function abortNative() {
     cacheReplay.invalidate();
     if (!session) return Promise.resolve();
-    session.abortRetry(); session.abortCompaction(); session.abortBranchSummary(); session.abortBash();
+    if (aborting && session.isBashRunning) session.abortBash();
     if (!aborting) {
-      aborting = track(Promise.resolve().then(() => session.abort()));
+      aborting = track(abortPiSession(session));
       // R29 C4-F01: a failing native abort is retained as reportable cleanup
       // debt at quiesce instead of being swallowed; the rejection stays
       // handled in either outcome.
@@ -90,7 +94,7 @@ export async function createProductSession({ modelRuntime, cwd, agentDir, sessio
   let steeringOwner;
   function run(action) {
     assertCurrent();
-    if (pending.size || !session.isIdle || session.isCompacting || session.isBashRunning) fail("MIRA_PRODUCT_SESSION_BUSY");
+    if (pending.size || piSessionBusy(session)) fail("MIRA_PRODUCT_SESSION_BUSY");
     const operation = conversation.operationAccess.requireCurrent(); operation.assertCurrent();
     // Register the complete SDK operation before any preparation/provider await.
     const work = Promise.resolve().then(async () => {
@@ -115,7 +119,11 @@ export async function createProductSession({ modelRuntime, cwd, agentDir, sessio
     presentation.begin(operation, { mode, local });
     let failed;
     return (async () => {
-      try { return await withAnswerBoundary(session, operation, action); }
+      try {
+        // Keep discoveries for all tool continuations of one prompt only.
+        if (mode === "prompt" && tools.deferred?.length) restoreToolMenu(session, toolNames);
+        return await withAnswerBoundary(session, operation, action);
+      }
       catch (error) { failed = error; throw error; }
       finally {
         try { presentation.end(operation); }
@@ -184,7 +192,7 @@ export async function createProductSession({ modelRuntime, cwd, agentDir, sessio
     async quiesce() {
       while (pending.size) await Promise.allSettled([...pending]);
       await memory.quiesce(); await stream?.quiesce(); await cacheReplay.settle();
-      if (session && (!session.isIdle || session.isRetrying || session.isCompacting || session.isBashRunning)) fail("MIRA_PRODUCT_RETIREMENT_UNSETTLED");
+      if (session && piSessionBusy(session)) fail("MIRA_PRODUCT_RETIREMENT_UNSETTLED");
       // R29 C4-F01: a native abort that failed during retirement is actual
       // cleanup failure — report it through the disposal join, never claim a
       // clean settlement.
@@ -218,13 +226,14 @@ export async function createProductSession({ modelRuntime, cwd, agentDir, sessio
     // A first-party session factory must not expand resources or register extra tools.
     const loaded = services.resourceLoader.getExtensions().extensions;
     if (loaded.some(extension => extension.handlers.has("resources_discover")) ||
-      !sameNames(loaded.flatMap(extension => [...extension.tools.keys()]), toolNames)) fail("MIRA_PRODUCT_TOOL_INVENTORY_INVALID");
+      !sameNames(loaded.flatMap(extension => [...extension.tools.keys()]), tools.names)) fail("MIRA_PRODUCT_TOOL_INVENTORY_INVALID");
     const result = await agentSessionFactory({ services, sessionManager, model, thinkingLevel,
-      noTools: "builtin", tools: toolNames });
+      noTools: "builtin", tools: [...tools.names] });
     session = result.session;
     // Register immediately after construction, before the next awaited public hook.
     registerSession(handle);
     assertConstruction();
+    if (tools.deferred?.length) restoreToolMenu(session, toolNames);
     if (session.sessionManager !== sessionManager || session.modelRuntime !== cacheReplay.view ||
       session.model !== model || !sameNames(session.getActiveToolNames(), toolNames)) fail("MIRA_PRODUCT_BINDING_INVALID");
     stream = installOperationStream({ session, cacheReplay, samplingFor, operationAccess: conversation.operationAccess,

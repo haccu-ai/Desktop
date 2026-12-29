@@ -3,15 +3,20 @@ import { buttonMarkup } from "./control-button.js";
 import { setNavigationItemActive } from "./settings-shell.js";
 
 export const WORKSPACE_SECTIONS = {
+  workspaces:["tasks","sources","add","notes","tags","reports"],
+  tasks:["seams","sources","add","notes","tags","reports"],
   portfolios:["projects","sources","add","notes","tags","reports"],
   libraries:["sources","projects","notes","tags","reports"],
   personas:["instructions","model","threads","sources","notes","tags","reports"]
 };
+export const codingAddHint = workspace => workspace ? "Add tasks" : "Add seams";
 const TEXT = {
   instructions:["Instructions","Edit what this persona is told"],
   model:["Model","Choose the model this persona uses"],
   threads:["Threads","Threads this persona has contributed to"],
   sources:["Sources","Documents kept here"],
+  tasks:["Tasks","Tasks in this workspace"],
+  seams:["Seams","Seams in this task"],
   projects:["Projects","Projects linked here"],
   add:["Add","Add projects"],
   notes:["Notes","Find notes and return to a passage"],
@@ -30,7 +35,8 @@ export function workspaceStrip(kind, ui, uiHtml) {
   nav.innerHTML = sections.map(name => {
     const key = name === "add" ? "addTab" : name;
     const [label,hint] = project && !["notes","tags"].includes(name)
-      ? [uiHtml("project."+key),ui("project."+key+"Tooltip")] : TEXT[name];
+      ? [uiHtml("project."+key),ui("project."+key+"Tooltip")] : name === "add" && (kind === "workspaces" || kind === "tasks")
+        ? [TEXT.add[0],codingAddHint(kind === "workspaces")] : TEXT[name];
     const active = project && name === "threads";
     const attributes = {"data-project-section":name,"data-local-ui-tooltip":hint};
     if (active) attributes["aria-current"] = "page";

@@ -58,6 +58,9 @@ export async function reconcileLocationRegistry({
   for (const row of current.locations) {
     signal?.throwIfAborted();
     assertCurrent();
+    // A missing or replaced root must not become trusted on a second
+    // refresh simply because the first failed check forgot its identity.
+    if(identities.has(row.id))nextIdentities.set(row.id,identities.get(row.id));
     let directory;
     const next = { ...row, error: null };
     try {

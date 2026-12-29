@@ -97,10 +97,18 @@ export function createIndexService({ root, catalog, sources, extract, acquireEmb
     try { await fd.sync(); } finally { await fd.close(); }
   };
   const writeDerived = (identity, record) => chainWrite(identity, async () => {
+    // Queue this write before yielding: activate() can start the pump immediately.
+    if (record.status === "queued" && !derived.has(identity.id)) await mkdir(root, { recursive: true, mode: 0o700 });
     const bytes = Buffer.from(`${JSON.stringify(record)}\n`);
     await atomicReplaceFile(file(identity), bytes);
     derived.set(identity.id, record);
   });
+  // The source lease has already been released. Preserve only our own
+  // retirement signal; never translate a failed write or cleanup into success.
+  const checkPublication = capability => {
+    if (capability.isRetirement(capability.signal.reason)) throw retirementReason;
+    if (ledger.get(capability) !== capability || capability.signal.aborted) fail("MIRA_INDEX_ATTEMPT_STALE");
+  };
   // READY publication: the complete derived record is built in a temporary
   // owned index file, synced and closed, then that exact staged result is
   // atomically published (rename + directory sync) under the catalog
@@ -142,12 +150,13 @@ export function createIndexService({ root, catalog, sources, extract, acquireEmb
         }
       }
       if (closeError) throw closeError;
+      checkPublication(capability);
       await catalog.withCurrentSources([record.source], async () => {
         if (active && keyOf(active.identity) !== keyOf(record.source)) fail("MIRA_INDEX_ATTEMPT_STALE");
         // Recheck the exact attempt's ledger slot and controller immediately
         // before the atomic READY publication: a cancelled or retired attempt
         // cannot publish.
-        if (ledger.get(capability) !== capability || capability.signal.aborted) fail("MIRA_INDEX_ATTEMPT_STALE");
+        checkPublication(capability);
         await rename(tmp, file(record.source));
         await syncDir(root);
       });
@@ -269,11 +278,9 @@ export function createIndexService({ root, catalog, sources, extract, acquireEmb
         try { await lease.release(); leaseReleased = true; }
         catch (debt) { capability.markCleanupDebt(debt); throw debt; }
         await persist(ready, capability);
-        // Post-persist currentness: a cancel/retire that lands during final
-        // settlement cannot complete this attempt as success.
-        if (ledger.get(capability) !== capability || controller.signal.aborted) fail("MIRA_INDEX_ATTEMPT_STALE");
+        checkPublication(capability);
       } catch (error) {
-        if (!controller.signal.aborted && currentSource(identity) && derived.get(identity.id)?.source.revision === identity.revision)
+        if (!controller.signal.aborted && currentSource(identity))
           await writeDerived(identity, { schema: SCHEMA, source: { id: identity.id, revision: identity.revision, contentHash: identity.contentHash },
             embedding: { model: selected?.id ?? "pending", modelSha256: selected?.sha256 ?? null, chunkPolicy: CHUNK_POLICY },
             status: "error", error: error?.code ?? "MIRA_INDEX_ATTEMPT_FAILED", extraction: null, chunks: [], updatedAt: Date.now() }).catch((debt) => capability.markCleanupDebt(debt));
@@ -356,15 +363,9 @@ export function createIndexService({ root, catalog, sources, extract, acquireEmb
       if (active && active.identity.id === record.id && !active.capability.stagedSettlementUnproved())
         active.controller.abort(Object.assign(new Error("MIRA_INDEX_ATTEMPT_CANCELLED"), {code:"MIRA_INDEX_ATTEMPT_CANCELLED"}));
       queued.push(identity); queuedKeys.add(key);
-      const status = track((async () => {
-        if (!derived.has(identity.id)) await mkdir(root, { recursive: true, mode: 0o700 });
-        await writeDerived(identity, { schema: SCHEMA, source: { ...identity },
-          embedding: { model: selected?.id ?? "pending", modelSha256: selected?.sha256 ?? null, chunkPolicy: CHUNK_POLICY },
-          status: "queued", error: null, extraction: null, chunks: [], updatedAt: Date.now() });
-      })());
-      // The pump for this identity starts only after its own queued status
-      // write has settled: a fast attempt can no longer land a terminal
-      // status that the earlier queued write then overwrites.
+      const status = track(writeDerived(identity, { schema: SCHEMA, source: { ...identity },
+        embedding: { model: selected?.id ?? "pending", modelSha256: selected?.sha256 ?? null, chunkPolicy: CHUNK_POLICY },
+        status: "queued", error: null, extraction: null, chunks: [], updatedAt: Date.now() }));
       void status.finally(() => pump()).catch(() => {});
     },
     // O28: a backup's ready index for content a restore is about to publish,

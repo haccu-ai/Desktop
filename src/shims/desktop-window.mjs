@@ -1,5 +1,6 @@
 // Retained Legacy14909a app-window mechanics, rebound to the current root.
 // Chromium owns rendering/profile persistence; this adapter owns only its child.
+import { observeBrowser } from './browser-diagnostics.mjs';
 import { readCheckedFile } from "../lib/checked-read.mjs";
 import { mkdtemp, rm, writeFile, stat, access, mkdir, lstat } from 'node:fs/promises';
 import { constants } from 'node:fs';
@@ -97,13 +98,14 @@ export async function openDesktopWindow(url, dataRoot, assertStarting, pickInput
   let child;
   try {
     assertStarting?.();
-    child = spawn(binary, args, { stdio: bridge ? ['ignore','ignore','ignore','pipe','pipe'] : 'ignore', shell: false, env });
+    child = spawn(binary, args, { stdio: bridge ? ['ignore','ignore','pipe','pipe','pipe'] : ['ignore','ignore','pipe'], shell: false, env });
     if (cleanup) child.once('close', cleanup);
   } catch (error) { await cleanup?.(); throw error; }
+  const symptoms = observeBrowser(child.stderr);
   const closed = once(child, 'close'); closed.catch(() => {});
   await once(child, 'spawn');
   desktopChild = child;
   if (bridge) bridge.connectPicker(child, url, pickInput);
   child.once('close', () => { if (desktopChild === child) desktopChild = undefined; });
-  return { child, closed };
+  return { child, closed, symptoms };
 }

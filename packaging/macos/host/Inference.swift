@@ -10,6 +10,9 @@ extension HostBroker {
         case "model","mmproj": return try models.resolve(value)
         case "device": valid = value == "none" || value.range(of:"^MTL[0-9]{1,3}$",options:.regularExpression) != nil
         case "cache-type-k","cache-type-v": valid = value == "q8_0"
+        case "rope-scaling": valid = value == "yarn"
+        case "rope-scale": valid = value == "2" || value == "4"
+        case "yarn-orig-ctx": valid = value == "32768"
         case "flash-attn": valid = value == "auto"
         case "split-mode": valid = value == "layer"
         case "spec-type": valid = ["none","ngram-simple"].contains(value)

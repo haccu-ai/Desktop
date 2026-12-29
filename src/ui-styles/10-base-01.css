@@ -3,6 +3,7 @@ body>div:first-child {
   min-height:0;
 }
 [data-local-ui-main-frame="true"] {
+  flex-direction:row;
   width:100%;
   height:calc(100dvh - 30px);
   min-height:0;

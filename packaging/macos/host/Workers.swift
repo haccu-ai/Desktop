@@ -114,6 +114,7 @@ extension HostBroker {
         let path = directory.appendingPathComponent("worker.sock").path
         defer {unlink(path)}
         var flags = ["--host",path,"--offline","--no-agent","--no-ui-mcp-proxy"]
+        var device = ""
         var seen = Set<String>()
         var iterator = args.dropFirst(2).makeIterator()
         while let flag = iterator.next() {
@@ -128,6 +129,9 @@ extension HostBroker {
             case "--host": guard value == "127.0.0.1" else {throw POSIXError(.EINVAL)}
             case "--port": guard UInt16(value) != nil else {throw POSIXError(.EINVAL)}
             case "--log-colors","--cors-origins": continue
+            case "--device":
+                device = try option("device",value)
+                flags += [flag,device]
             case "--alias":
                 guard value.range(of:"^mira-local-[a-f0-9]{24}$",options:.regularExpression) != nil else {throw POSIXError(.EINVAL)}
                 flags += [flag,value]
@@ -142,7 +146,7 @@ extension HostBroker {
         child.executableURL = bin.appendingPathComponent("llama-server")
         child.currentDirectoryURL = bin
         child.arguments = flags
-        child.environment = ["PATH":"/usr/bin:/bin","LLAMA_SERVER_ROUTER_PORT":"0"]
+        child.environment = workerEnvironment(device:device,memory:hostMemory)
         guard fcntl(fd,F_SETFL,fcntl(fd,F_GETFL) & ~O_NONBLOCK) == 0 else {throw POSIXError(.EIO)}
         let channel = FileHandle(fileDescriptor:fd,closeOnDealloc:false)
         let input = Pipe()

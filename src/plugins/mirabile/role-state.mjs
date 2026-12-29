@@ -27,8 +27,9 @@ const object = (value, keys) => value !== null && typeof value === "object" &&
   !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype &&
   Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
 const failure = () => { throw new Error("MIRA_ROLE_STATE_INVALID"); };
-const freeze = (bindings, revision) => Object.freeze({
+const freeze = (bindings, revision, scoped) => Object.freeze({
   v: 1,
+  ...(scoped ? {scoped:Object.freeze(scoped)} : {}),
   revision,
   bindings: Object.freeze({
     "image-understanding": bindings["image-understanding"] === null ? null : Object.freeze({ ...bindings["image-understanding"] }),
@@ -45,7 +46,8 @@ export function parseRoleState(bytes) {
   // replacement characters: the durable bytes stay corrupt and role mutation
   // becomes unavailable.
   try { value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.from(bytes))); } catch { failure(); }
-  if (!object(value, ["v", "revision", "bindings"]) || value.v !== 1 ||
+  const extra = Object.hasOwn(value ?? {}, "scoped");
+  if (!object(value, ["v", "revision", "bindings", ...(extra ? ["scoped"] : [])]) || value.v !== 1 ||
       !Number.isSafeInteger(value.revision) || value.revision < 0 ||
       !object(value.bindings, ["image-understanding", "transcription-asr", "image-generation"])) failure();
   const bindings = value.bindings;
@@ -54,7 +56,21 @@ export function parseRoleState(bytes) {
     !(bindings["transcription-asr"] === null || connectedAsr(bindings["transcription-asr"]) || local(bindings["transcription-asr"], "asr-model", "asr-projector")) ||
     !(bindings["image-generation"] === null || imageGeneration(bindings["image-generation"]))
   ) failure();
-  return freeze(bindings, value.revision);
+  if (extra) {
+    const plain = v => v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype;
+    if (!plain(value.scoped)) failure();
+    for (const [id,row] of Object.entries(value.scoped)) {
+      if ((id !== "local" && decodeTargetIdentity(id)?.k !== "l") || !plain(row)) failure();
+      for (const [role,b] of Object.entries(row)) {
+        if (b === null && id !== "local" && ["image-understanding","image-generation","transcription-asr"].includes(role)) continue;
+        if (role === "image-generation" ? !imageGeneration(b) :
+          connected(b)?.k !== "h" || !(role === "image-understanding" || role === "transcription-asr" && connectedAsr(b))) failure();
+        Object.freeze(b);
+      }
+      Object.freeze(row);
+    }
+  }
+  return freeze(bindings, value.revision, value.scoped);
 }
 
 export function roleStateBytes(state) {
@@ -67,3 +83,35 @@ export const emptyRoleState = () => freeze({
   "transcription-asr": null,
   "image-generation": null,
 }, 0);
+
+// Local suggestions are fallback preferences, not explicit Advanced bindings.
+export function preferredHelpers(state, identity) {
+  if (!state.scoped || decodeTargetIdentity(identity)?.k !== "l") return {};
+  return {...state.scoped.local, ...state.scoped[identity]};
+}
+
+export function saveRoleChoices(before, saved, body, grouped, renewal) {
+  const id = body.modelIdentity, scoped = {...before.scoped}, bindings = {...before.bindings};
+  const local = decodeTargetIdentity(id)?.k === "l";
+  for (const [role,binding] of Object.entries(saved)) {
+    const prior = local && (scoped[id]?.[role] ? id : scoped.local?.[role] ? "local" : null);
+    const target = grouped && local && (renewal ? !bindings[role] && prior : body.onlyHere ? id : "local");
+    if (target) scoped[target] = {...scoped[target],[role]:binding};
+    else bindings[role] = binding;
+    // Local disconnect masks a shared fallback for this model only.
+    // A later shared choice from that model clears its override.
+    if (!grouped && !binding && local && scoped.local?.[role]) {
+      scoped[id] = {...scoped[id],[role]:null};
+      continue;
+    }
+    if (!grouped && !binding || target === "local" && !renewal) for (const scope of id ? [id] : Object.keys(scoped)) {
+      if (!Object.hasOwn(scoped[scope] ?? {},role)) continue;
+      const row = {...scoped[scope]};
+      delete row[role];
+      if (Object.keys(row).length) scoped[scope] = row;
+      else delete scoped[scope];
+    }
+  }
+  return parseRoleState(roleStateBytes({v:1,revision:before.revision+1,bindings,
+    ...(Object.keys(scoped).length ? {scoped} : {})}));
+}

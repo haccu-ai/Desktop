@@ -1,7 +1,7 @@
 import { annotateHeading } from "./annotation-hosts.js";
 import { followRoute } from "./page-history.js";
 import { buildTab } from "./control-tab.js";
-import { openEmptyThread } from "./vendor-dom.js";
+import { openEmptyThread, visibleChatId } from "./vendor-dom.js";
 import { buttonMarkup, buildAddRoundel, buildHistoryArrow } from "./style-central.js";
 
 // Browser presentation for generic conversations. Dependencies deliberately use
@@ -71,8 +71,7 @@ export function createThreadTabs({ state, vendorDom, projects, chatTabs, ui, uiH
     // before the sidebar paints its active row when opening an empty thread.
     const stock = globalThis.__miraReplyHistory?.active();
     const stockId = stock?.id;
-    const activeId = stockId && location.hash === "#/chat/" + stockId
-      ? stockId : activeConversationRow()?.dataset.conversationRow || "";
+    const activeId = visibleChatId(stock) || activeConversationRow()?.dataset.conversationRow || "";
     const activeRow = rowsById.get(activeId);
     const projectId = projects.currentId();
     const firstMessage = document.querySelector(".chat-message-user .chat-message-user-bubble");

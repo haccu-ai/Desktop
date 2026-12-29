@@ -1,11 +1,11 @@
 import { createAcquisitionPages, filesOf, prepareInput } from "./chat-import-acquire.js";
 import { showDialogConfirmation, buildOptionalActions, buildProgressStatus, buildScrollingBody, buildButton, buildHeading, buildStatus, updateStatus, setDialogNarrow } from "./style-central.js";
 import { createSelectPanel, fillText } from "./chat-import-select.js";
-import { readPanel, createPanels, sourceChoices } from "./chat-import-panels.js";
+import { readPanel, createPanels, resetInput } from "./chat-import-panels.js";
 
 // The import dialog (O23, D14, Appendix F): one dialog from the first question to the report, one panel at a time.
 // Routes for apps that need their own request panels arrive with those apps' steps; every route here ends select, progress, report.
-export function createImportWizard({ ui, attachSecretToggle, createAppModal, createRightPaneElement, createRightPaneField, createRightPaneAction, openMessageDialog, host, store, onFinished }) {
+export function createImportWizard({ seams, createHouseSelect, ui, attachSecretToggle, createAppModal, createRightPaneElement, createRightPaneField, createRightPaneAction, openMessageDialog, host, store, onFinished }) {
   const text = (key, values) => fillText(ui(`chatImport.${key}`), values);
   const dialog = createAppModal("local-ui-chat-import-dialog", { size: "large" });
   const { body, holder } = buildScrollingBody();
@@ -63,7 +63,7 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
       Object.assign(state,{job:null,preview:null,acquired:false,selection:null,map:null,skipMap:false,files:[]});
 
     }
-    if (["source", "discoveryChoice"].includes(frame.phase) && state.job) {
+    if (["source", "discoveryChoice", "sessions"].includes(frame.phase) && state.job) {
       if (state.preview && !await ask(text("stop.text"), text("stop.abort"), text("stop.continue"))) return;
       if (state !== run) return;
       const job = state.job;
@@ -92,29 +92,8 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
     await ensureJob(state, signal); check(); const result = await action(state.job, signal); check(); say(""); return result;
   });
   const readManifest = () => reading((state, signal) => host.manifest(state.job, signal));
-  const acquire=createAcquisitionPages({failure,ask,ui,readManifest,guided,run:()=>run,host,store,text,button,panels,show,previous,reading,ensureJob,say,proceed,showRequest,showFile,
+  const acquire=createAcquisitionPages({failure,ask,ui,readManifest,guided,run:()=>run,host,store,text,button,panels,show,previous,reading,ensureJob,say,proceed,showRequest,accept,finish,appOf:id=>appOf(id),
     createRightPaneElement,createRightPaneField,createRightPaneAction,attachSecretToggle});
-  function showSource() {
-    const choices = sourceChoices(run.apps, ui);
-    let next = null;
-    const panel = panels.source(choices, () => { next.disabled = false; });
-    next = button(text("wizard.next"), "primary", () => {
-      const choice=panel.selected(),app=appOf(choice?.app);
-      return acquire.choose(choice,app);
-    }, true);
-    show("source", "source.title", panel, [button(text("wizard.cancel"), "action", finish)], [next]);
-  }
-
-  // "A file I already have", or the Import row's "From a backup file", which has no first page to go back to (D1).
-  function showFile(choice, group = "file", supplied) {
-    let next = null;
-    const panel = panels.file({ onFiles: (files) => accept(files, panel, next), group });
-    next = button(text("wizard.next"), "primary", () => proceed(), true);
-    show("file", `${group}.title`, panel, group === "file" ? [button(text("wizard.back"), "action", previous)] : [], [next], { narrow: group === "backupFile" && "short" });
-    run.group = group;
-    if(supplied) void accept(supplied,panel,next);
-  }
-
   // An app's own declaration from the registry: its panels and its steps' links (Appendix F).
   const appOf = (id) => run.apps.find((app) => app.id === id) ?? null;
   // After a file panel: a manifest goes to its downloads, an export with projects but no map to the fork (O18), the rest to select.
@@ -194,12 +173,16 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
   function accept(transfer, panel, next, quiet = false) {
     if (run?.frame.panel !== panel) return false;
     return reading(async (state, signal, check, progress) => {
-      const files = await filesOf(transfer, signal);
+      const selected = await filesOf(transfer, signal);
       check();
+      // A selected parent folder may also contain credentials,
+      // configuration and unrelated project files. Do not stage those files.
+      const files = panel.transcriptApp ? selected.filter(({path}) => /\.jsonl$/iu.test(path)) : selected;
+      if (selected.length && !files.length) { say(text("file.none"), true); return false; }
       if (!files.length) { say(""); return false; }
       if (next) next.disabled = true;
       try {
-        if (!quiet && !await prepareInput(files, { state, panel, text, say, host, check, resetInput })) return false;
+        if (!quiet && !await prepareInput(files, { state, panel, text, say, host, check, resetInput: input => resetInput(input, display) })) return false;
         check();
         if (quiet) panel.show([]);
         await ensureJob(state, signal);
@@ -211,6 +194,14 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
         const preview = await host.scan(state.job, signal, false, state.group === "backupFile");
         check();
         if(!quiet) acquire.feedback(panel,preview);
+        if (panel.transcriptApp && !preview.none && panel.transcriptApp !== preview.app) {
+          const job = state.job;
+          resetInput(state, display);
+          await host.cancel(job);
+          check();
+          say(text("coding.text"), true);
+          return false;
+        }
         if (preview.none || (state.group === "backupFile" && !preview.backup)) {
           panel.show(preview.none ? panels.inputRows(preview) : [], null);
           if (preview.none && panel.retry?.isConnected) say("");
@@ -228,7 +219,7 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
       } catch (error) {
         if (state.job && (signal.aborted || error?.code === "MIRA_CHAT_IMPORT_ONE_APP")) {
           const job = state.job;
-          resetInput(state);
+          resetInput(state, display);
           await host.cancel(job).catch(() => {});
         }
         throw error;
@@ -245,7 +236,8 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
       if(resume) run.select.render(run.selection.preview=run.preview,run.states);
       refresh(); return;
     }
-    const select = createSelectPanel({ pendingFolders: panels.pendingFolders, ui, createRightPaneElement, createRightPaneField, createRightPaneAction,
+    const select = createSelectPanel({ coding:appOf(run.preview.app)?.getExport?.transcript ?
+      {state:seams?.current(),taskId:run.taskId,createHouseSelect}:null, pendingFolders: panels.pendingFolders, ui, createRightPaneElement, createRightPaneField, createRightPaneAction,
       chooseFolder: (reset,ids) => reading((state,signal,check)=>host.find(state.job,reset,signal,check,ids)), onChange: () => refresh(), page: run.page ?? null });
     run.select = select;
     const start = button(text("wizard.import"), "primary", startImport);
@@ -258,6 +250,11 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
     // When nothing would change, only Close shows, with the reason (O20).
     function refresh() { const none = select.nothingNew(); start.disabled = !run.job || !select.hasWork(); say(none ? select.nothingText() : ""); setFooter(none ? [] : backs, none ? [close] : [cancel, start]); }
     refresh();
+    // Only bypass the general review when the task and all new chats are unambiguous.
+    if(run.taskId && select.destination?.()?.id===run.taskId && !start.disabled &&
+        run.preview.chats.every(chat=>chat.conversationId && !run.states[chat.sourceId])) {
+      void startImport();
+    }
   }
   async function startImport() {
     const controller = new AbortController(); run.controller = controller;
@@ -265,9 +262,11 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
     const line = panels.progress();
     show("progress", "progress.title", line, [button(text("wizard.cancel"), "action", () => controller.abort())], [], { narrow: true });
     try {
-      const report = await host.run({ job: run.job, preview: run.preview, choices: run.select.choices(), states: run.select.states(), signal: controller.signal,
+      const destination = run.select.destination?.();
+      const report = await host.run({ job: run.job, preview: run.preview, destination, choices: run.select.choices(), states: run.select.states(), signal: controller.signal,
         progress: line.set, placed: line.placed, partial: effects => { partial = effects; } });
       // A successful done response is definitive, even if Cancel raced its acknowledgement.
+      run.filedTaskId = destination?.id;
       run.wrote = true; run.finished = true; run.importedPersonas = report.imported?.personas > 0;
       const state = run;
       if (report.filed) report.filingTitle = `${appOf(state.preview.app)?.guide?.map}.title`;
@@ -336,18 +335,9 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
       if (state.job) await host.cancel(state.job).catch(() => {});
       state.job = null;
       if (state.page) return finish();
-      resetInput(state);
+      resetInput(state, display);
       say(text("reason.cantRead"), true);
     }
-  }
-
-  function resetInput(state) {
-    Object.assign(state, { job: null, preview: null, manualParts: null, states: null, map: null, skipMap: false, files: [], select: null, selection: null, downloaded: false });
-    const input = () => ["file", state.group].includes(state.phase);
-    while (!input() && state.history.length) display(state.history.pop());
-    if(state.acquired) {state.acquired=false;return;}
-    state.frame.panel.show([]);
-    if (state.frame.right[0]) state.frame.right[0].disabled = true;
   }
 
   // Undo is confirmed in MIRA's own message dialog, then shown in this dialog (O21).
@@ -361,7 +351,7 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
       const sure = await ask(text("undo.text", { n: [last.counts.chats, last.counts.projects] }), text("undo.confirm"), text("undo.cancel"));
       if (!sure) return false;
       const result = await host.undo(last);
-      state.wrote = true; state.importedPersonas = false;
+      state.wrote = true; state.importedPersonas = false; state.filedTaskId = null;
       show("undoReport", "undoReport.title", panels.undoReport(result), [], [button(text("wizard.close"), "primary", () => finish())]);
     } catch (error) { failure(error); }
     finally { state.undoing = holder.inert = footer.inert = closeButton.disabled = false; }
@@ -390,6 +380,13 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
     }
     if (dialog.open) dialog.close();
     dialog.remove();
+    if(done.filedTaskId && done.afterImport){
+      // The import is already committed. Recover the view, never repeat the write.
+      try { await done.afterImport(done.filedTaskId); }
+      catch { return onFinished({reload:true,succeeded:false}); }
+      onFinished({reload:false,succeeded:false});
+      return;
+    }
     onFinished({ reload: Boolean(done?.wrote), succeeded: Boolean(done?.finished && done.importedPersonas) });
   }
   closeButton.addEventListener("click", () => { void requestClose(); });
@@ -398,9 +395,18 @@ export function createImportWizard({ ui, attachSecretToggle, createAppModal, cre
   const leavePage = event => { if (!event.persisted) void finish(); };
   const mount = async () => { window.addEventListener("pagehide", leavePage); run.history = []; document.body.append(dialog); dialog.showModal(); };
   return Object.freeze({
-    async open() { run = { apps: await host.apps(), job: null }; await mount(); showSource(); },
+    async open() { run = { apps: await host.apps(), job: null }; await mount(); acquire.showSource(); },
+    async openCoding(id,taskId,afterImport) {
+      if (run) return false;
+      const apps = await host.apps();
+      if (run || !apps.some(app => app.id === id && app.getExport?.transcript)) return false;
+      run = { apps, job: null, taskId, afterImport };
+      await mount();
+      acquire.sessions(appOf(id));
+      return true;
+    },
     // The Import row's "From a backup file" goes straight to adding the file (D1, D16).
-    async openBackup() { run = { apps: [], job: null }; await mount(); showFile(null, "backupFile"); },
+    async openBackup() { run = { apps: [], job: null }; await mount(); acquire.showFile(null, "backupFile"); },
     // A page's Import (O29): a MIRA backup opens this dialog at select, showing only that page's kind. False when the file is not one.
     async openPage(kind, files) {
       const job = await host.createJob();

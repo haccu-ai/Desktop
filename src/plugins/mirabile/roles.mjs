@@ -10,7 +10,7 @@ import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { atomicReplaceFile } from "../../lib/atomic-file.mjs";
 import { parseAuxiliaryRecord } from "./qualification-record.mjs";
-import { emptyRoleState, parseRoleState, roleStateBytes } from "./role-state.mjs";
+import { preferredHelpers, saveRoleChoices, emptyRoleState, parseRoleState, roleStateBytes } from "./role-state.mjs";
 
 const ids = new Set(["image-understanding", "transcription-asr", "image-generation"]);
 const fail = (code) => { throw Object.assign(new Error(code), { code }); };
@@ -112,6 +112,14 @@ export function createRoleOwner({
     const {revision,bindings} = temporary.overlay(current(), identity);
     return Object.freeze({revision,bindings:Object.freeze({...bindings})});
   };
+  const withHelpers = (captured,primary,items) => {
+    const bindings = {...captured.bindings};
+    for (const [id,choice] of Object.entries(preferredHelpers(current(),primary?.identity))) {
+      if (!choice || bindings[id] || id === "image-understanding" && primary.imageCapable) continue;
+      if (id === "image-generation" || !automaticInput(connectedChoices(items,id),id,primary)) bindings[id] = choice;
+    }
+    return {revision:captured.revision,bindings};
+  };
   const assertRevision = (revision) => {
     const live = current();
     if (!Number.isSafeInteger(revision) || revision < 0 || mutation || live.revision !== revision)
@@ -176,7 +184,7 @@ export function createRoleOwner({
     read?.assertCurrent();
     active();
     if (current().revision !== captured.revision) fail("MIRA_ROLE_STALE");
-    return roleRows({modelIdentity,captured,projection,primary,items,generation,localRow,LOCAL_ROLES,
+    return roleRows({modelIdentity,captured:withHelpers(captured,primary,items),projection,primary,items,generation,localRow,LOCAL_ROLES,
       accel:accelerationProjection(readAcceleration(primary),primary),busy:isJobBusy()});
   };
   const snapshot = async ({ modelIdentity = null } = {}) => {
@@ -200,8 +208,9 @@ export function createRoleOwner({
     const items = await readConnected(signal);
     signal?.throwIfAborted();
     if (current().revision !== captured.revision) fail("MIRA_ROLE_STALE");
-    const image = localRow(captured, "image-understanding", primary, busy, items);
-    const asr = localRow(captured, "transcription-asr", primary, busy, items);
+    const effective = withHelpers(captured,primary,items);
+    const image = localRow(effective, "image-understanding", primary, busy, items);
+    const asr = localRow(effective, "transcription-asr", primary, busy, items);
     const visionPath = image.effectivePath;
     const audioPath = asr.effectivePath;
     let reason = null;
@@ -266,9 +275,11 @@ export function createRoleOwner({
         if (!option || option.id !== body.optionId) fail("MIRA_ROLE_STALE");
         binding = option.binding;
       }
-      if (!grouped && (destinationChanged(before.bindings[roleId],binding) ||
+      const previous = before.bindings[roleId] ?? preferredHelpers(before,body.modelIdentity)[roleId] ?? null;
+      if (!grouped && (destinationChanged(previous,binding) ||
           temporary.changed(body.modelIdentity,roleId,binding))) fail("MIRA_ROLE_STALE");
-      if (!grouped && !temporary.has(roleId) && JSON.stringify(binding) === JSON.stringify(before.bindings[roleId])) return; // no-op: no acquisition, no write, no revision bump
+      const clearing = !binding && (body.modelIdentity ? previous : Object.values(before.scoped ?? {}).some(row=>row[roleId]));
+      if (!grouped && !clearing && !temporary.has(roleId) && JSON.stringify(binding) === JSON.stringify(before.bindings[roleId])) return; // no-op: no acquisition, no write, no revision bump
       let use;
       try {
         if (grouped) {
@@ -309,8 +320,7 @@ export function createRoleOwner({
           state = Object.freeze({...before,revision:before.revision+1});
           return;
         }
-        const next = parseRoleState(roleStateBytes({ v: 1, revision: before.revision + 1,
-          bindings: { ...before.bindings, ...saved } }));
+        const next = saveRoleChoices(before,saved,body,grouped,use?.renewal);
         try {
           // Request cancellation and both retirement fences bound the whole
           // pre-commit write; post-rename uncertainty stays truthful.
@@ -323,7 +333,7 @@ export function createRoleOwner({
           throw error;
         }
         ownAssert();
-        temporary.remove(Object.keys(saved));
+        temporary.remove(Object.keys(saved),(grouped || !binding) && decodeTargetIdentity(body.modelIdentity)?.k === "l" ? body.modelIdentity : null);
         if (Object.keys(session).length) temporary.apply(body.modelIdentity,session);
         state = next;
       } finally {
@@ -362,8 +372,10 @@ export function createRoleOwner({
     async resolve(identity, roleIds, signal) {
       const saved = capture(identity);
       if (!identity || roleIds.every(id => saved.bindings[id])) return saved;
-      const bindings = {...saved.bindings};
-      const items = roleIds.some(id => id !== "image-generation" && !bindings[id]) ? await readConnected(signal) : [];
+      const items = roleIds.some(id => id !== "image-generation" && !saved.bindings[id]) ? await readConnected(signal) : [];
+      const primary = preferredHelpers(current(),identity)["image-understanding"] && roleIds.includes("image-understanding")
+        ? await readPrimary(identity) : {identity};
+      const {bindings} = withHelpers(saved,primary,items);
       for (const id of roleIds) {
         if (bindings[id]) continue;
         if (id === "image-generation") {

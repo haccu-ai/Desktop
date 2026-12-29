@@ -5,7 +5,7 @@ umask 022
 src=$(cd "$(dirname "$0")" && pwd)
 export W=$(cd "$src/../../.." && pwd)
 : "${PAYLOADS:?arm64 Pi and documents materialization root}"
-for path in system runtime download-runtime initial runtime.sq session.initrd pi-payload; do
+for path in system runtime download-runtime initial runtime.sq session.initrd pi-payload browser-failures.json; do
   if [[ -e "$path" || -L "$path" ]]; then echo "Not a clean build: $path" >&2; exit 1; fi
 done
 mkdir -p tmp
@@ -25,4 +25,5 @@ nice -n 15 mksquashfs system runtime.sq -noappend -all-root -no-progress -comp z
 mkdir search
 cp "$src"/../browser/*.mjs "$W"/src/shims/{search-pipe,browser-verification,display-bounds,linux-browser-presentation}.mjs \
    "$W/src/services/web/inspect-google.js" search/
-sha256sum Image session.initrd runtime.sq Info.plist search/* >guest.sha256
+cp "$W/src/shims/browser-failures.json" .
+sha256sum Image session.initrd runtime.sq Info.plist browser-failures.json search/* >guest.sha256

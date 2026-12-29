@@ -1,3 +1,10 @@
+import {recoverPrivateStages} from "../lib/private-stage.mjs";
+import {runApprovedPackage} from "../shims/pi-package-process.mjs";
+import {createPackageAdmission,createPackageActivation} from "../plugins/pi-packages/index.mjs";
+import { createMcpConnections } from "../plugins/mcp-connections/index.mjs";
+import { createDelegation } from "../lib/local-delegation.mjs";
+import { createCodeSeam } from "../plugins/codeseam/index.mjs";
+import { managedOwners } from "../plugins/conversation-product/managed-owners.mjs";
 import { restoreLoginFocus } from "../shims/login-focus.mjs";
 import { decodeGeometry } from "../shims/app-shell.mjs";
 import {generateReport} from "../plugins/projects-rag/report.mjs";
@@ -5,7 +12,7 @@ import { decodeTargetIdentity } from "../lib/model-target-identity.mjs";
 import { connectedTargetProjection } from "../lib/target-projection.mjs";
 import { createWebToolRequest } from '../services/web/tool-request.mjs';
 // src/runtime/phase4-composition.mjs — X01 fixed application composition.
-// One explicit function wiring the eight named owners; not a plugin loader or
+// One explicit function wiring the named owners; not a plugin loader or
 // registry. Late-bound callbacks throw MIRA_COMPOSITION_NOT_BOUND until bound.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
@@ -61,10 +68,33 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
   }
   // E07 native file actions: root-owned closed action views for the shims.
   const vendorLoginAction = Object.freeze({ kind: "vendor-login", signal: retirementSignal, assertCurrent: assertIncarnation, markCleanupDebt: () => {} });
+  let workspaceExecutor,workspaceUi;
+  const delegation = createDelegation({dataRoot,getLocal:()=>local,getPi:()=>pi});
+  const codeSeam = createCodeSeam({dataRoot,delegation, executeWorkspace:(...args)=>workspaceExecutor(...args), getLocal:()=>local, getPi:()=>pi,
+    completeReview:completeText,
+    resolveParent:ref=>requireOwner("conversationProduct").resolveHostRun(ref)});
   let projectsRag, chatImport, importGuide;
   const { assertFileAction, writer, bindSelectedDestination, resolveDesktopArtifact, extendArtifactHandoff } = createFileActionAdapter({ dataRoot, controlRoots,
     getProjectsRag: () => projectsRag, getChatImport: () => chatImport, getImportGuide: () => importGuide });
   const nativeFiles = createNativeFiles({ appProcess: app, platform: loadWindowsUrlHost ? "wsl" : "linux", writer, bindSelectedDestination, resolveDesktopArtifact, assertFileAction, loadWindowsImportDesktop, loadWindowsShare, loadWindowsDialog, loadWindowsUrlHost, extendArtifactHandoff });
+  const admission=createPackageAdmission({dataRoot,repoRoot,controlRoots,runHost:(job,request)=>{
+    assertIncarnation(incarnationId);
+    return runApprovedPackage(app,job,request);
+  }});
+  const piPackages=createPackageActivation({admission,chooseDirectory:nativeFiles.chooseDirectory});
+  const mcpConnections=createMcpConnections({dataRoot,version:"1.0.0",
+    openUrl:(url,signal)=>nativeFiles.openUrl({action:vendorLoginAction,url,signal})});
+  const toolConnections=Object.freeze({
+    reserved:mcpConnections.reserved,
+    owns:id=>piPackages.owns(id)!==mcpConnections.owns(id),
+    discover:(id,signal)=>piPackages.owns(id)?piPackages.discover(id):mcpConnections.discover(id,signal),
+    bindings:()=>[...mcpConnections.bindings(),...piPackages.bindings()],
+    async list(){
+      const saved=await mcpConnections.list(),active=piPackages.relays();
+      return {revision:active.revision?saved.revision+"-"+active.revision:saved.revision,
+        servers:[...saved.servers,...active.servers]};
+    }
+  });
   if (nativeFiles.privateRuntimeRoot) controlRoots.push(nativeFiles.privateRuntimeRoot);
   const piHelpers = Object.freeze({ MIN_ANSWER_TOKENS, clampThinkingLevel, thinkingBudgetForLevel, clampThinkingBudgetToAnswerRoom, validateToolArguments, convertToLlm, estimateTokens });
   const imageProvider = imageProviders({openrouter:openrouterProvider()});
@@ -84,6 +114,7 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
     recordContextReceipt: (receipt) => requireOwner("conversationProduct").recordContextReceipt(receipt) });
   const uiActions = createHostUiActions({ assertIncarnation });
   const hostShield = createHostShield({ dataRoot, incarnation: incarnationId, assertIncarnation, retirementSignal, assertUiAction: uiActions.consume, controlRoots,
+    workspace: codeSeam.withWorkspace, bindWorkspace:(execute,ui)=>{workspaceExecutor=execute;workspaceUi=ui;},
     resolveHostRun: (ref) => requireOwner("conversationProduct").resolveHostRun(ref),
     chooseDirectory: options => nativeFiles.chooseDirectory({...options,readOnly:false}), reconcileFolders: nativeFiles.reconcileFolders,
     runHostCommand: (ticket, options) => app.runHostCommand(ticket, options) });
@@ -123,7 +154,7 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
   const guideAction = Object.freeze({ ...vendorLoginAction, kind: "chat-import-guide" });
   importGuide = createImportGuide({ openUrl: (url, signal) => nativeFiles.openUrl({ action: guideAction, url, signal }), importDesktop });
   chatImport = createChatImport({ dataRoot, fetchFn: fetch, windowsHome:process.env.MIRA_WINDOWS_USER_HOME, listWindowsPrograms:nativeFiles.listWindowsPrograms, chooseDirectory:nativeFiles.chooseDirectory, projects: projectsRag.importWriter, resolvePublic: projectsRag.archiveDependencies, startupFailures,
-    extractAttachment: (...args) => projectsRag.exports.extractAttachment(...args), backupParts, saveBackup,
+    extractAttachment: (...args) => projectsRag.exports.extractAttachment(...args), backupParts, saveBackup, portableCoding:codeSeam.portable,
     openImportGuide: importGuide.openImportGuide, mapSetup: importGuide.mapSetup, importDesktop });
   // R01-F — exact Role target projection. A null identity is the explicit
   // unconfigured projection (never a local default); a non-null identity
@@ -131,6 +162,13 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
   // and label/media facts derive from that current object. Unknown/stale/
   // unavailable explicit targets propagate the canonical target-unavailable
   // error so role-http normalizes it to MIRA_ROLE_STALE 409 (never a 200 row).
+  // Both report generation and an explicitly selected reviewer use the
+  // same one-shot Pi path, without chat context, model switching or tools.
+  function completeText(identity,context,options,revision){
+    return routeMedia(identity,
+      () => local.withTargetUse({identity},options.signal,facts => streamImage({model:facts.model,context,options:{...options,signal:facts.signal,apiKey:requireRouter().bearer}})),
+      (profile,model) => providerService.completeText(profile,model,context,options,revision));
+  }
   function routeMedia(identity, localRun, hostedRun) {
     const target = decodeTargetIdentity(identity);
     if (!target) throw new Error("MIRA_ROLE_UNAVAILABLE");
@@ -169,8 +207,8 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
       invalidateIdle: (providerId) => requireOwner("conversationProduct").invalidateProvider(providerId),
       invalidateRoleBindings: (providerId) => { requireOwner("mirabile").invalidateProvider(providerId); },
       fetchFn: fetch,
-      openVendorUrl: (url, options) => nativeFiles.openUrl({ action: vendorLoginAction, url, signal: options?.signal, onRetire: options?.onRetire }),
-      restoreFocus: signal => restoreLoginFocus(app, loadWindowsUrlHost, signal) });
+      openVendorUrl: (url, options) => nativeFiles.openUrl({ action: vendorLoginAction, url, loginId: options?.loginId, signal: options?.signal, onRetire: options?.onRetire }),
+      restoreFocus: (signal, attempt) => restoreLoginFocus(app, loadWindowsUrlHost, signal, attempt) });
     return providerService;
   };
   const prepare = async () => {
@@ -178,6 +216,7 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
     if (process.version !== "v22.24.0" || !isAbsolute(process.execPath)) fail("MIRA_COMPOSITION_NODE_INVALID");
     // O28: settings a backup restore set aside go in place before any owner reads
     // its state; a part that cannot apply keeps them for the next start.
+    await recoverPrivateStages(dataRoot, signal);
     await applyPendingParts(dataRoot, backupParts, signal, startupFailures);
     const mcp = await projectsRag.prepareMcpConfiguration({ nodePath: process.execPath, repoRoot, parentEnvironmentKeys: app.captureLaunchEnvironment() });
     await app.setMcpConfiguration(mcp.path);
@@ -231,7 +270,7 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
       // before any consumer can parse/admit an auxiliary qualification. The
       // local owner stays fail-closed on duplicate or missing binding.
       local.bindAuxiliaryQualification(mirabile.qualification);
-      conversationProduct = createConversationProduct({ targets, dataRoot, repoRoot, incarnation: incarnationId, assertIncarnation, retirementSignal,
+      conversationProduct = createConversationProduct({ owners: managedOwners({hostShield, projectsRag, miracle, mirabile,codeSeam,delegation,mcpConnections:toolConnections}), targets, dataRoot, repoRoot, incarnation: incarnationId, assertIncarnation, retirementSignal,
         createProductSession: (options) => { if (typeof pi.createProductSession !== "function") fail("MIRA_COMPOSITION_NOT_BOUND"); return pi.createProductSession({ ...options, samplingFor: providerService.sampling.samplingFor }); },
         continuity, providerProfiles: providerService, localRuntime: local, hostShield, projectsRag, miracle, mirabile, mirage,
         readPrivateTools: (options) => requireRouter().json("/tools", options),
@@ -263,6 +302,10 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
     conversationProduct?.beginRetire();
     mirabile?.beginRetire();
     hostShield.beginRetire();
+    codeSeam.beginRetire();
+    delegation.retire();
+    piPackages.beginRetire();
+    mcpConnections.beginRetire();
     chatImport.beginRetire();
     readerDrain = projectsRag.beginRetire();
     providerService?.retireRuntime();
@@ -274,7 +317,7 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
   };
   const quiesce = async () => {
     if (!retired) fail("MIRA_COMPOSITION_ORDER_INVALID");
-    const first = await Promise.allSettled([Promise.resolve().then(() => conversationProduct?.quiesce()), Promise.resolve().then(() => hostShield.quiesce()), Promise.resolve().then(() => mirabile?.quiesce()), Promise.resolve().then(() => chatImport.quiesce())]);
+    const first = await Promise.allSettled([Promise.resolve().then(() => conversationProduct?.quiesce()), Promise.resolve().then(() => hostShield.quiesce()), Promise.resolve().then(() => mirabile?.quiesce()), Promise.resolve().then(() => chatImport.quiesce()), codeSeam.quiesce(),delegation.quiesce(),mcpConnections.quiesce(),piPackages.quiesce()]);
     const second = await Promise.allSettled([Promise.resolve().then(() => local?.quiesce()), Promise.resolve().then(() => projectsRag.quiesce()), Promise.resolve().then(() => miracle.quiesce()), Promise.resolve().then(() => mirage?.quiesce()), Promise.resolve().then(() => providerService?.quiesce()), Promise.resolve().then(() => modelArtifacts?.quiesce())]);
     // Classify before the aggregate verdict: a failed sibling owner must not
     // hide the projects owner's own truthful settlement.
@@ -286,14 +329,17 @@ export function createPhase4Composition({ repoRoot, dataRoot, app, artifacts, in
   const status = () => Object.freeze({ incarnationId, prepared, bound, initialized, activated, retiring: retired, quiescence,
     owners: Object.freeze({ providerProfiles: Boolean(providerService), localRuntime: Boolean(local), conversationProduct: Boolean(conversationProduct), miracle: true, projectsRag: true, hostShield: true, mirabile: Boolean(mirabile), mirage: Boolean(mirage), chatImport: true }) });
   const services = Object.freeze({
-    generateReport: (body,signal) => generateReport(body,signal,(id,context,options) => routeMedia(id,
-      () => local.withTargetUse({identity:id},signal,facts => streamImage({model:facts.model,context,options:{...options,signal:facts.signal,apiKey:requireRouter().bearer}})),
-      (profile,model) => providerService.completeText(profile,model,context,options,body.connectionRevision ?? null))),
+    generateReport: (body,signal) => generateReport(body,signal,(id,context,options) => completeText(id,context,options,body.connectionRevision ?? null)),
     get providerProfiles() { return requireOwner("providerProfiles"); },
     get localRuntime() { return requireOwner("localRuntime"); },
     get conversationProduct() { return requireOwner("conversationProduct"); },
     get miracle() { return miracle; },
     get projectsRag() { return projectsRag; },
+    get workspaceUi() { return workspaceUi; },
+    get toolConnections() { return toolConnections; },
+    get piPackages() { return piPackages; },
+    get mcpConnections() { return mcpConnections; },
+    get codeSeam() { return codeSeam; },
     get chatImport() { return chatImport; },
     get hostShield() { return hostShield; },
     get mirabile() { return requireOwner("mirabile"); },

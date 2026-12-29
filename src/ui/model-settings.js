@@ -107,6 +107,23 @@ export function modelSettingsGear({ api, ui, host, createRightPaneElement, provi
     };
     const dialog = showProviderEditor(host, ui("sampling.title"), [form, status, actions], createRightPaneElement);
     dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
+    // The GPU chooser has its own confirmation. Never switch the active model
+    // or discard unsaved sampling edits while changing a future load.
+    if (local) api("/_runtime/gpu/startup", {headers:{"x-mira-gpu-settings":"1"}}).then(state => {
+      if (!dialog.isConnected || !(state.deviceCount > 1)) return;
+      const cards = styleActionButton(buildButton(ui("startup.chooseGraphicsCards")), "text");
+      cards.addEventListener("click", async () => {
+        if (busy) return;
+        setBusy(true);
+        try {
+          await api("/_runtime/models/browse", {method:"POST",
+            headers:{"x-mira-remembered-model":model, "x-mira-gpu-settings":"1"}});
+        } catch (error) {
+          updateStatus(status, error.message, true);
+        } finally { setBusy(false); }
+      });
+      form.before(cards);
+    }, () => {});
     if (!local || alias) {
       const defaults = local
         ? api("/props?model=" + encodeURIComponent(alias) + "&autoload=false")

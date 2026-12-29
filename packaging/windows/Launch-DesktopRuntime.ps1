@@ -24,6 +24,8 @@ $result = [ordered]@{
 $linuxProcess = $null
 $script:launchTrace = $null
 $windowProcess = $null
+$appIcon = $null
+$closingIndicator = $null
 $runtime = $null
 $ownsDistro = $false
 $reconnectOnly = $false
@@ -56,6 +58,20 @@ function Start-DesktopLinuxApplication {
 }
 
 # The WSLg window is a presentation hint only; ownership never depends on it.
+function Set-DesktopWindowBrand($window) {
+    $icon = $null
+    # Chromium --app derives a Wayland ID from the URL, not our desktop entry.
+    try {
+        $path = Get-DesktopRuntimeBrandIcon
+        if (!$path) { return }
+        $icon = [Drawing.Icon]::ExtractAssociatedIcon($path)
+        [MiraWindowOwner]::SetAppIcon($window.MainWindowHandle, $window.Id, $icon.Handle, $false)
+        return $icon
+    } catch {
+        if ($icon) { $icon.Dispose() }
+    }
+}
+
 function Wait-DesktopWslWindow($linux, [int]$Seconds) {
     $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
     do {
@@ -71,21 +87,6 @@ function Wait-DesktopWslWindow($linux, [int]$Seconds) {
 
 # The main thread can block in preflight or WSL. Give WPF its own STA and
 # dispatcher; stopping the frame wakes it without a timer or a second process.
-function Get-DesktopRuntimeBrandIcon {
-    # The MSI ships Mira.ico only in its Icon table; the installed Start Menu
-    # shortcut points at that cached copy.
-    try {
-        $product = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'product.json') -Raw | ConvertFrom-Json
-        $name = "$($product.name) $($product.displayVersion)"
-        $link = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$name\$name.lnk"
-        $location = (New-Object -ComObject WScript.Shell).CreateShortcut($link).IconLocation
-        $path = ($location -replace ',-?\d+$', '').Trim('"')
-        if ($path -and (Test-Path -LiteralPath $path -PathType Leaf)) { return $path }
-    } catch {
-        # The logo is optional.
-    }
-}
-
 function Show-DesktopRuntimeStartupIndicator {
     param([switch]$ShuttingDown)
     if (($SetupWindowPath -and !$ShuttingDown) -or $env:OS -ne 'Windows_NT') { return }
@@ -377,7 +378,14 @@ try {
     }
 
     if (-not $reconnectOnly) {
-        while (!$linuxProcess.WaitForExit(500)) { Sync-DesktopLaunchFailure $script:launchTrace $result $LaunchLogPath }
+        # WM_SETICON borrows the handle for the window's lifetime.
+        if ($windowProcess) { $appIcon = Set-DesktopWindowBrand $windowProcess }
+        while (!$linuxProcess.WaitForExit(500)) {
+            Sync-DesktopLaunchFailure $script:launchTrace $result $LaunchLogPath
+            if ($script:launchTrace -and $script:launchTrace.state.closing -and !$closingIndicator) {
+                $closingIndicator = Show-DesktopRuntimeStartupIndicator -ShuttingDown
+            }
+        }
     }
     if ($result.status -eq "pass") {
         $result.detail = if ($reconnectOnly) { "Reconnected to the running application" } else { "Application closed cleanly" }
@@ -390,9 +398,8 @@ try {
 } finally {
     Close-DesktopRuntimeStartupIndicator $indicator
     Sync-DesktopLaunchFailure $script:launchTrace $result $LaunchLogPath
-    $closingIndicator = $null
     if ($ownsDistro -and -not $reconnectOnly) {
-        if ($null -ne $linuxProcess -and -not $linuxProcess.HasExited) { $closingIndicator = Show-DesktopRuntimeStartupIndicator -ShuttingDown }
+        if (!$closingIndicator -and $null -ne $linuxProcess -and -not $linuxProcess.HasExited) { $closingIndicator = Show-DesktopRuntimeStartupIndicator -ShuttingDown }
         if ($null -ne $runtime -and $null -ne $linuxProcess -and -not $linuxProcess.HasExited) {
             Request-ApplicationExit ($runtime.progressUrl -as [string]) ($runtime.incarnationId -as [string])
             Request-ApplicationExit ($runtime.publicUrl -as [string]) ($runtime.incarnationId -as [string])
@@ -432,6 +439,15 @@ try {
             [void](Receive-DesktopLaunchTrace $script:launchTrace)
             Sync-DesktopLaunchFailure $script:launchTrace $result $LaunchLogPath
         } catch { Write-Verbose 'Linux launch diagnostic unavailable' }
+    }
+    if ($appIcon) {
+        try { [MiraWindowOwner]::SetAppIcon($windowProcess.MainWindowHandle, $windowProcess.Id, $appIcon.Handle, $true) }
+        catch { Write-Verbose 'Window icon no longer available' }
+        finally { $appIcon.Dispose() }
+    }
+    # Capture failed exits too, after draining the child's final trace.
+    if ($ownsDistro -and -not $reconnectOnly -and $linuxProcess -and $linuxProcess.HasExited) {
+        Set-DesktopExitEvidence $result $linuxProcess $script:launchTrace
     }
     if (-not $duplicateLaunch) {
         try { Write-LaunchResult } finally {

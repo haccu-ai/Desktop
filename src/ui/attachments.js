@@ -3,7 +3,7 @@
 // behind the existing gateway APIs.
 export function createAttachments({ api, ui, getModalities, showAppMessage }) {
   const automaticMimeTypes = new Map(Object.entries({
-    txt: "text/plain", md: "text/markdown", markdown: "text/markdown", csv: "text/csv", tsv: "text/tab-separated-values",
+    txt: "text/plain", text: "text/plain", md: "text/markdown", markdown: "text/markdown", csv: "text/csv", tsv: "text/tab-separated-values",
     json: "application/json", jsonl: "application/x-ndjson", xml: "application/xml", html: "text/html", htm: "text/html",
     yaml: "application/yaml", yml: "application/yaml", toml: "application/toml", ini: "text/plain", cfg: "text/plain",
     js: "text/javascript", mjs: "text/javascript", cjs: "text/javascript", ts: "text/typescript", tsx: "text/typescript",
@@ -18,7 +18,7 @@ export function createAttachments({ api, ui, getModalities, showAppMessage }) {
   }));
   const extractableDocumentExtensions = new Set(["docx", "xlsx", "pptx", "pdf", "odt", "ods", "odp"]);
   const sourceFileExtensions = new Set([
-    "txt", "md", "markdown", "json", "jsonl", "csv", "tsv", "html", "htm", "xml", "yaml", "yml", "toml", "ini", "cfg",
+    "txt", "text", "md", "markdown", "json", "jsonl", "csv", "tsv", "html", "htm", "xml", "yaml", "yml", "toml", "ini", "cfg",
     "js", "mjs", "cjs", "ts", "tsx", "jsx", "py", "sh", "ps1", "css", "scss", "sql", "svg", "mmd", "mermaid",
     "docx", "xlsx", "pptx", "pdf", "odt", "ods", "odp", "png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff"
   ]);
@@ -61,6 +61,8 @@ export function createAttachments({ api, ui, getModalities, showAppMessage }) {
       type: "audio/wav", lastModified: file.lastModified
     });
   }
+  const needsExtraction = file => extractableDocumentExtensions.has(extensionOf(file.name)) &&
+    !(extensionOf(file.name) === "pdf" && getModalities().vision);
   async function normalizedChatFile(file) {
     const extension = extensionOf(file.name);
     const extract = async (prefix) => {
@@ -69,7 +71,7 @@ export function createAttachments({ api, ui, getModalities, showAppMessage }) {
     };
     // A vision-capable target can use the vendor PDF reader, including its
     // image/text preference. Other documents keep the existing text fallback.
-    if (extractableDocumentExtensions.has(extension) && !(extension === "pdf" && getModalities().vision)) return extract("File: ");
+    if (needsExtraction(file)) return extract("File: ");
     const mime = await detectedMimeType(file);
     if (mime.startsWith("image/") && !getModalities().vision && new Set(["png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff"]).has(extension)) return extract("OCR from ");
     return mime === file.type ? file : new File([file], file.name, { type: mime, lastModified: file.lastModified });
@@ -118,6 +120,7 @@ export function createAttachments({ api, ui, getModalities, showAppMessage }) {
       event.preventDefault(); event.stopImmediatePropagation();
       const route = location.href;
       const draft = form()?.querySelector("textarea");
+      if (event.type === "drop" && selection.some(needsExtraction)) draft?.focus({preventScroll:true});
       const controller = new AbortController();
       const cancel = () => controller.abort();
       const current = () => !controller.signal.aborted && input.isConnected &&
@@ -141,16 +144,19 @@ export function createAttachments({ api, ui, getModalities, showAppMessage }) {
         }
       };
       try {
-        const files = await normalizeSelection(selection, event.type === "change", controller.signal);
+        const documentDrop = event.type === "drop" && selection.some(needsExtraction);
+        const files = await normalizeSelection(selection, event.type === "change" || documentDrop, controller.signal);
         if (!current()) return;
         const audio = selection.find(isM4a);
         if (audio && !getModalities().audio) throw new Error(audio.name);
         const transfer = new DataTransfer(); files.forEach((file) => transfer.items.add(file));
         finishPreparation();
-        if (event.type === "drop") {
+        if (event.type === "drop" && !documentDrop) {
           input.closest(".chat-screen")?.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
           return;
         }
+        // Prepared documents use the stock file input, like picker files.
+        // Redispatching a .docx drop would try to extract the text a second time.
         if (event.type === "paste") {
           event.target.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: transfer }));
           return;
@@ -181,7 +187,7 @@ export function createAttachments({ api, ui, getModalities, showAppMessage }) {
   function installDocumentInputInterception() {
     const prepareTransfer = (event) => {
       const files = [...((event.dataTransfer || event.clipboardData)?.files || [])];
-      if (!files.some(isM4a)) return;
+      if (!files.some(isM4a) && !(event.type === "drop" && files.some(needsExtraction))) return;
       const screen = event.target.closest?.(".chat-screen");
       const input = screen?.querySelector('input[type="file"][data-local-ui-automatic-type="true"]');
       if (!preparations.has(input)) return;

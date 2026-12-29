@@ -1,5 +1,5 @@
 import { buildDisclosureSummary } from "./control-dropdown.js";
-import { buildFieldLabel, buildProgressStatus, buildEditorStack, buildChoice, buildHeading, buildLineItemCard, cardActionColumn, buildList, buildStatus, fileDropMarkup } from "./style-central.js";
+import { buildFieldLabel, buildProgressStatus, buildEditorStack, buildChoice, buildHeading, buildLineItemCard, buildGuidedCard, cardActionColumn, buildList, buildStatus, fileDropMarkup } from "./style-central.js";
 import { formatSize, longDate, withoutZeros } from "./chat-import-backup.js";
 import { fillText, identityOf } from "./chat-import-select.js";
 
@@ -9,8 +9,8 @@ export function sourceChoices(apps, ui) {
   const routes = new Set(apps.flatMap((app) => app.routes));
   const list = [{ id: "file", label: ui("chatImport.source.file") }];
   if (routes.has("local") || routes.has("folder")) list.push({ id: "program", label: ui("chatImport.source.program") });
-  // An app is offered by name only when it has steps for getting its export; an app that is recognised by its files alone is not.
-  for (const app of [...apps].filter((row) => row.getExport?.steps?.length).sort((a, b) => (a.getExport.sourceOrder??a.order) - (b.getExport.sourceOrder??b.order))) list.push({ id: `app:${app.id}`, label: app.label, app: app.id });
+  // A coding transcript is already on disk; its named route needs no export guide.
+  for (const app of [...apps].filter((row) => row.getExport?.steps?.length || row.getExport?.transcript).sort((a, b) => (a.getExport.sourceOrder??a.order) - (b.getExport.sourceOrder??b.order))) list.push({ id: `app:${app.id}`, label: app.label, app: app.id });
   if (routes.has("site")) list.push({ id: "site", label: ui("chatImport.source.site") });
   return list;
 }
@@ -47,7 +47,7 @@ export function createPanels({ ui, createRightPaneElement, createRightPaneAction
     const App = preview.appLabel ?? "";
     const chatFiles = preview.inputs.filter(row => row.category === "file.chats").length;
     return preview.inputs.map(item => {
-      if (item.reason) return { name: item.path, text: known(item.reason, { App }), layout: "stacked" };
+      if (item.reason) return { name: item.path, text: known(item.reason, { App }) };
       const size = formatSize(item.size);
       const date = Date.parse(item.saved);
       let detail = text("file.fromSize", { App, size });
@@ -96,8 +96,23 @@ export function createPanels({ ui, createRightPaneElement, createRightPaneAction
   // `group` names the panel's texts: `file`, or `backupFile` for the Import row's "From a backup file".
   function file({ onFiles, group = "file" }) {
     const element = stack(), note = document.createElement("p"); note.textContent = text(`${group}.text`);
-    const area = dropArea(group, onFiles);
+    const area = dropArea(group === "coding" ? "file" : group, onFiles);
     element.append(note, ...area.nodes);
+    if (group === "coding") {
+      const field = area.nodes[0].querySelector("input");
+      field.accept = ".jsonl";
+      const picker = field.cloneNode();
+      picker.webkitdirectory = true;
+      picker.hidden = true;
+      const browse = createRightPaneAction(text("find.choose"), {surface:"text"});
+      browse.onclick = () => picker.click();
+      picker.onchange = () => {
+        if (picker.files.length) void onFiles({files:[...picker.files]});
+        picker.value = "";
+      };
+      element.insertBefore(browse, area.nodes[1]);
+      element.append(picker);
+    }
     return { element, drop: area.nodes[0], show: area.show };
   }
 
@@ -111,7 +126,7 @@ export function createPanels({ ui, createRightPaneElement, createRightPaneAction
       number.textContent = `${index + 1}. `;
       const [before, after] = text(key, values).split("<Downloads>");
       identity.append(number, before, ...(after === undefined ? [] : [link(text("link.downloads"), openDownloads), after]));
-      const { heading, actions } = buildLineItemCard(createRightPaneElement, identity, { expanded: true, layout: "guided" });
+      const { heading, actions } = buildGuidedCard(createRightPaneElement, identity);
       if (controls.length) actions.append(cardActionColumn(...controls));
       list.append(heading);
     });
@@ -162,7 +177,7 @@ export function createPanels({ ui, createRightPaneElement, createRightPaneAction
         links.set(action, identity.lastElementChild);
         controls.push(action);
       }
-      const { heading, actions } = buildLineItemCard(createRightPaneElement, identity, { layout: "stacked" });
+      const { heading, actions } = buildLineItemCard(createRightPaneElement, identity, { layout: "balanced" });
       const holder = document.createElement("div");
       holder.innerHTML = fileDropMarkup("", "");
       const picker = holder.querySelector("input");
@@ -293,7 +308,7 @@ export function createPanels({ ui, createRightPaneElement, createRightPaneAction
     add("report.merged", (done.merged ?? []).map((item) => row(text("report.itemProject"), item.numbered ? item.name+" · "+text("reason.listIncomplete") : item.name)));
     add("report.notImported", [...counts([["report.kindMissing", done.missing?.length ?? 0]]),
       ...(done.missing ?? []).map(item => row(item.name, "")),
-      ...(done.notImported ?? []).map((item) => row(nameOf(item), item.reason === "find.gone" ? text("find.gone",{folder:item.folder}) : reasonOf(item.reason, label), [], "stacked"))]);
+      ...(done.notImported ?? []).map((item) => row(nameOf(item), item.reason === "find.gone" ? text("find.gone",{folder:item.folder}) : reasonOf(item.reason, label)))]);
     add("report.unusedNames", (done.unusedNames ?? []).map(name => row(name, "")));
     add("report.notFiled", (done.notFiled ?? []).map((item) => row(text(item.kind === "memory" ? "report.kindMemory" : item.kind === "project" ? "report.itemProject" : "report.itemChat"), [item.title || item.name, item.kind === "memory" ? null : reasonOf(item.reason, label)].filter(Boolean).join(" · "))));
     // A backup's settings that do not fit this computer, and when restored settings take effect (O28).
@@ -314,7 +329,7 @@ export function createPanels({ ui, createRightPaneElement, createRightPaneAction
     const parts = [section(text("undoReport.removed"), counts(kinds({ chats: removed.chats, projects: removed.projects, portfolios: removed.portfolios, sources: removed.sources,
       libraries: removed.libraries, personas: removed.personas, settings: removed.settings })))];
     if (removed.restored) parts.push(section(text("report.settingApplied"), counts([["report.kindChats", removed.restored]])));
-    const kept = (result.kept ?? []).map((item) => row([keptLabel(item.kind), item.name ?? item.title].filter(Boolean).join(" · "), reasonOf(item.reason), [], "stacked"));
+    const kept = (result.kept ?? []).map((item) => row([keptLabel(item.kind), item.name ?? item.title].filter(Boolean).join(" · "), reasonOf(item.reason)));
     if (kept.length) parts.push(section(text("undo.kept"), kept));
     element.append(...parts);
     return { element };
@@ -411,4 +426,13 @@ function watchSetup(detect, render, ready) {
   window.addEventListener("focus", refresh, {signal});
   document.addEventListener("visibilitychange", refresh, {signal});
   return controller;
+}
+
+export function resetInput(state, display) {
+  Object.assign(state, { job: null, preview: null, manualParts: null, states: null, map: null, skipMap: false, files: [], select: null, selection: null, downloaded: false });
+  const input = () => ["file", state.group].includes(state.phase);
+  while (!input() && state.history.length) display(state.history.pop());
+  if(state.acquired) {state.acquired=false;return;}
+  state.frame.panel.show([]);
+  if (state.frame.right[0]) state.frame.right[0].disabled = true;
 }

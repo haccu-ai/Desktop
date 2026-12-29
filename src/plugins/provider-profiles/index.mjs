@@ -1,3 +1,4 @@
+import { canonicalPiArtifactId } from "../../shims/pi-payload-loader.mjs";
 import { mediaDestination, mediaProfiles, assertDestination } from "./media-accounts.mjs";
 import { advertisedDefaults, createModelSampling } from "./model-sampling.mjs";
 import { registerOpenAIConnections, piProviderId } from "./openai-bindings.mjs";
@@ -21,10 +22,10 @@ export const descriptor = Object.freeze({
   requires_capabilities: ["pi-model-runtime", "pi-active-turn-and-retirement", "import-recovery-status"],
   required_pi_api: ["ModelRuntime getProvider/login/logout/getAuth/listCredentials/checkAuth/getProviderAuthStatus/getAvailable/getModels/getModel/refresh/registerNativeProvider/unregisterProvider/completeSimple",
     "native provider getModels/getAllModels", "pi-coding-agent readStoredCredential", "pi-ai getSupportedThinkingLevels/createProvider/envApiKeyAuth/openAICompletionsApi", "controlled extensionFactories"],
-  required_vendor_refs: ["Pi1.11.0 artifactdff60c58639ecca9b8edf02e1066b412ccdee4eb3f7690fac0bc5a63a6503af1", "OpenAI7.59.0", "Anthropic0.129.0"],
+  required_vendor_refs: ["Pi1.11.0 artifact" + canonicalPiArtifactId(), "OpenAI7.59.0", "Anthropic0.129.0"],
   allowed_mira_shims: ["S-UI-HOST/1", "S-DIST/1"],
   owned_side_effect_families: ["fixed-account-observation", "provider-operation-admission", "compatible-profile-intent-write", "provider-oauth-operation", "direct-grant-revocation"],
-  durable_state_owner: "provider-profiles owns per-model sampling settings, profile intent, disconnect markers, direct installation ID, catalogue and pending direct grant revocation; Pi AuthStorage owns active credentials including pi/auth.json", durable_namespaces: ["model-sampling.json", "provider-profiles/profiles.json", "pi/auth.json", "pi/chatgpt-installation-id", "pi/chatgpt-catalogue.json", "pi/chatgpt-pending-revocation.json", "pi/openai-disconnected", "pi/anthropic-disconnected"],
+  durable_state_owner: "provider-profiles owns per-model sampling settings, profile intent, disconnect markers, direct installation ID, catalogue and pending direct grant revocation; Pi AuthStorage owns active credentials including pi/auth.json", durable_namespaces: ["last-chatgpt-catalogue-failure.json", "model-sampling.json", "provider-profiles/profiles.json", "pi/auth.json", "pi/chatgpt-installation-id", "pi/chatgpt-catalogue.json", "pi/chatgpt-pending-revocation.json", "pi/openai-disconnected", "pi/anthropic-disconnected"],
   instance_scope: "SINGLETON", cardinality_key: "MIRA_USER_DATA_ROOT_INCARNATION",
   session_binding_mode: "none; all sessions use the shared incarnation ModelRuntime",
   pi_providers_registered: ["mira-compatible-<validated UUIDv4>; exactly current committed profile IDs", "openai; native OAuth only", "openai-prepaid; native API key only"], pi_tools_registered: [], pi_hooks_registered: [],

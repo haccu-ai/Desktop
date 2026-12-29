@@ -73,3 +73,18 @@ function comparison(item, text) {
   const detail = (ms,bytes) => [dated && shortDate(ms), sized && sizeOf(bytes)].filter(Boolean).join(", ");
   return text("changed", {date:[detail(item.yours,item.yoursBytes),detail(item.incoming,item.incomingBytes)]});
 }
+
+// Replaces <token> placeholders; a list of values fills the same token in order (<n> of <n>).
+export const fillText = (text, values = {}) => {
+  const used = {};
+  // Inflect the template, never a filename or app name inserted into it.
+  return text.replace(/<([A-Za-z]+)>( (?:[A-Za-z]+ )?(?:workspaces|accounts|chats|projects|portfolios|libraries|personas|files|documents|notes|items|conflicts|folders)\b)?/g, (token, name, noun = "") => {
+    if (!Object.hasOwn(values, name)) return token;
+    const supplied = values[name];
+    used[name] = (used[name] ?? -1) + 1;
+    const value = Array.isArray(supplied) ? supplied[Math.min(used[name], supplied.length - 1)] : supplied;
+    if (name !== "n" || !Number.isSafeInteger(value)) return String(value) + noun;
+    const suffix = value === 1 ? noun.replace(/ies$/, "y").replace(/s$/, "") : noun;
+    return (noun ? value.toLocaleString("en-GB") : String(value)) + suffix;
+  });
+};

@@ -251,8 +251,9 @@ export function createContextCapacity({ resolveProjector, runFacts, runFit, ram,
     const budget = availableAuxiliaryBytes({...memory, topologyAllowanceBytes, outstandingUpperBytes:otherReservations});
     if (retired || reservations.get(lease?.key) !== lease || !Number.isSafeInteger(ownedRssBytes) || ownedRssBytes < 0 ||
         !Number.isSafeInteger(peak) || peak < 0 || !Number.isSafeInteger(topologyAllowanceBytes) || topologyAllowanceBytes < 0 ||
-        ownedRssBytes > lease.upperHostBytes || peak > lease.upperHostBytes || !Number.isSafeInteger(budget) || budget < 0)
+        ownedRssBytes > lease.upperHostBytes || peak > lease.upperHostBytes || !Number.isSafeInteger(budget))
       fail("MIRA_AUXILIARY_RESOURCE_PRESSURE");
+    if (budget < 0) throw Object.assign(new Error("MIRA_AUXILIARY_RESOURCE_PRESSURE"), { lowHeadroom: true });
     return Object.freeze({ epoch: lease.epoch, ownedRssBytes, ownedPeakBytes, freeRamBytes });
   };
   const releaseAuxiliary = async (lease, settlement) => {

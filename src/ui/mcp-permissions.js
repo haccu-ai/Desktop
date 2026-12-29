@@ -1,3 +1,4 @@
+import {createServerSignIn} from "./mcp-sign-in.js";
 import { markItemTooltip } from "./control-tooltip.js";
 import { styleDisclosureCard, styleChoiceTableHeader } from "./control-card.js";
 import { buildStatus } from "./control-status.js";
@@ -148,6 +149,7 @@ export function createMcpPermissions({ earlyBridge, vendorDom, managedHostToolNa
     else match.card.hidden = false;
   }
 
+  const signIn=createServerSignIn(api,ui);
   // MCP page presentation belongs with the MCP permission adapter; execution stays stock.
   function reconcileServerPage({ productName, uiHtml, managedToolGroups }) {
     if (location.hash === "#/mcp-servers") {
@@ -176,12 +178,15 @@ export function createMcpPermissions({ earlyBridge, vendorDom, managedHostToolNa
           serverList.style.removeProperty("grid-template-columns");
         }
         for (const item of mcpPage.querySelectorAll('[data-slot="card"]')) {
+          const extension = globalThis.__miraIsExtensionRelay?.(item.dataset.miraServer);
+          if(!extension && item.dataset.miraServer!==managedServerId)signIn(item);
           const serverHeader = item.firstElementChild;
+          if(serverHeader?.matches("form"))continue;
           const managedLabel = ui("mcp.displayName", { productName });
           const managedServer = [...serverHeader?.querySelectorAll("span") || []].some((label) => label.textContent.trim() === managedLabel);
-          item.classList.toggle("local-ui-managed-mcp-server", managedServer);
+          item.classList.toggle("local-ui-managed-mcp-server", managedServer || extension);
           for (const label of serverHeader?.querySelectorAll("span") || []) if (label.textContent.trim() === ui("mcp.toolsHeading")) label.hidden = true;
-          if (managedServer) {
+          if (managedServer || extension) {
             const serverSwitch = serverHeader?.querySelector('[role="switch"]');
             (serverSwitch?.parentElement || serverSwitch)?.setAttribute("data-local-ui-managed-server-control", "true");
             for (const badge of serverHeader?.querySelectorAll('[data-slot="badge"]') || []) {
@@ -260,7 +265,9 @@ export function createMcpPermissions({ earlyBridge, vendorDom, managedHostToolNa
           const connectionFooter = [...item.children].find((child) => child.classList.contains("mt-auto") || child.classList.contains("local-ui-mcp-connection-footer"));
           if (serverHeader && connectionFooter) {
             connectionFooter.classList.add("local-ui-mcp-connection-footer");
-            if (managedServer) connectionFooter.setAttribute("data-local-ui-managed-server-detail", "true");
+            if (managedServer || extension) connectionFooter.setAttribute("data-local-ui-managed-server-detail", "true");
+            // Bridge v26 leaves a trailing comment in the stock fragment.
+            // Its last node must stay put when the footer moves into the heading.
             if (connectionFooter.parentElement !== serverHeader) serverHeader.append(connectionFooter);
           }
         }

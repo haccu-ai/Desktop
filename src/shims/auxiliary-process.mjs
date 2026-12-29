@@ -116,6 +116,7 @@ export function createAuxiliaryProcessOwner({
     record.quiescence.catch(() => {});
     const report = (error) => {
       if (!record.error) {
+        record.failedAfterAbort = joined.aborted;
         record.error = new AggregateError([error], error.message);
         if (error.code) record.error.code = error.code;
         Object.defineProperty(record.error, "physicalSettlement", { value: physical });
@@ -218,7 +219,18 @@ export function createAuxiliaryProcessOwner({
                 // Preserve the producer identity through this ownership
                 // facade, joining its complete physical settlement.
                 if (error?.code === "MIRA_AUXILIARY_MEMORY_ENDED" && error.physicalSettlement === result.settled) {
-                  throw Object.assign(new Error(error.message), { code: error.code, physicalSettlement: record.settled });
+                  // Health can reject when retirement closes the port before
+                  // its announcement. That rejection is not a physical join.
+                  const joinStop = async () => {
+                    await record.quiescence;
+                    const failure = record.error;
+                    if (!failure) return;
+                    const causes = [...failure.errors, ...(failure.cleanupErrors ?? [])];
+                    if (!record.failedAfterAbort || !causes.every(cause =>
+                      cause.code === "MIRA_AUXILIARY_PORT_INVALID" && !cause.cleanupErrors?.length)) throw failure;
+                  };
+                  throw Object.assign(new Error(error.message), { code: error.code, physicalSettlement: record.settled,
+                    ...(joined.aborted && spec.class === "embedding" ? { joinStop } : {}) });
                 }
                 throw error;
               }

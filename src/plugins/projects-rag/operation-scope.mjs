@@ -153,8 +153,12 @@ export function createOperationScopes({ root, incarnation, assertIncarnation, re
         if (record.finishing) return record.finishing;
         record.finishing = (async () => {
           clearTimeout(timer); for (const candidate of signals) candidate.removeEventListener("abort", abort);
-          await Promise.allSettled([...record.work]); if (record.debt) throw record.debt;
-          try { await record.outputDirectory?.close(); await rm(record.path, { recursive: true, force: true }); }
+          await Promise.allSettled([...record.work]);
+          // Retain failed operations on disk, not their open directory handles.
+          try { await record.outputDirectory?.close(); }
+          catch (error) { if (!record.debt) scope.markCleanupDebt(error); }
+          if (record.debt) throw record.debt;
+          try { await rm(record.path, { recursive: true, force: true }); }
           catch (error) { scope.markCleanupDebt(error); throw error; }
           record.finished = true; live.delete(operationId);
         })();

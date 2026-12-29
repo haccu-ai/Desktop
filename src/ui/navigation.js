@@ -90,9 +90,14 @@ function createSidebarDivider(ui) {
         aside.id ||= "mira-sidebar";
         divider.setAttribute("aria-controls", aside.id);
         if (preferred) aside.style.setProperty("--mira-nav-width", preferred + "px");
-        aside.append(divider);
         observer.observe(aside);
       }
+    }
+    if (aside && matchMedia("(min-width: 768px)").matches) {
+      if (divider.parentElement !== aside) aside.append(divider);
+    } else if (divider.parentElement) {
+      drag?.abort();
+      divider.remove();
     }
     divider.setAttribute("aria-valuemax", String(maximum()));
   };
@@ -231,7 +236,7 @@ export function createNavigation({ ui, vendorDom, configureMenuSurface, position
     const chatScreen = document.querySelector(".chat-screen");
     const aside = document.querySelector("aside");
     const navigationButton = [...document.querySelectorAll("button:not(.mira-menubar__navigation)")].find((button) => ["Expand navigation", "Collapse navigation"].includes(button.getAttribute("aria-label")));
-    mountDivider(matchMedia("(min-width: 768px)").matches ? aside : null);
+    mountDivider(aside);
     if (!aside || navigationButton) {
       const contentLeft = `${Math.max(0, aside?.getBoundingClientRect().width ?? 0)}px`;
       document.documentElement.style.setProperty("--mira-content-left", contentLeft);

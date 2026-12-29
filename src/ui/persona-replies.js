@@ -1,3 +1,4 @@
+import {syncReplyDisclosure} from "./reply-usage.js";
 import { styleBylineName } from "./control-heading.js";
 import { buildButton, buildDropdownChevron } from "./style-central.js";
 import { attachReplyActions } from "./reply-actions.js";
@@ -104,24 +105,7 @@ export function observePersonaReplies(list, ui) {
         section.first.classList.toggle("local-ui-speaker-marker-only", section.blocks.length === 1);
       }
       const answers = sections.filter(section => section.blocks.length > 1);
-      const activity = row.querySelector(".agentic-turn > [data-collapsible-root], .agentic-content > [data-collapsible-root]");
-      const hasActivity = Boolean(activity);
-      let toggle = row.querySelector(":scope > .local-ui-conference-toggle");
-      if (hasActivity && !toggle) {
-        toggle = buildButton("", {variant:"conferenceDetail"});
-        toggle.setAttribute("aria-label", ui("reasoning.thinking"));
-        setDisclosure(toggle, false);
-        toggle.onclick = () => {
-          const expanded = row.classList.toggle("local-ui-show-activity");
-          setDisclosure(toggle, expanded);
-          mark(row);
-        };
-        row.prepend(toggle);
-      } else if (!hasActivity && toggle) {
-        toggle.remove();
-        row.classList.remove("local-ui-show-activity");
-      }
-      toggle?.classList.toggle("mira-pulse--during-turn", !live);
+      syncReplyDisclosure(row,ui);
       row.toggleAttribute("data-mira-speaker-actions",answers.length > 0 && answers.every(a => a.first.querySelector('strong a[href^="#mira-persona-"]')));
       const occurrences = new Map();
       const spokenAnswers = [];

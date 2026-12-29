@@ -1,0 +1,12 @@
+{
+  "MISSING_X_SERVER_OR_DISPLAY": ["Missing X server or $DISPLAY", "cannot open display"],
+  "WAYLAND_DISPLAY_CONNECTION_FAILED": ["Failed to connect to Wayland display", "Failed to connect to Wayland compositor", "Fatal Wayland display error"],
+  "PROFILE_IN_USE": ["profile appears to be in use", "Failed to create a ProcessSingleton"],
+  "SANDBOX_UNAVAILABLE": ["No usable sandbox", "sandbox helper binary was found"],
+  "DISK_FULL": ["No space left on device"],
+  "OUT_OF_MEMORY": ["Out of memory", "Cannot allocate memory"],
+  "SHARED_LIBRARY_MISSING": ["error while loading shared libraries", "Library not loaded:"],
+  "CRASH_REPORTER_DATABASE_UNAVAILABLE": ["chrome_crashpad_handler: --database is required"],
+  "DISPLAY_PLATFORM_INITIALIZATION_FAILED": ["The platform failed to initialize"],
+  "PERMISSION_DENIED": ["Permission denied", "Operation not permitted"]
+}

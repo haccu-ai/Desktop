@@ -11,7 +11,7 @@ export function paneThemes(ui, shellBar) {
   let choices = {};
   try {
     const saved = JSON.parse(localStorage.getItem(key));
-    for (const id of ["sidebar","centre","reader"]) if (modes.includes(saved?.[id])) choices[id] = saved[id];
+    for (const id of ["sidebar","centre","reader","companion"]) if (modes.includes(saved?.[id])) choices[id] = saved[id];
   } catch {}
   const save = () => { try { localStorage.setItem(key, JSON.stringify(choices)); } catch {} };
   const controls = new Map();
@@ -92,17 +92,24 @@ export function paneThemes(ui, shellBar) {
     right.hidden = !reader || reader.hidden;
     const collapse = document.getElementById("local-ui-reader-toggle");
 
-    const pages = document.querySelectorAll(".mira-page:not(.mira-page--reader),.mira-page__layer:has(>.mira-page--settings),.mira-page__chat-scroll");
+    const companion=document.querySelector("[data-reader-companion]");
+    const extraToggle=companion && document.querySelector("[data-reader-companion-toggle]");
+    const extraTheme=companion && apply("companion",[companion]);
+    if(extraTheme)extraTheme.hidden=companion.hidden;
+    else controls.get("companion")?.remove();
+
+    const pages = document.querySelectorAll(".mira-page:not(.mira-page--reader),.mira-page__layer:has(>.mira-page--settings,>.local-ui-mcp-page),.mira-page__chat-scroll");
     const centre = apply("centre",pages);
 
     const focused = document.activeElement;
     const collapsed = state === "collapsed";
     if (collapsed && navigation.parentElement !== leading) leading.append(navigation);
-    const wanted = [left,!collapsed && navigation,centre,right,collapse].filter(Boolean);
+    const wanted = [left,!collapsed && navigation,centre,right,collapse,extraTheme,extraToggle].filter(Boolean);
     wanted.forEach((node,index) => { if (slot.children[index] !== node) slot.insertBefore(node,slot.children[index] || null); });
     if (focused && focused !== document.activeElement && focused.isConnected) focused.focus({preventScroll:true});
 
   }
+  window.addEventListener("mira-reading-layout",refresh);
   window.addEventListener("mira-theme-reset", () => { choices = {}; save(); refresh(); });
   new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:["class"]});
   return refresh;

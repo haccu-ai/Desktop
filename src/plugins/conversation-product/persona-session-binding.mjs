@@ -58,7 +58,7 @@ export function createPersonaSessionBinder({ incarnation, createProductSession, 
     // admitted T09 execute callbacks and exactly one tool_result handler for
     // this session binding. The conversation factory alone installs the prompt.
     const toolExtension = createToolExtension({
-      handoff, definitions: inventory.definitions,
+      handoff, definitions: inventory.definitions, deferred:inventory.deferred,
       ref: () => context.record.runRef,
       isCancelling: () => context.aggregate.cancelling === true || context.record.operation?.signal.aborted === true,
       markIdentityLost: (cause) => { try { context.record.operation?.markCleanupDebt(cause); } catch { /* retained */ } try { context.record.scope?.abort(); } catch { /* retained */ } },
@@ -66,7 +66,7 @@ export function createPersonaSessionBinder({ incarnation, createProductSession, 
     const session = await createProductSession({
       sessionManager: record.manager, model: target.model, thinkingLevel: requestedLevel,
       conversation, settings: undefined,
-      tools: { names: Object.freeze((inventory.definitions ?? []).map((item) => item.name)), extensionFactory: toolExtension },
+      tools: { deferred:inventory.deferred, names: Object.freeze((inventory.definitions ?? []).map((item) => item.name)), extensionFactory: toolExtension },
       // R03-N: MIRACLE privacy reads the exact captured run law, never a
       // constant-current shortcut.
       miracle: miracle.getSessionOptions?.({ sessionKey: admission.key, readPrivacyAllowed: () => canReadCurrentHistory(context) }) ?? undefined,

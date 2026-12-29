@@ -17,19 +17,26 @@ try {
     } elseif ($miraRequest.kind -ceq 'restore-focus') {
         if ($miraRequest.target -cne 'focus') { throw 'Invalid focus request' }
     } elseif (-not [IO.Path]::IsPathRooted($miraRequest.target)) { throw 'Invalid file path' }
+    $login = $miraRequest.subject
+    $guid = '^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z'
     $status = 'handed-off'
     if ($miraRequest.kind -ceq 'reveal-source') {
         if ($null -ne $miraRequest.subject -or $miraRequest.target -cnotmatch '^\\\\wsl(?:\.localhost|\$)\\[\w.-]+\\[^"\r\n]+\\projects-rag\\blobs\\[a-f0-9]{64}$' -or
             ![IO.File]::Exists($miraRequest.target)) { throw 'Invalid source location' }
         (New-Object -ComObject Shell.Application).ShellExecute((Join-Path $env:windir 'explorer.exe'),('/select,"'+$miraRequest.target+'"'),'','open',1)
     } elseif ($miraRequest.kind -ceq 'restore-focus') {
-        if ($null -ne $miraRequest.subject) { throw 'Unexpected subject' }
+        if ($null -ne $login -and ($login -isnot [string] -or $login -cnotmatch ('^(done|drop):'+$guid.Substring(1)))) { throw 'Unexpected subject' }
         $owner = Get-MiraWindowOwner -Unique
-        if (-not $owner.Reclaim()) { $status = 'cancelled' }
+        if ($login) {
+            try { if (!(Restore-LoginBrowser $owner $login)) { $status = 'cancelled' } }
+            catch { $status = 'cancelled' }
+        } elseif (-not $owner.Reclaim()) { $status = 'cancelled' }
     } else {
-        if ($null -ne $miraRequest.subject) { throw 'Unexpected subject' }
         $owner = Get-MiraWindowOwner
-        $result = $owner.OpenShellItem($miraRequest.target)
+        if ($null -eq $login) { $result = $owner.OpenShellItem($miraRequest.target) }
+        elseif ($miraRequest.kind -ceq 'open-url' -and $login -is [string] -and $login -cmatch $guid -and $uri.Host -eq 'auth.openai.com' -and $uri.Scheme -eq 'https') {
+            $result = $owner.OpenLogin($miraRequest.target,$login)
+        } else { throw 'Unexpected subject' }
         if ($result.ToInt64() -le 32) { throw 'Windows could not open the requested item' }
     }
     $reply = @{version=1;operationId=$miraRequest.operationId;status=$status;code=$null}

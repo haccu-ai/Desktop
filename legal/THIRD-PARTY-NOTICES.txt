@@ -4,6 +4,150 @@ Scope: source application. This report is not release or redistribution approval
 First-party licence terms remain separate from the component declarations and notices below.
 
 ==============================================================================
+@codemirror/autocomplete 6.20.4
+Membership: code-editor:@codemirror/autocomplete
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/@codemirror/autocomplete/package.json SHA256 6d7fa54e616d69e142ff46b413641688b72b41e944b1aa392ddb2a03957a18b3
+Notice: code-editor-lock:node_modules/@codemirror/autocomplete/LICENSE SHA256 05c6130cda97e7600ca91427a41e8a065efcf82365fc0293e7de80faec494c07
+
+==============================================================================
+@codemirror/commands 6.11.1
+Membership: code-editor:@codemirror/commands
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/@codemirror/commands/package.json SHA256 89c6b42b55084ca449b6956ee6409bcae615a70fdce04b990a1e38bbbc3ad883
+Notice: code-editor-lock:node_modules/@codemirror/commands/LICENSE SHA256 05c6130cda97e7600ca91427a41e8a065efcf82365fc0293e7de80faec494c07
+
+==============================================================================
+@codemirror/lang-javascript 6.2.5
+Membership: code-editor:@codemirror/lang-javascript
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/@codemirror/lang-javascript/package.json SHA256 d742d5a40c01d601f586063799c0826aab4ec937ccba75dd5d67c3ef03efcc28
+Notice: code-editor-lock:node_modules/@codemirror/lang-javascript/LICENSE SHA256 05c6130cda97e7600ca91427a41e8a065efcf82365fc0293e7de80faec494c07
+
+==============================================================================
+@codemirror/language 6.13.1
+Membership: code-editor:@codemirror/language
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/@codemirror/language/package.json SHA256 213da785d0246774f4c9dc0527a97e8756119fb2e6c4de6d30575bc221f7dd9b
+Notice: code-editor-lock:node_modules/@codemirror/language/LICENSE SHA256 05c6130cda97e7600ca91427a41e8a065efcf82365fc0293e7de80faec494c07
+
+==============================================================================
+@codemirror/search 6.7.3
+Membership: code-editor:@codemirror/search
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/@codemirror/search/package.json SHA256 86b3b343c26f321193ab24d6320eadf27dfa03f8b1429162f6758205fbbea849
+Notice: code-editor-lock:node_modules/@codemirror/search/LICENSE SHA256 05c6130cda97e7600ca91427a41e8a065efcf82365fc0293e7de80faec494c07
+
+==============================================================================
+@codemirror/state 6.7.6
+Membership: code-editor:@codemirror/state
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/@codemirror/state/package.json SHA256 0d5d4cb502ac5ece9c5c76104fd72b30b4a5b16eeaf7a5d6f0a8abbf295c10c3
+Notice: code-editor-lock:node_modules/@codemirror/state/LICENSE SHA256 05c6130cda97e7600ca91427a41e8a065efcf82365fc0293e7de80faec494c07
+
+==============================================================================
+@codemirror/streamparser 6.0.0
+Membership: code-editor:@codemirror/streamparser
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/@codemirror/streamparser/package.json SHA256 f16c27dba359affc7be51edf2e94b4afce4f9e83bb34541d5cc4dbb4e2638f7d
+Notice: code-editor-lock:node_modules/@codemirror/streamparser/LICENSE SHA256 05c6130cda97e7600ca91427a41e8a065efcf82365fc0293e7de80faec494c07
+
+==============================================================================
+@codemirror/view 6.43.15
+Membership: code-editor:@codemirror/view
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/@codemirror/view/package.json SHA256 25ffcd6d7ca21bea40f672586e3bd81d026413a99f7828d537ddb51741afe94a
+Notice: code-editor-lock:node_modules/@codemirror/view/LICENSE SHA256 05c6130cda97e7600ca91427a41e8a065efcf82365fc0293e7de80faec494c07
+
+==============================================================================
+@lezer/common 1.5.7
+Membership: code-editor:@lezer/common
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/@lezer/common/package.json SHA256 626fb51cb99c8ae1b65094b29328d74e3f6c9102941fec0529f7ce07264e7f08
+Notice: code-editor-lock:node_modules/@lezer/common/LICENSE SHA256 568902fb66eaf1f11750e966b33fd7b5d7c618e65af09f35ef843635bcf5f1ba
+
+==============================================================================
+@lezer/highlight 1.2.5
+Membership: code-editor:@lezer/highlight
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/@lezer/highlight/package.json SHA256 e50eb1fc5c2831ab58274ce2ea6cac989a0c80cc84f9fbabcb4100eee4327710
+Notice: code-editor-lock:node_modules/@lezer/highlight/LICENSE SHA256 568902fb66eaf1f11750e966b33fd7b5d7c618e65af09f35ef843635bcf5f1ba
+
+==============================================================================
+@lezer/javascript 1.5.8
+Membership: code-editor:@lezer/javascript
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/@lezer/javascript/package.json SHA256 77dbd228657f85a9b0ed4118e4209e6a67bdba6a84c1181cd4ddadc13a9fde23
+Notice: code-editor-lock:node_modules/@lezer/javascript/LICENSE SHA256 568902fb66eaf1f11750e966b33fd7b5d7c618e65af09f35ef843635bcf5f1ba
+
+==============================================================================
+@lezer/lr 1.4.14
+Membership: code-editor:@lezer/lr
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/@lezer/lr/package.json SHA256 25297f72939ef0f14b863ee648f092b3f9b60ea6a803c2c6373765955dcaf943
+Notice: code-editor-lock:node_modules/@lezer/lr/LICENSE SHA256 568902fb66eaf1f11750e966b33fd7b5d7c618e65af09f35ef843635bcf5f1ba
+
+==============================================================================
+@marijn/find-cluster-break 1.0.4
+Membership: code-editor:@marijn/find-cluster-break
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/@marijn/find-cluster-break/package.json SHA256 5ee922ec8f5586c2104e070ad9b60c1c18f32bfc3dad48634f93d3bbbdcd182b
+Notice: code-editor-lock:node_modules/@marijn/find-cluster-break/LICENSE SHA256 9360b00fdd091f05c783b568bdd46c679c41b72415599252de98949462ea1acb
+
+==============================================================================
+crelt 1.0.7
+Membership: code-editor:crelt
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/crelt/package.json SHA256 9e85a4699c12ad932528bc2321986e8f991c1f9b074551a04e3814d72c1cc44a
+Notice: code-editor-lock:node_modules/crelt/LICENSE SHA256 23852ebf6aef7fadffc92514b3c5df163a8651f2c3ed0dbb494cb49d93bd5de5
+
+==============================================================================
+style-mod 4.1.5
+Membership: code-editor:style-mod
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/style-mod/package.json SHA256 a24bf21e3447649f2d2d1303cbc6ce65f1a661a3a82fef9bc2bc9d575a7690a9
+Notice: code-editor-lock:node_modules/style-mod/LICENSE SHA256 cb4474e26547397169061d3586c00022cda5330a1b64fa13e872319f3b63aff1
+
+==============================================================================
+w3c-keyname 2.2.8
+Membership: code-editor:w3c-keyname
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: code-editor-lock:node_modules/w3c-keyname/package.json SHA256 0396c646f74d52c1b0851074ecdb5cabf540af595ceb5e5a5136df2bf3c2f83b
+Notice: code-editor-lock:node_modules/w3c-keyname/LICENSE SHA256 869c30f368eb08735e779027b9f4bc9fea2f39624351856aebe42741f0bc0884
+
+==============================================================================
 @dagrejs/dagre 3.1.0
 Membership: documents:node_modules/@dagrejs/dagre
 Scope: bundled
@@ -3744,6 +3888,32 @@ Felix Geisendörfer (felix@debuggable.com)
  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  THE SOFTWARE.
+
+
+==============================================================================
+NOTICE TEXT SHA256 05c6130cda97e7600ca91427a41e8a065efcf82365fc0293e7de80faec494c07
+
+MIT License
+
+Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 
 ==============================================================================
@@ -106544,6 +106714,30 @@ THE SOFTWARE.
 
 
 ==============================================================================
+NOTICE TEXT SHA256 23852ebf6aef7fadffc92514b3c5df163a8651f2c3ed0dbb494cb49d93bd5de5
+
+Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+==============================================================================
 NOTICE TEXT SHA256 23d466b1b134b415b66fa50c6526b4cf3e7b9258554da88d3abb371721e7ce68
 
 (The MIT License)
@@ -117602,6 +117796,32 @@ copy of the Program in return for a fee.
 
 
 ==============================================================================
+NOTICE TEXT SHA256 568902fb66eaf1f11750e966b33fd7b5d7c618e65af09f35ef843635bcf5f1ba
+
+MIT License
+
+Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+==============================================================================
 NOTICE TEXT SHA256 5ab4f2a26b9f497f8fcd1107941ee79d8f0f54a46f73d16144940a6774191e1c
 
 # HACCU Desktop — licences and corresponding source
@@ -124346,6 +124566,30 @@ SOFTWARE.
 
 
 ==============================================================================
+NOTICE TEXT SHA256 869c30f368eb08735e779027b9f4bc9fea2f39624351856aebe42741f0bc0884
+
+Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+==============================================================================
 NOTICE TEXT SHA256 87092fe7ffd1e92eba5d1dd39b73a73fdb4fdd4df3474beacc3d9f6b08ece82c
 
 The MIT License (MIT)
@@ -124959,6 +125203,32 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+==============================================================================
+NOTICE TEXT SHA256 9360b00fdd091f05c783b568bdd46c679c41b72415599252de98949462ea1acb
+
+MIT License
+
+Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 
 ==============================================================================
@@ -131509,6 +131779,30 @@ Copyright (c) 2023, and above Paolo Insogna, NearForm and other contributors
 Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
 
 THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+
+==============================================================================
+NOTICE TEXT SHA256 cb4474e26547397169061d3586c00022cda5330a1b64fa13e872319f3b63aff1
+
+Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 
 ==============================================================================

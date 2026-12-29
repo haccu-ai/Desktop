@@ -1,5 +1,5 @@
 export const ATTACHMENT_FORMATS = new Map(Object.entries({
-  ".txt": "text/plain", ".md": "text/markdown", ".markdown": "text/markdown", ".json": "application/json", ".jsonl": "application/x-ndjson", ".csv": "text/csv", ".tsv": "text/tab-separated-values",
+  ".txt": "text/plain", ".text": "text/plain", ".md": "text/markdown", ".markdown": "text/markdown", ".json": "application/json", ".jsonl": "application/x-ndjson", ".csv": "text/csv", ".tsv": "text/tab-separated-values",
   ".html": "text/html", ".htm": "text/html", ".xml": "application/xml", ".yaml": "application/yaml", ".yml": "application/yaml", ".toml": "application/toml", ".ini": "text/plain", ".cfg": "text/plain",
   ".js": "text/javascript", ".mjs": "text/javascript", ".cjs": "text/javascript", ".ts": "text/plain", ".tsx": "text/plain", ".jsx": "text/plain", ".py": "text/x-python", ".sh": "text/x-shellscript",
   ".ps1": "text/plain", ".css": "text/css", ".scss": "text/plain", ".sql": "text/plain", ".svg": "image/svg+xml", ".mmd": "text/plain", ".mermaid": "text/plain",

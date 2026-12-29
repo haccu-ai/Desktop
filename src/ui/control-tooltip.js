@@ -14,3 +14,14 @@ export function hideInlineDescription(description) {
 export function markItemTooltip(row) {
   row.dataset.localUiItemTooltip = "true";
 }
+
+export function markInfoHeading(heading, description) {
+  heading.tabIndex = 0;
+  heading.dataset.localUiFloatingItem = description;
+  heading.dataset.localUiSettingsTooltip = "true";
+  heading.setAttribute("aria-description", description);
+  const info = document.createElement("span");
+  info.className = "mira-tooltip__info";
+  info.setAttribute("aria-hidden", "true");
+  heading.append(info);
+}

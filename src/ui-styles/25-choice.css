@@ -348,3 +348,11 @@
   background:currentColor;
   transform:none;
 }
+
+.mira-choice-row.mira-choice-row--small {
+  font-size:var(--mira-type-size-secondary);
+}
+.mira-choice-row--small > input {
+  width:var(--mira-type-size-secondary);
+  height:var(--mira-type-size-secondary);
+}

@@ -154,7 +154,7 @@
   --mira-ellipsis-line-height:var(--mira-leading-control-row);
   position:relative;
   display:grid;
-  grid-template-columns:minmax(0,1fr) 28px;
+  grid-template-columns:minmax(0,1fr) var(--mira-title-action-size);
   align-items:center;
 }
 .mira-nav-section__items {
@@ -182,7 +182,7 @@
   line-height:var(--mira-leading-compact);
 }
 .mira-nav-row:where(:not(.mira-nav-row--link)) {
-  grid-template-columns:minmax(0,1fr) 23px;
+  grid-template-columns:minmax(0,1fr) var(--mira-title-action-size);
 }
 .mira-nav-row:where(:not(.mira-nav-row--flush,.mira-nav-row--primary)) {
   padding-left:var(--mira-sidebar-suboption-padding);
@@ -240,6 +240,11 @@
 }
 .mira-list--recent>.mira-nav-row {
   margin-bottom:1px;
+}
+.mira-nav-section.mira-nav-section--divided {
+  border-top:1px solid var(--mira-pane-rule-color);
+  margin-top:16px;
+  padding-top:16px;
 }
 .mira-nav-section--spaced {
   flex:none;
@@ -334,6 +339,11 @@
   box-sizing:border-box;
 }
 @media(max-width:767px) {
+  .mira-nav-collections__host {
+    left:0;
+    margin:0;
+    transition:none;
+  }
   .mira-nav-collections__host[data-local-ui-expanded="false"] {
     width:48px;
     min-width:48px;
@@ -342,14 +352,14 @@
   }
 }
 
+.mira-nav-collections__host[data-local-ui-expanded="true"] {
+  --mira-nav-expanded-size:min(var(--mira-nav-width,var(--mira-nav-default-width)),50vw);
+  width:var(--mira-nav-expanded-size);
+  min-width:var(--mira-nav-expanded-size);
+  max-width:var(--mira-nav-expanded-size);
+  flex-basis:var(--mira-nav-expanded-size);
+}
 @media(min-width:768px) {
-  .mira-nav-collections__host[data-local-ui-expanded="true"] {
-    --mira-nav-expanded-size:min(var(--mira-nav-width,288px),50vw);
-    width:var(--mira-nav-expanded-size);
-    min-width:var(--mira-nav-expanded-size);
-    max-width:var(--mira-nav-expanded-size);
-    flex-basis:var(--mira-nav-expanded-size);
-  }
   .mira-nav-collections__host[data-resizing] {
     transition:none;
   }
@@ -377,3 +387,5 @@
 .mira-page--chat .mira-nav-section--inset:not(.mira-nav-section--footer) {
   margin-bottom:var(--mira-sidebar-footer-height,0px);
 }
+
+.mira-nav-row.mira-nav-row--tree {gap:var(--mira-gap-menu-stack)}

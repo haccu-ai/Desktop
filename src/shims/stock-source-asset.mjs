@@ -66,7 +66,11 @@ const counts = new Map([
   ["mira-stock-source-bridge-v14", 30], ["mira-stock-source-bridge-v15", 36], ["mira-stock-source-bridge-v16", 39],
   ["mira-stock-source-bridge-v17", 41], ["mira-stock-source-bridge-v18", 43], ["mira-stock-source-bridge-v19", 45],
   ["mira-stock-source-bridge-v20", 46], ["mira-stock-source-bridge-v21", 47], ["mira-stock-source-bridge-v22", 48],
-  ["mira-stock-source-bridge-v23", 49], ["mira-stock-source-bridge-v24", 53], ["mira-stock-source-bridge-v25", 62]
+  ["mira-stock-source-bridge-v23", 49], ["mira-stock-source-bridge-v24", 53], ["mira-stock-source-bridge-v25", 62],
+  ["mira-stock-source-bridge-v26", 71], ["mira-stock-source-bridge-v27", 72],
+  // v28: memoize stock last-child traversal only within each sibling map build.
+  // Preserve root-to-leaf order for tied timestamps in the stock stable sort.
+  ["mira-stock-source-bridge-v28", 74]
 ]);
 export function bridgeReplacementCount(schema) {
   return counts.get(schema);

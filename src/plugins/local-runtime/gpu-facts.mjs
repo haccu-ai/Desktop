@@ -36,9 +36,17 @@ export async function readCycleADevices({ runFacts, signal } = {}) {
     return [Object.freeze({ ...d, id: (isMetal(d) ? "metal:" : "vk:") + createHash("sha256").update(d.description).digest("hex") })];
   });
   if (new Set(filtered.map(d => d.id)).size !== filtered.length) throw new Error("PHASE3_CYCLE_A_GPU_VENDOR_INVALID");
-  return Object.freeze(filtered);
+  // #800: one family for the chooser, fit, restore and launch. llama.cpp
+  // exposes all adapters; splitting CUDA and Iris made prefill 24x slower.
+  if (cuda.length) return Object.freeze(cuda);
+  const families = [isAmd, isIntel];
+  const family = families.find(matches => filtered.some(d => matches(d) && !sharesHostMemory(d)))
+    ?? families.find(matches => filtered.some(matches));
+  return Object.freeze(family ? filtered.filter(family) : filtered);
 }
 
+const isAmd = d => isVulkan(d) && /\b(?:AMD|Radeon|ATI|Advanced Micro Devices)\b/i.test(d.description);
+const isIntel = d => isVulkan(d) && /\bIntel\b/i.test(d.description);
 const isVulkan = device => /^Vulkan\d+$/.test(device.name);
 const direct3D = /^Microsoft Direct3D12 \((.*)\)$/;
 // #766: llama auto disables mmap on integrated Vulkan. Reading a Windows

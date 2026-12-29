@@ -111,8 +111,11 @@ export function createOAuthLogin({ providers, openVendorUrl, restoreFocus }) {
       // Do not let a late Cancel change the result after provider commit.
       const settled = op.invalid ? "failed" : op.signal.aborted ? "cancelled" : status;
       clearTimeout(timer); op.prompt?.reject(conflict());
+      // Tell the native callback lease the verified outcome before aborting
+      // the launcher. A cancel, timeout or replacement is never a success.
+      const released = op.releaseBrowser?.(settled === "complete");
       op.handoff.abort();
-      if (op.releaseBrowser) await op.releaseBrowser();
+      if (released) await released;
       op.status = settled;
       // A settled attempt hands control back to the app, regardless of the
       // browser launcher. Cancellation ends login, not the desktop handoff.
@@ -120,7 +123,7 @@ export function createOAuthLogin({ providers, openVendorUrl, restoreFocus }) {
         op.focus = new AbortController();
         const signal = AbortSignal.any([operations.signal, op.focus.signal]);
         const reclaim = () => {
-          if (current === op && !signal.aborted) return restoreFocus(signal);
+          if (current === op && !signal.aborted) return restoreFocus(signal, { loginId: op.loginId, complete: settled === "complete" });
         };
         const first = operations.track(Promise.resolve().then(reclaim).catch(() => {}));
         // A launcher still pending at completion can raise its window after
@@ -171,7 +174,8 @@ export function createOAuthLogin({ providers, openVendorUrl, restoreFocus }) {
       const task = Promise.resolve().then(async () => {
         operations.assertCurrent(); op.signal.throwIfAborted();
         op.browserSignal.throwIfAborted();
-        await openVendorUrl(url, { signal: op.browserSignal, onRetire: release => {op.releaseBrowser = release;} });
+        op.loginId = op.id;
+        await openVendorUrl(url, { loginId: op.loginId, signal: op.browserSignal, onRetire: release => {op.releaseBrowser = release;} });
         operations.assertCurrent(); op.signal.throwIfAborted(); return Object.freeze({ opened: true });
       });
       const tracked = task.finally(() => { if (op.opening === tracked) op.opening = null; });

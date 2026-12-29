@@ -1,3 +1,5 @@
+import { contextExtensionArgs, scalingBlock } from "./context-extension.mjs";
+import { needsMappedWeights } from "./gpu-facts.mjs";
 import { projectorTarget } from "./projector-fit.mjs";
 import { createHash } from "node:crypto";
 
@@ -6,7 +8,14 @@ const UINT32_MAX = 0xffffffff;
 const invalid = (code = "PHASE3_CYCLE_B_FIT_OUTPUT_INVALID") => { throw new Error(code); };
 const integer = (value, minimum = 0) => Number.isSafeInteger(value) && value >= minimum;
 
-export const CP_BASIS_ARGS = Object.freeze(["--parallel", "1", "--batch-size", "2048", "--ubatch-size", "512", "--flash-attn", "auto", "--split-mode", "layer", "--main-gpu", "0"]);
+const nativeBasis = microbatch => Object.freeze(["--parallel", "1", "--batch-size", "2048", "--ubatch-size", microbatch, "--flash-attn", "auto", "--split-mode", "layer", "--main-gpu", "0"]);
+
+export const CP_BASIS_ARGS = nativeBasis("512");
+// Large prompt batches can stall the D3D12 bridge. Keep the context and
+// placement under llama.cpp control; only change its physical batch size.
+const bridgeBasis = nativeBasis("128");
+export const cpBasisArgs = (devices, ids) =>
+  devices.some(device => ids.includes(device.id) && needsMappedWeights(device)) ? bridgeBasis : CP_BASIS_ARGS;
 
 function coreEnd(fitArgs) {
   if (!Array.isArray(fitArgs) || fitArgs[0] !== "--ctx-size" || !/^[1-9][0-9]*$/.test(fitArgs[1] || "") || fitArgs[2] !== "--n-gpu-layers" || !/^(?:-1|0|[1-9][0-9]*)$/.test(fitArgs[3] || "")) invalid("PHASE3_CYCLE_B_SELECTION_INVALID");
@@ -19,10 +28,25 @@ function coreEnd(fitArgs) {
 }
 
 export function parseStoredBasis(fitArgs) {
-  const index = coreEnd(fitArgs);
+  let index = coreEnd(fitArgs);
   if (index === fitArgs.length) return "LEGACY";
-  if (fitArgs.length === index + CP_BASIS_ARGS.length && CP_BASIS_ARGS.every((value, offset) => fitArgs[index + offset] === value)) return "CP";
+  const scaling = fitArgs[index] === "--rope-scaling" ? scalingBlock(Number(fitArgs[1])) : [];
+  if (!scaling.every((value, offset) => fitArgs[index + offset] === value)) invalid("PHASE3_CYCLE_B_SELECTION_INVALID");
+  index += scaling.length;
+  if ([CP_BASIS_ARGS, bridgeBasis].some(basis => fitArgs.length === index + basis.length && basis.every((value, offset) => fitArgs[index + offset] === value))) return "CP";
   invalid("PHASE3_CYCLE_B_SELECTION_INVALID");
+}
+
+// A changed physical batch can leave the vendor placement digest identical.
+// For a blocked restore only an exact upgrade to the selected bridge basis
+// may justify ordinary re-admission. Never edit or replay the old receipt.
+export function needsBasisRefit(saved, fittedArgs) {
+  if (!saved.recovery || !saved.fitArgs?.includes("--ubatch-size")) return false;
+  const basis = cpBasisArgs(saved.recovery.devices, saved.devices);
+  if (!fittedArgs) return saved.fitArgs[saved.fitArgs.indexOf("--ubatch-size") + 1] !== basis[basis.indexOf("--ubatch-size") + 1];
+  const old = saved.fitArgs.slice(-basis.length);
+  return basis === bridgeBasis && CP_BASIS_ARGS.every((arg, i) => old[i] === arg) &&
+    JSON.stringify(fittedArgs) === JSON.stringify([...saved.fitArgs.slice(0, -basis.length), ...basis]);
 }
 
 export function parseNativeFitOutput(rawStdout, { requestedContext, effectiveMinimum, selectedDeviceCount } = {}) {
@@ -52,7 +76,7 @@ export function buildNativeArguments({ facts, devices, selectedDeviceIds, budget
   if (!integer(fixed, 1) || fixed > UINT32_MAX) invalid("PHASE3_CYCLE_B_FIT_ARGUMENTS_INVALID");
   const margin = projectorTarget(projector, selected, (budgets?.ram?.totalBytes || 0) - (budgets?.host || 0));
   const target = margin === null ? [] : ["--fit-target", margin];
-  const args = ["--model", facts.canonicalFile, "--offline", "--fit", "on", "--ctx-size", String(mode === "AUTO" ? 0 : context), "--fit-ctx", String(fixed), "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--device", selected.length ? selected.map((device) => device.name).join(",") : "none", ...target, ...CP_BASIS_ARGS];
+  const args = ["--model", facts.canonicalFile, "--offline", "--fit", "on", "--ctx-size", String(mode === "AUTO" ? 0 : context), "--fit-ctx", String(fixed), "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--device", selected.length ? selected.map((device) => device.name).join(",") : "none", ...target, ...(mode === "AUTO" ? [] : contextExtensionArgs(facts, context)), ...cpBasisArgs(devices, selectedDeviceIds)];
   if (mode === "MEASURE") {
     if (!Number.isSafeInteger(fitted.gpuLayers)) invalid("PHASE3_CYCLE_B_FIT_ARGUMENTS_INVALID");
     args.push("--fit-print", "on", "--n-gpu-layers", String(fitted.gpuLayers));

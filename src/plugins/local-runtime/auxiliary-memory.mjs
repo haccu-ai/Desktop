@@ -21,3 +21,9 @@ export function availableAuxiliaryBytes(sample) {
   const host = sample.freeRamBytes - sample.hostReserveBytes - sample.topologyAllowanceBytes;
   return Math.min(host, sample.guestBudgetBytes ?? host) - sample.outstandingUpperBytes;
 }
+
+// An unmeasured encoder's provisional ceiling isn't a measured minimum.
+// Retain the existing guest-sized floor and the full independent OS reserve.
+export function encoderAllowance(ceiling, available) {
+  return Math.min(ceiling, Math.max(guestHeadroom, available));
+}

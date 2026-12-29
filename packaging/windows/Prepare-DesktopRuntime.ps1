@@ -3,6 +3,7 @@ param(
     [string]$ResultPath = "",
     [string]$ProgressPath = "",
     [switch]$CompleteSetup,
+    [switch]$WaitForSetupWindow,
     [string]$AttemptId = "",
     [string]$AttemptProduct = "",
     [string]$OfflineRoot = ""
@@ -47,6 +48,16 @@ function Get-SetupReadiness {
     }
 }
 
+# Windows PowerShell 5.1 Start-Process strips the native shell error.
+# Preserve it so an expired consent prompt is not treated as a failed update.
+function Invoke-SetupElevation([Diagnostics.ProcessStartInfo]$Info) {
+    $child = [Diagnostics.Process]::Start($Info)
+    try {
+        $child.WaitForExit()
+        return $child.ExitCode
+    } finally { $child.Dispose() }
+}
+
 function Invoke-GuardedPrepare {
 try {
     Write-DesktopCheckpoint $result $ResultPath 'preflight'
@@ -67,6 +78,15 @@ try {
     }
 
     if ($failureCode -in @("wsl_missing", "wsl_update_required", "wsl_features_disabled")) {
+        # A logon trigger is not user interaction. Keep the decision to
+        # launch runas with the visible setup window, not the hidden worker.
+        if ($WaitForSetupWindow) {
+            Write-DesktopCheckpoint $result $ResultPath 'waiting_for_setup_window'
+            [IO.File]::WriteAllText($ProgressPath, 'approvalPending')
+            if ([Console]::ReadLine() -cne 'continue') {
+                throw "windows_prerequisite_elevation_cancelled: Setup window closed before approval"
+            }
+        }
         $result.stage = "windows_prerequisite"
         Write-DesktopCheckpoint $result $ResultPath $result.stage
         New-Item -ItemType Directory -Path (Split-Path -Parent $prerequisiteResultPath) -Force | Out-Null
@@ -83,14 +103,22 @@ try {
         }
         $elevatedArguments += @("-ProgressId", $progressId)
         if ($OfflineRoot) { $elevatedArguments += @("-OfflineRoot", $OfflineRoot) }
+        $info = [Diagnostics.ProcessStartInfo]::new()
+        $info.FileName = Join-Path $PSHOME 'powershell.exe'
+        $info.UseShellExecute = $true
+        $info.Verb = 'runas'
+        $info.WindowStyle = 'Hidden'
+        $info.Arguments = ConvertTo-DesktopRuntimeArgumentString $elevatedArguments
         try {
-            $elevated = Start-Process -FilePath "powershell.exe" -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList (ConvertTo-DesktopRuntimeArgumentString $elevatedArguments)
+            $helperExit = Invoke-SetupElevation $info
         } catch {
             $nativeError = $null
             for ($inner = $_.Exception; $null -ne $inner -and $null -eq $nativeError; $inner = $inner.InnerException) {
                 if ($inner -is [System.ComponentModel.Win32Exception]) { $nativeError = $inner.NativeErrorCode }
             }
-            if ($nativeError -eq 1223) {
+            $result['elevation_error'] = $nativeError
+            $result['elevation_error_type'] = $_.Exception.GetType().FullName
+            if ($nativeError -in 1223,1460) {
                 throw "windows_prerequisite_elevation_cancelled: Administrator approval was not granted"
             }
             throw "windows_prerequisite_enable_failed: Windows could not enable WSL2"
@@ -100,14 +128,14 @@ try {
             $result.prerequisite = $null
         }
         if (!$result.prerequisite) {
-            $fallback = [ordered]@{progress_id=$progressId; exit_code=$elevated.ExitCode; detail='Windows could not enable WSL2'}
-            $fallback['status'] = switch ($elevated.ExitCode) { 0 {'pass'} 3 {'restart_required'} default {'fail'} }
+            $fallback = [ordered]@{progress_id=$progressId; exit_code=$helperExit; detail='Windows could not enable WSL2'}
+            $fallback['status'] = switch ($helperExit) { 0 {'pass'} 3 {'restart_required'} default {'fail'} }
             if ($fallback.status -ne 'fail') { $fallback.detail = $null }
-            if ($OfflineRoot) { $fallback['offline_wsl_package_pending'] = $elevated.ExitCode -ne 0 }
+            if ($OfflineRoot) { $fallback['offline_wsl_package_pending'] = $helperExit -ne 0 }
             Write-DesktopCheckpoint $fallback $prerequisiteResultPath 'prerequisite_exit' -Final
-            $result["prerequisite_exit_code"] = $elevated.ExitCode
+            $result["prerequisite_exit_code"] = $helperExit
         }
-        if ($elevated.ExitCode -eq 3) {
+        if ($helperExit -eq 3) {
             $result.status = "restart_required"
             $result.failure_code = "wsl_reboot_required"
             $result.detail = "Restart Windows to finish enabling WSL2"
@@ -115,11 +143,11 @@ try {
             exit 3
         }
         $onlineUpdate = !$OfflineRoot -and $failureCode -eq 'wsl_update_required'
-        if ($elevated.ExitCode -eq 0 -or $onlineUpdate) {
+        if ($helperExit -eq 0 -or $onlineUpdate) {
             Write-DesktopCheckpoint $result $ResultPath 'verify_prerequisite'
             $preflight = Get-SetupReadiness
         }
-        if ($elevated.ExitCode -ne 0 -and (!$onlineUpdate -or ($preflight.classification.status -ne 'pass' -and $preflight.classification.failure_code -ne 'wsl_reboot_required'))) {
+        if ($helperExit -ne 0 -and (!$onlineUpdate -or ($preflight.classification.status -ne 'pass' -and $preflight.classification.failure_code -ne 'wsl_reboot_required'))) {
             $detail = if ($null -ne $result.prerequisite) { $result.prerequisite.detail -as [string] } else { "Windows could not enable WSL2" }
             throw "windows_prerequisite_enable_failed: $($detail -replace '^windows_prerequisite_enable_failed: ', '')"
         }

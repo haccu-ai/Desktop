@@ -1,3 +1,5 @@
+import {handlePackages} from "./pi-packages-http.mjs";
+import {handleCodeSeam,handleEditor,handleReview} from "./codeseam-http.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -8,6 +10,7 @@ import { handleHostShieldHttp } from "./host-shield-http.mjs";
 import { createProjectsHttp } from "./projects-http.mjs";
 import { createChatImportHttp } from "./chat-import-http.mjs";
 import { handleRoleHttp } from "./role-http.mjs";
+import { handleConnections,serverPage } from "./mcp-connections-http.mjs";
 import { createToolHttp } from "./tool-http.mjs";
 import { createConversationHttp } from "./conversation-http.mjs";
 import { handleAppShellHttp } from "./app-shell-http.mjs";
@@ -146,7 +149,7 @@ export class UiHost {
     } catch {
       this.legal = null;
     }
-    this.tool = createToolHttp({ conversation: conversation.http, mcpSdk: this.mcpSdk, assertIncarnation: this.composition.assertIncarnation, retirementSignal: this.retirementSignal, guard });
+    this.tool = createToolHttp({ connections:this.composition.services.toolConnections, conversation: conversation.http, mcpSdk: this.mcpSdk, assertIncarnation: this.composition.assertIncarnation, retirementSignal: this.retirementSignal, guard });
     this.conversation = createConversationHttp({ conversation: conversation.http, continuity: this.composition.continuity, hostShield: this.composition.services.hostShield, actions: uiActions, assertIncarnation: this.composition.assertIncarnation, retirementSignal: this.retirementSignal, guard });
     this.localModels = createLocalModelHttp({ host: this, guard, send });
     this.proxies = new Set(); this.server = createServer(async (req, res) => {
@@ -171,6 +174,18 @@ export class UiHost {
         if (await handleProviderHttp(req, res, { providers: this.composition.services.providerProfiles, port: this.port })) return;
         if (await handleHostShieldHttp(req, res, { hostShield: this.composition.services.hostShield, actions: uiActions, port: this.port })) return;
         if (await this.projects.handle(req, res)) return;
+        if (url.pathname === "/_runtime/pi-packages") return await handlePackages(req,res,{
+          catalog:this.composition.services.piPackages, port:this.port, send, url, assertCurrent:this.composition.assertIncarnation
+        });
+        if (url.pathname === "/_runtime/mcp-connections") return await handleConnections(req,res,{
+          catalog:this.composition.services.mcpConnections, port:this.port, send, url, assertCurrent:this.composition.assertIncarnation
+        });
+        if (["/_runtime/codeseam","/_runtime/codeseam/editor","/_runtime/codeseam/review"].includes(url.pathname)) {
+          const handle=url.pathname.endsWith("/editor")?handleEditor:url.pathname.endsWith("/review")?handleReview:handleCodeSeam;
+          return await handle(req,res,{
+            catalog:this.composition.services.codeSeam, workspaceUi:this.composition.services.workspaceUi, uiActions, hostShield:this.composition.services.hostShield, port:this.port, send, url, assertCurrent:this.composition.assertIncarnation
+          });
+        }
         if (this.chatImport && await this.chatImport.handle(req, res)) return;
         if (await handleRoleHttp(req, res, { roles: this.composition.services.mirabile, contextPolicy: delegates.contextPolicy, reasoning: delegates.reasoning, port: this.port, page: { incarnationId: this.incarnationId, uiRevision: this.revision } })) return;
         if (await this.tool.handle(req, res, url)) return;
@@ -181,7 +196,11 @@ export class UiHost {
         if (url.pathname.startsWith("/_runtime/")) return send(res, 404, "not found");
         if (!read) return send(res, 405, "method not allowed");
         const local=(body,type,tag,extra={})=>{const headers={"content-type":type,"cache-control":"no-cache",etag:tag,...extra};const match=(req.headers["if-none-match"]||"").split(",").some((v)=>v.trim()==="*"||v.trim().replace(/^W\//,"")===tag);if(match){res.writeHead(304,headers);return res.end();}res.writeHead(200,headers);res.end(req.method==="HEAD"?"":body);};
-        if (url.pathname === "/" || url.pathname === "/index.html") return local(this.root,"text/html; charset=utf-8",`"mira-${this.revision}-${this.incarnationId}"`,{...this.rootHeaders,"cache-control":"no-store"});
+        if (url.pathname === "/" || url.pathname === "/index.html") {
+          const page=await serverPage(this.root,this.composition.services.toolConnections);
+          const suffix=page.revision?"-"+page.revision:"";
+          return local(page.root,"text/html; charset=utf-8",`"mira-${this.revision}-${this.incarnationId}${suffix}"`,{...this.rootHeaders,"cache-control":"no-store"});
+        }
         if (url.pathname === "/sw.js") return local(this.sw,"application/javascript",`"mira-sw-${this.revision}"`);
         const icon = this.preparedAssets.windowIcons.get(url.pathname);
         if (icon) return local(icon[0],icon[1],`"mira-icon-${this.revision}-${url.pathname.slice(1)}"`);

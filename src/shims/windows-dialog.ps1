@@ -3,6 +3,12 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $miraDialog = $null
+# File, folder, model, import and save dialogs use the same native owner.
+# Windows owns the modal ordering; never make a picker globally topmost.
+function Show-MiraPicker($dialog) {
+    $owner = Get-MiraWindowOwner
+    return $dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK
+}
 # Unsupported user selections are cancellations, not failures of the native bridge.
 function Test-MiraInputPath([string]$item) {
     return ($item.Length -le 4096 -and $item -match '^[A-Za-z]:[\\/]')
@@ -21,7 +27,7 @@ try {
         $miraDialog.Filter = 'All files (*.*)|*.*'
         $miraDialog.CheckFileExists = $true
         $miraDialog.Multiselect = $miraRequest.kind -ceq 'open-files'
-        $miraSelected = $miraDialog.ShowDialog((Get-MiraWindowOwner)) -eq [System.Windows.Forms.DialogResult]::OK
+        $miraSelected = Show-MiraPicker $miraDialog
         $miraPaths = @()
         if ($miraSelected) {
             $miraPaths = @($miraDialog.FileNames)
@@ -66,7 +72,7 @@ try {
         $miraDialog.AddExtension = $true
         $miraDialog.OverwritePrompt = $true
     }
-    $miraSelected = $miraDialog.ShowDialog((Get-MiraWindowOwner)) -eq [System.Windows.Forms.DialogResult]::OK
+    $miraSelected = Show-MiraPicker $miraDialog
     $miraPath = $null
     if ($miraSelected) {
         if ($miraRequest.kind -ceq 'directory') { $miraPath = $miraDialog.SelectedPath }

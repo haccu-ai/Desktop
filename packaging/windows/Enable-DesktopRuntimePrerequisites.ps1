@@ -85,18 +85,18 @@ try {
         }
     } elseif ($RequestedFailureCode -eq "wsl_update_required") {
         Publish-PrerequisiteStage updateWsl
-        $update = Invoke-DesktopRuntimeWslCommand -Arguments @("--update", "--web-download")
+        $update = Invoke-DesktopRuntimeWslCommand -ProgressId $ProgressId -Arguments @("--update", "--web-download")
         # Microsoft's default updater is independent of --web-download. Never retry a
         # cancellation, reboot, or offline install. Only the final outcome gates setup.
         $output = ((@($update.stdout) + @($update.stderr)) -join ' ').Replace([string][char]0, '')
         if ($update.exit_code -eq 1 -and $output -notmatch '0x800704c7|cancel(l)?ed|reboot|restart') {
             $result.commands += [ordered]@{ command=$update.command; exit_code=$update.exit_code; detail=(Get-WslFailureDetail $update) }
-            $update = Invoke-DesktopRuntimeWslCommand -Arguments @("--update")
+            $update = Invoke-DesktopRuntimeWslCommand -ProgressId $ProgressId -Arguments @("--update")
         }
         $commands += ,$update
     } elseif ($RequestedFailureCode -ne "wsl_features_disabled" -and $null -ne (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
         Publish-PrerequisiteStage installWsl
-        $commands += ,(Invoke-DesktopRuntimeWslCommand -Arguments @("--install", "--no-distribution", "--web-download"))
+        $commands += ,(Invoke-DesktopRuntimeWslCommand -ProgressId $ProgressId -Arguments @("--install", "--no-distribution", "--web-download"))
     } else {
         Publish-PrerequisiteStage enableWsl
         $commands += ,(Invoke-DesktopRuntimeNativeCommand -FilePath "dism.exe" -Arguments @("/online", "/enable-feature", "/featurename:Microsoft-Windows-Subsystem-Linux", "/all", "/norestart"))

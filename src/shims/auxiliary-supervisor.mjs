@@ -1,3 +1,5 @@
+import {canonicalPiRoot} from "./pi-payload-loader.mjs";
+import {fileURLToPath} from "node:url";
 import { canonicalVendorLaunchContext } from "./vendor-environment.mjs";
 import { listeningAnnouncement } from "./llama-listening-port.mjs";
 import { spawn } from "node:child_process";
@@ -194,56 +196,7 @@ export function createAuxiliarySupervisorAdapter({
       Object.entries(context.env).filter(([key]) => !/^LLAMA_/i.test(key)),
     );
     Object.assign(cleanEnv, env);
-    const args = [
-      "--auxiliary",
-      "--owner-pid",
-      String(process.pid),
-      "--containment-marker",
-      marker.path,
-      "--containment-root",
-      marker.identity.root,
-      "--containment-nonce",
-      marker.identity.nonce,
-      "--",
-      executable,
-      ...argv,
-    ];
-    const child = spawn(supervisorExecutable, args, {
-      cwd: dirname(executable),
-      env: cleanEnv,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    const closed = onceClose(child),
-      parsed = parseProtocol(child),
-      stderr = child.stderr;
-    stderrStates.set(stderr, { port: observeStderrFromSpawn(stderr), handshake: parsed.handshake, supervisorPid: child.pid });
-    child.stdin.on("error", () => {});
-    let stop = false;
-    const sendStop = () => {
-      if (stop) return;
-      stop = true;
-      try {
-        child.stdin.write("STOP\n");
-        child.stdin.end();
-      } catch {}
-    };
-    let payloadPid;
-    parsed.handshake.then(
-      (value) => {
-        payloadPid = value.payloadPid;
-      },
-      () => {},
-    );
-    return Object.freeze({
-      handle: Object.freeze({}),
-      protocol: parsed.receipt,
-      stderr,
-      get payloadPid() {
-        return payloadPid;
-      },
-      sendStop,
-      waitClose: () => closed,
-    });
+    return launchContained(supervisorExecutable,marker,executable,argv,cleanEnv);
   }
   async function observeListeningPort(record, { timeoutMs }) {
     if (!record?.stderr || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1)
@@ -296,5 +249,69 @@ export function createAuxiliarySupervisorAdapter({
     observeListeningPort,
     readOwnedMemory,
     markerOps,
+  });
+}
+
+
+// Same native subreaper, marker and physical settlement protocol, but the
+// package host has a fixed application entry and no vendor credentials.
+export function startPackageHost({supervisorExecutable,marker,root}) {
+  return launchContained(supervisorExecutable,marker,process.execPath,
+    [fileURLToPath(new URL("../runtime/pi-package-host.mjs",import.meta.url)),root,canonicalPiRoot()],
+    {HOME:root,TMPDIR:root,PATH:"/usr/local/bin:/usr/bin:/bin",XDG_CACHE_HOME:root+"/cache",
+     PI_OFFLINE:"1",PI_SKIP_VERSION_CHECK:"1",PI_TELEMETRY:"0",PI_CODING_AGENT_DIR:root+"/agent",
+     GIT_CONFIG_GLOBAL:"/dev/null",GIT_CONFIG_NOSYSTEM:"1"},root);
+}
+
+function launchContained(supervisorExecutable,marker,executable,argv,cleanEnv,cwd=dirname(executable)) {
+  const args = [
+    "--auxiliary",
+    "--owner-pid",
+    String(process.pid),
+    "--containment-marker",
+    marker.path,
+    "--containment-root",
+    marker.identity.root,
+    "--containment-nonce",
+    marker.identity.nonce,
+    "--",
+    executable,
+    ...argv,
+  ];
+  const child = spawn(supervisorExecutable, args, {
+    cwd,
+    env: cleanEnv,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  const closed = onceClose(child),
+    parsed = parseProtocol(child),
+    stderr = child.stderr;
+  stderrStates.set(stderr, { port: observeStderrFromSpawn(stderr), handshake: parsed.handshake, supervisorPid: child.pid });
+  child.stdin.on("error", () => {});
+  let stop = false;
+  const sendStop = () => {
+    if (stop) return;
+    stop = true;
+    try {
+      child.stdin.write("STOP\n");
+      child.stdin.end();
+    } catch {}
+  };
+  let payloadPid;
+  parsed.handshake.then(
+    (value) => {
+      payloadPid = value.payloadPid;
+    },
+    () => {},
+  );
+  return Object.freeze({
+    handle: Object.freeze({}),
+    protocol: parsed.receipt,
+    stderr,
+    get payloadPid() {
+      return payloadPid;
+    },
+    sendStop,
+    waitClose: () => closed,
   });
 }

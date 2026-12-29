@@ -12,6 +12,7 @@
 .mira-status--warning { color:var(--mira-color-provider-warning-text); }
 .mira-status--success { color:CanvasText; }
 .mira-status--collapse:empty { display:none; }
+.mira-status--inline { min-height:auto; }
 
 .mira-status--working[hidden] { display:none; }
 .mira-status--working {

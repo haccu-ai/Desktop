@@ -97,6 +97,7 @@ export function createShell({ googleSignin, api, ui, uiHtml, productName, produc
   };
   const createManagementCoordinator = ({ pages, aboutPage, sections, getHistory, cancelReport, projectDialog, personaManageDialog, personaForm, knowledgeDialog, knowledgeForm, projectCreateForm, currentProjectId }) => {
     const pageIdentity = page => {
+      if (page.dataset.seamKind) return {kind:page.dataset.seamKind,id:page.dataset.seamId};
       if (page === personaManageDialog) return { id: personaForm.elements.id.value };
       if (page === knowledgeDialog) return { id: knowledgeForm.elements.id.value, kind: knowledgeForm.elements.kind.value };
       if (page === projectDialog) return { id: projectCreateForm.hidden ? currentProjectId() : "" };

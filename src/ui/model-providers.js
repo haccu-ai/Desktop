@@ -181,7 +181,7 @@ async function runChatGptLogin(status, actions, actionColumn, selectedMethod, li
           await onConnected(providerId).catch(error => console.warn("Could not refresh subscription models", error));
         }
         await refreshModelProviders();
-        if (!cancelRequested && operation.status === "failed" && !operation.revocationPending) await showAppMessage(ui("modelProviders.loginFailed"));
+        if (!superseded() && !cancelRequested && operation.status === "failed" && !operation.revocationPending) await showAppMessage(ui("modelProviders.loginFailed"));
         return;
       }
       const device = operation.events.findLast?.((event) => event.type === "device_code");
@@ -219,23 +219,9 @@ async function runChatGptLogin(status, actions, actionColumn, selectedMethod, li
           methodSubmitted = true;
           continue;
         }
-        if (providerId === "openai-codex" && browserMode && operation.prompt.type === "manual_code") {
-          if (!authUrl) showBrowserWaiting();
-          continue;
-        }
-        const choices = createRightPaneElement("inline-form", { tag: "span" });
-        const respond = async (value) => {
-          await loginApi(`${loginPath}/${encodeURIComponent(started.id)}/respond`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ value }) });
-          choices.remove();
-        };
-        if (operation.prompt.options?.length) {
-          for (const option of operation.prompt.options) choices.append(providerAction(option.label, () => respond(option.id)));
-        } else {
-          const value = scalarField(providerId === "openai-chatgpt" ? ui("modelProviders.pasteCallback") : operation.prompt.message || "", operation.prompt.type === "secret" ? "password" : "text");
-          choices.append(value, providerAction(ui("common.continue"), () => respond(value.value)));
-          queueMicrotask(() => value.focus());
-        }
-        actions.replaceChildren(choices, providerActionColumn(cancel));
+        // Pi offers manual_code concurrently with its automatic callback.
+        // Leave the browser in charge; never mount or focus a redirect field.
+        if (!authUrl) showBrowserWaiting();
       }
     }
   } catch (error) {
@@ -247,7 +233,7 @@ async function runChatGptLogin(status, actions, actionColumn, selectedMethod, li
         await api(`${loginPath}/${encodeURIComponent(operationId)}`, {method:"DELETE"}).catch(() => {});
       }
       await refreshModelProviders();
-      await showAppMessage(error.message);
+      if (!superseded()) await showAppMessage(error.message);
     }
   }
   finally { cancel.remove(); }
@@ -349,7 +335,7 @@ function renderFixedProvider(provider, activeLogin = null, flow, targets = []) {
     const modelPicker = flow ? null : fixedModels.build(provider, providerDisplayName(provider), targets);
     actions.replaceChildren(...(modelPicker ? [modelPicker] : []), providerActionColumn(signOut));
     if (provider.id === "openai-chatgpt") {
-      identity.classList.add("mira-card__identity--flow");
+      identity.classList.add("mira-card__identity--line");
       status.append(providerAction(ui("roleManager.refresh"), async () => {
         try { await api("/_runtime/models/providers/openai-chatgpt/refresh", {method:"POST"}); }
         finally { await Promise.all([onModelSelectionChanged({catalogueChanged:true}), refreshModelProviders()]); }
@@ -376,7 +362,7 @@ function renderFixedProvider(provider, activeLogin = null, flow, targets = []) {
     section.replaceChildren(heading);
     if (activeLogin?.status === "running") void runChatGptLogin(status, actions, actionColumn, null, heading, provider.id, activeLogin);
   } else renderDisconnected();
-  if (provider.notice) status.prepend(ui("modelProviders." + provider.notice) + " ");
+  if (provider.notice && provider.notice !== "catalogueUnavailable") status.prepend(ui("modelProviders." + provider.notice) + " ");
   return section;
 }
 const connectMenu = (entries,label=ui("modelProviders.login")) => providerConnectMenu({label, entries, createRightPaneAction, providerActionColumn, positionRowMenu, showAppMessage});

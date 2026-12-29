@@ -27,8 +27,8 @@ export async function startEmbeddingResourceGuard({ child, reservation, observe,
     } catch (error) {
       if (joined.aborted) throw error;
       failure ||= error;
-      await onFailure(failure);
-      throw failure;
+      if (await onFailure(failure) === "idle-released") failure = null;
+      throw error;
     }
   };
 

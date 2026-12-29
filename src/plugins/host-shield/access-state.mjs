@@ -94,8 +94,16 @@ export function createAccessOwner({
     records.set(conversationId, value);
     return Object.freeze({ conversationId, ...value });
   }
+  // A bound editor may open before the first conversation capture. Register
+  // only a published grant so normal epoch revocation covers this lease too.
+  function registerEditor(conversationId) {
+    current();
+    if (typeof conversationId !== "string" || !conversationId) throw stale();
+    if (global === "full" && !records.has(conversationId))
+      records.set(conversationId, Object.freeze({mode:global,epoch:0}));
+  }
   function beginRetire() {
     retiring = true;
   }
-  return Object.freeze({ get, set, setAll, capture, beginRetire });
+  return Object.freeze({ get, set, setAll, capture, registerEditor, beginRetire });
 }

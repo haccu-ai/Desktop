@@ -3,8 +3,8 @@ import {styleActionButton} from "./control-button.js";
 import {readAnnotationStatus} from "./annotation-store.js";
 import {reportStorage} from "./report-storage.js";
 
-const labels = {project:"Search this project",portfolio:"Search this portfolio",persona:"Search this persona",library:"Search this shared source"};
-const groups = {project:"Projects", portfolio:"Portfolios", library:"Shared Sources", persona:"Personas", source:"Sources"};
+const labels = {workspace:"Search this workspace",task:"Search this task",project:"Search this project",portfolio:"Search this portfolio",persona:"Search this persona",library:"Search this shared source"};
+const groups = {workspace:"Workspaces",task:"Tasks",project:"Projects", portfolio:"Portfolios", library:"Shared Sources", persona:"Personas", source:"Sources"};
 const pageSize = 20;
 
 export function headingSearch(kind) {

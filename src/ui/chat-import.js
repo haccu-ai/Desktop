@@ -1,3 +1,4 @@
+import {restoreSeamFiling} from "./seam-membership.js";
 import { buildLineItemCard, cardActionColumn } from "./style-central.js";
 import { createChatImportStore, verifyWindow, restoreWindowSettings, undoWindowSettings } from "./chat-import-store.js";
 import { providerConnectMenu } from "./provider-connect-menu.js";
@@ -46,7 +47,7 @@ async function metadata(response, path, onProgress) {
   } finally { await reader.cancel(); }
 }
 
-function createHost(store, label) {
+function createHost(store, label, seams) {
   async function call(path, { method = "GET", body, raw, signal, token, requestId, onProgress } = {}) {
     const headers = { accept: "application/x-ndjson" };
     if (token) headers["x-mira-undo"] = token;
@@ -157,6 +158,14 @@ function createHost(store, label) {
     // The window's own settings go back unless changed since; those kept are named in the undo report.
     const settings = last.counts.settings > 0 ? (await read(`/${last.jobId}/settings`)).saved : null;
     const keptSettings = settings ? undoWindowSettings(settings).map((id) => label(`backup.${id}`)) : [];
+    // Filing cleanup cannot invalidate already completed chat removals.
+    if(seams && gone.removed.length){
+      try{
+        let state=await seams.refresh();
+        for(const conversationId of gone.removed) if(state.seams.some(s=>s.conversationId===conversationId))
+          state=await seams.change({kind:"unlink",conversationId},undefined,state.revision);
+      }catch{ /* Preserve the undo receipt even if the catalogue is unavailable. */ }
+    }
     return receipts(base, { ...gone, ...back }, rows => ({ revision: claim.revision, ...rows, keptSettings }), token);
   }
 
@@ -207,11 +216,16 @@ function createHost(store, label) {
     downloads: (job, signal) => post(`/${job}/downloads`, {}, signal),
     acquire: (job, route, body, signal, onProgress) => call(`/${job}/${route}`, { method: "POST", body, signal, onProgress }),
     guide: (job, target, signal, origin) => post(`/${job}/guide`, { target, origin }, signal),
-    async run({ job, preview, choices, states, signal, progress, placed, partial }) {
+    async run({ job, preview, destination, choices, states, signal, progress, placed, partial }) {
       signal.throwIfAborted();
       const windowRows = (preview.backup?.rows ?? []).filter(row => row.part === "browser" &&
         choices.backup?.some(choice => choice.part === "browser" && choice.id === row.id && choice.action === "overwrite"));
       verifyWindow(windowRows);
+      if(destination){
+        const current=await seams.refresh();
+        if(!current.tasks.some(t=>t.id===destination.id&&t.workspaceId===destination.workspaceId))
+          throw {text:"stale.text"};
+      }
       const selection = { previewId: preview.previewId, choices };
       const submit = body => post(`/${job}/commit`, body, signal);
       const made = await sendRecord(job, 0, "selection", { id: "selection", value: selection },
@@ -229,6 +243,7 @@ function createHost(store, label) {
         }, windowRows, signal);
         if (changed) placed({ settings: effects.imported.settings = made.progress.settings + changed });
       }
+      const filing=[];
       const written = [], held = new Set(preview.chats.filter((chat) => choices.present?.[chat.sourceId] === "unassigned").map((chat) => chat.conversationId));
       let done = 0, originalBatch = 0;
       const total = made.batches.reduce((sum, batch) => sum + batch.chats, 0);
@@ -252,6 +267,7 @@ function createHost(store, label) {
           else if (choices.mode === "newPortfolio" || choices.chats?.[item.sourceId] === "duplicate") effects.copied++;
           else effects.imported.chats++;
           written.push(id); held.add(id);
+          if(!item.replace && item.conversation.miraSeam)filing.push(item.conversation);
           done += 1; progress("report.kindChats", done, total);
         }
       }
@@ -267,6 +283,25 @@ function createHost(store, label) {
       signal.throwIfAborted();
       for (let start = 0; start < confirm.length; start += 50) await post(`/${job}/confirm`, { conversationIds: confirm.slice(start, start + 50) }, signal);
       signal.throwIfAborted();
+      if(!destination && seams && filing.length)await restoreSeamFiling(seams,filing,signal);
+      if(destination && (written.length || resumed.length)){
+        // Reconcile a lost response or stale revision without writing chats twice.
+        for(let attempt=0; ;attempt++){
+          const state=await seams.refresh();
+          const linked=new Set(state.seams.map(row=>row.conversationId));
+          const ids=[...new Set([...written,...resumed])].filter(id=>!linked.has(id));
+          if(!ids.length)break;
+          if(!state.tasks.some(t=>t.id===destination.id&&t.workspaceId===destination.workspaceId))
+            throw {text:"stale.text"};
+          try{
+            await seams.change({kind:"fileSeams",conversationIds:ids,
+              taskId:destination.id,workspaceId:destination.workspaceId},signal,state.revision);
+            break;
+          }catch(error){
+            if(attempt || signal.aborted)throw error;
+          }
+        }
+      }
       return receipts(`/${job}/done`, { written, resumed }, counts => ({ counts }));
     },
     // The browser removes what it can prove unchanged and puts back what the import replaced; the host does the rest.
@@ -289,10 +324,10 @@ export function describeLast(last, text, now = new Date()) {
   return text("page.undoDate", { App: last.appLabel, date: at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) });
 }
 
-export function createChatImport({ ui, attachSecretToggle, createAppModal, createRightPaneElement, createRightPaneField, createRightPaneAction, openMessageDialog, positionRowMenu, showAppMessage }) {
+export function createChatImport({ seams, createHouseSelect, ui, attachSecretToggle, createAppModal, createRightPaneElement, createRightPaneField, createRightPaneAction, openMessageDialog, positionRowMenu, showAppMessage }) {
   const text = (key, values) => fillText(ui(`chatImport.${key}`), values);
   const store = createChatImportStore({ indexedDB: window.indexedDB, crypto: window.crypto });
-  const host = createHost(store, (key) => text(key));
+  const host = createHost(store, (key) => text(key), seams);
   let importAction = null, undoRow = null, undoAction = null, undoMeta = null, exportAction = null, returnTo = null, pageReturn = null, pageSuccess = null;
   const backup = createBackupDialog({ metadata, ui, createAppModal, createRightPaneElement, createRightPaneField, store,
     onClosed: () => { const target = returnTo ?? exportAction; returnTo = null; if (target?.isConnected) target.focus(); } });
@@ -327,7 +362,7 @@ export function createChatImport({ ui, attachSecretToggle, createAppModal, creat
     undoRow.hidden = !last;
     if (last) { undoMeta.textContent = describeLast(last, text); undoAction.onclick = () => { void wizard.openUndo(last); }; }
   }
-  const wizard = createImportWizard({ ui, attachSecretToggle, createAppModal, createRightPaneElement, createRightPaneField, createRightPaneAction, openMessageDialog, host, store,
+  const wizard = createImportWizard({ seams, createHouseSelect, ui, attachSecretToggle, createAppModal, createRightPaneElement, createRightPaneField, createRightPaneAction, openMessageDialog, host, store,
     onFinished: ({ reload, succeeded }) => {
       const success = succeeded ? pageSuccess : null; pageSuccess = null;
       if (reload) {
@@ -388,5 +423,10 @@ export function createChatImport({ ui, attachSecretToggle, createAppModal, creat
       if (list) group.hidden = [...list.children].every((item) => item.hidden);
     }
   }
-  return Object.freeze({ mount, backup, exportPage, importPage });
+  async function openCodingImport(id, control, taskId, afterImport) {
+    const opened = await wizard.openCoding(id,taskId,afterImport);
+    if (opened) pageReturn = control;
+    return opened;
+  }
+  return Object.freeze({ mount, backup, exportPage, importPage, openCodingImport });
 }

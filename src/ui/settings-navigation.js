@@ -10,6 +10,9 @@ export function syncSettingsNavigation(host, selected, pages, open, ui, setNavig
     // Pi owns sampling and reply budgets. The raw llama.cpp controls do not reach the provider.
     const sampling = navigation.querySelector('a[href="#/settings/sampling-penalties"]');
     if (sampling && !sampling.hidden) sampling.hidden = true;
+    const transfer = navigation.querySelector('a[href="#/settings/import-export"]');
+    const label = transfer?.querySelector("span:last-child") ?? transfer?.lastChild;
+    if (label && label.textContent.trim() !== ui("navigation.importExport")) label.textContent = ui("navigation.importExport");
     const agentic = navigation.querySelector('a[href="#/settings/agentic"]');
     if (!agentic) continue;
     const managedItems = [];

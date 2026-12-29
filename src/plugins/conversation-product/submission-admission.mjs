@@ -26,7 +26,7 @@ export function createAggregate(intake) {
       intake, coordinatorId, turnId: coordinatorId, // C-R15: one shared coordinator randomUUID
       browserTurnToken: randomBytes(32).toString("base64url"), // C-R15: the browser x-turn-token
       records: [], sessionAdmissions: [], contextBindings: [],
-      projectAccess: null, targetUse: null,
+      projectAccess: null, codingScope:null, targetUse: null,
       stream: null, sse: null, dispatchPromise: null, outcomes: null, minter: null,
       signal: null, signalSource: null, accessCapture: null,
       committed: false, cancelling: false, finished: false, preparedInvalidated: false,
@@ -152,8 +152,12 @@ export async function preparePresentation(aggregate, deps) {
     // T08: capture the browser's body.tools (stock-advertised function tools;
     // absent means none advertised) after bounded schema validation and
     // before Pi session registration.
-    const inventory = await deps.toolProjection.capture?.({ tools: intake.body.tools, signal }) // R04-I: capture rejects a present non-array
+    const inventory = await deps.toolProjection.capture?.({ tools: intake.body.tools, signal, conversationId, seam:body.__mira_seam_v1, localParent:aggregate.records.some(record=>record.route.target.kind==="local"), access:aggregate.accessCapture }) // R04-I: capture rejects a present non-array
       ?? { digest: "0".repeat(64), definitions: Object.freeze([]) };
+    aggregate.codingScope=inventory.codingScope??null;
+    aggregate.localHelper=inventory.localHelper??null;
+    aggregate.helperReads=inventory.helperReads;
+    aggregate.connectionOwner=inventory.connectionOwner??null;
     // R02-F: the aggregate's current presentation-segment identity. The first
     // tool group links the intake's pre-created output row; each accepted
     // continuation advances it (prepareContinuation) before any result cell

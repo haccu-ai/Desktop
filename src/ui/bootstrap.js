@@ -226,9 +226,16 @@
       if (!triggerUser) throw browserPathError("browser_path_parent_missing");
     }
     const claimed = new Set();
+    const positions = new Map();
+    sourceIds.forEach((id,index)=>{
+      if(id===null)return;
+      const indexes=positions.get(id)??[];
+      indexes.push(index);
+      positions.set(id,indexes);
+    });
     const nodes = await Promise.all(messagePath.map(async (record) => {
       const id = encodeBrowserPathId(record.id);
-      const matches = sourceIds.reduce((indexes, sourceId, index) => sourceId === id ? [...indexes, index] : indexes, []);
+      const matches = positions.get(id) ?? [];
       const mayBeOmitted = record === pendingAssistant || record.type === "root" || (record.role === "system" && typeof record.content === "string" && record.content.trim().length === 0);
       if (matches.length > 1 || (matches.length === 0 && !mayBeOmitted)) throw browserPathError("browser_path_request_mapping_mismatch");
       const requestIndex = matches[0] ?? null;
@@ -290,7 +297,11 @@
     }).catch(() => {});
   }
 
-  function applyTurnContext(body, context) {
+  const workspacePermissions = new Map([
+    ["seam_list","host_list"],["seam_read","host_read"],["seam_create","host_write"],
+    ["seam_edit","host_write"],["seam_command","host_run"],["seam_delegate","host_read"]
+  ]);
+  function applyTurnContext(body, context, conversationId) {
     body.reasoning_profile = context.reasoningProfile;
     body.project_id = context.activeProjectId;
     body.persona_ids = context.personaIds;
@@ -299,11 +310,20 @@
     if (context.discussion) body.__mira_discussion_v1 = true;
     if (context.personaTargets) body.__mira_persona_targets_v1 = context.personaTargets;
     body.access_mode = context.accessMode;
+    delete body.__mira_seam_v1;
+    const seam=conversationId && context.seam?.conversationId===conversationId ? context.seam : null;
+    if(seam?.bound && context.accessMode==="full")
+      body.__mira_seam_v1={workspaceId:seam.workspaceId,revision:seam.revision,
+        ...(seam.coordinatorOnly?{coordinatorOnly:true}:{})};
     if (Array.isArray(body.tools)) {
       body.tools = body.tools.filter((definition) => {
         const name = definition?.function?.name;
         if (managedToolNames.has(name) && !managedToolIsEnabled(name)) return false;
-        return !managedHostToolNames.has(name) || managedToolAvailableAtMode(name, context.accessMode);
+        if (name==="mira_local_worker") return !seam && context.localAssistance===true;
+        if (name==="seam_delegate" && seam?.coordinatorOnly) return false;
+        if (workspacePermissions.has(name))
+          return seam?.bound && context.accessMode==="full" && managedToolIsEnabled(workspacePermissions.get(name));
+        return !managedHostToolNames.has(name) || (!seam && managedToolAvailableAtMode(name, context.accessMode));
       });
     }
   }
@@ -393,7 +413,6 @@
         }
         body.model = modelIdentity;
         body.__mira_target_v1 = modelIdentity; // D4 (E19) — the product admission contract carries the canonical target identity.
-        if (context) applyTurnContext(body, context);
         if (!continuation && conversationId) {
           const parent = init?.signal || (typeof input === "object" ? input.signal : undefined);
           cancellationRequest = cancellations.begin(conversationId, parent);
@@ -432,6 +451,8 @@
         }
         body.__mira_cancelled_turns_v1 = cancellations.rows(body.__mira_browser_path_v1);
         if (!continuation && conversationId) await turnContextObserver?.({ conversationId: body.__mira_browser_path_v1.conversationId, context: completionTurnContext, signal: init?.signal || input?.signal });
+        if (!context && Array.isArray(body.tools)) body.tools=body.tools.filter(tool=>tool?.function?.name!=="mira_local_worker");
+        if (context) applyTurnContext(body, context, body.__mira_browser_path_v1?.conversationId ?? context.seam?.conversationId);
         init = { ...init, headers, body: JSON.stringify(body) };
         parsedBody = body;
       }
