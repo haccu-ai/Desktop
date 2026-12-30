@@ -17,11 +17,11 @@ import urllib.request
 # Changing either vendor payload requires another binary and source review.
 VENDORS = {
     "documents": ("documents-service-linux-x86_64",
-                  "712d0d2bd35c5b3bc72f5954f174ccbfa70f51aa9035d8fbb456a99ca371196d",
-                  "67ee3b1fba337a84f786fbc006921c6952cc6c2c5b6f2f4146c98e8266be7d89"),
+                  "c043a22c1d7e34b0ac69ca5d605e3f55e7a600debc212d9711876e4e2b0100db",
+                  "7b7f4681a0f0e8cfbf6f38282991e7f9b0514ea9949f504ec409f927ca680513"),
     "pi": ("pi-runtime-linux-x86_64",
-           "dff60c58639ecca9b8edf02e1066b412ccdee4eb3f7690fac0bc5a63a6503af1",
-           "4010ffcde3e6c35f8a44b7fa3abe13ca2f627991841bedf96724d16fba9a4279"),
+           "7fdaf5549440480c83d0a852c9e8b03a4d4a7d6c64c0e1496ef18188eb4d6db8",
+           "9e5c0d3049b19435105cc73e78b6109aa68768ee935d35f2c84a1ad50f73d279"),
 }
 NOTICES = {
     "Native": ("cbcbd5f929af476c8a10a36d0169c589df23027a902f9448091524d4ab71cc97",

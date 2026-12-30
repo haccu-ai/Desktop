@@ -211,12 +211,12 @@ Metadata: documents:node_modules/@hono/node-server/package.json SHA256 5582d2777
 Notice: documents:node_modules/@hono/node-server/LICENSE SHA256 6895190430d809c4c57a7582ecc2f99acbc2ea39a5dfad20262a41d5b3e91733
 
 ==============================================================================
-@isaacs/nonrecursive-glob-match 1.1.0
+@isaacs/nonrecursive-glob-match 1.1.14
 Membership: documents:node_modules/@isaacs/nonrecursive-glob-match
 Scope: bundled
 Declared licence: BlueOak-1.0.0
 Evidence: bundled_notice
-Metadata: documents:node_modules/@isaacs/nonrecursive-glob-match/package.json SHA256 8c5a050303b8ac93b506cbd1e67cc8e1a77b331b8fb16309581f4e4c97b20f60
+Metadata: documents:node_modules/@isaacs/nonrecursive-glob-match/package.json SHA256 b279db85a208ab8e0f7e37c0301b2c10096d6d6ae8724dbb635f99f4802d5fcf
 Notice: documents:node_modules/@isaacs/nonrecursive-glob-match/LICENSE.md SHA256 8a1af140fdfbf5afd3df27f7e662f989c5b963a300020dfafce42033cae9e004
 
 ==============================================================================
@@ -477,12 +477,12 @@ Metadata: documents:node_modules/boolbase/package.json SHA256 ca09c0dccbfc43be6b
 Notice: notice-5:LICENSE SHA256 cdf4d87ae0a6c160227263bf4e39a0a10e30e89ae7256e0f7ac7bde0836552c6
 
 ==============================================================================
-brace-expansion 5.0.13
+brace-expansion 5.1.6
 Membership: documents:node_modules/brace-expansion
 Scope: bundled
 Declared licence: MIT
 Evidence: bundled_notice
-Metadata: documents:node_modules/brace-expansion/package.json SHA256 f3003567866767f2685b97136c99c47886a09be0b2d82ad9818b5b390cc38988
+Metadata: documents:node_modules/brace-expansion/package.json SHA256 d3e931e5b0bf8b8a9ae2c8736b54ba3e3edf223bb1b53706c1eda24fd962ede5
 Notice: documents:node_modules/brace-expansion/LICENSE SHA256 9c63a23124d68cd30cd316a94a1a0bca34f032786df6df69fc4b5f136bac8d2e
 
 ==============================================================================
@@ -1551,12 +1551,12 @@ Metadata: documents:node_modules/minimalistic-assert/package.json SHA256 9a8e71d
 Notice: documents:node_modules/minimalistic-assert/LICENSE SHA256 136fee1129ea96ce18b41c26a72f5d4ba196ee41bfd73b55d0b8509cdda148e9
 
 ==============================================================================
-minimatch 11.0.13
+minimatch 11.0.25
 Membership: documents:node_modules/minimatch
 Scope: bundled
 Declared licence: BlueOak-1.0.0
 Evidence: bundled_notice
-Metadata: documents:node_modules/minimatch/package.json SHA256 90eedcc472ad13e40628ac380da63781196ef0b198fa9d632a6388b3a0e57af0
+Metadata: documents:node_modules/minimatch/package.json SHA256 9c113e3e26b3abf3a13e74064f4bf73cd3d7d8cb756b687e0911809a45cef353
 Notice: documents:node_modules/minimatch/LICENSE.md SHA256 2c7c5d22ed5a8ee968c64757710979afcd77438c48b4a265b94e615babd8a901
 
 ==============================================================================
@@ -2790,12 +2790,12 @@ Metadata: pi:node_modules/@google/genai/package.json SHA256 ee2478a1c4d900c023e6
 Notice: pi:node_modules/@google/genai/LICENSE SHA256 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 
 ==============================================================================
-@isaacs/nonrecursive-glob-match 1.1.0
+@isaacs/nonrecursive-glob-match 1.1.14
 Membership: pi:node_modules/@isaacs/nonrecursive-glob-match
 Scope: bundled
 Declared licence: BlueOak-1.0.0
 Evidence: bundled_notice
-Metadata: pi:node_modules/@isaacs/nonrecursive-glob-match/package.json SHA256 8c5a050303b8ac93b506cbd1e67cc8e1a77b331b8fb16309581f4e4c97b20f60
+Metadata: pi:node_modules/@isaacs/nonrecursive-glob-match/package.json SHA256 b279db85a208ab8e0f7e37c0301b2c10096d6d6ae8724dbb635f99f4802d5fcf
 Notice: pi:node_modules/@isaacs/nonrecursive-glob-match/LICENSE.md SHA256 8a1af140fdfbf5afd3df27f7e662f989c5b963a300020dfafce42033cae9e004
 
 ==============================================================================
@@ -3340,13 +3340,22 @@ Metadata: pi:node_modules/marked-cjk-friendly/package.json SHA256 0d79f51535036c
 Notice: pi:node_modules/marked-cjk-friendly/LICENSE SHA256 e10f2bca78e49ccdad88766032efcb50d16f7ac898a975e20c8cbbe3e81e8599
 
 ==============================================================================
-minimatch 11.0.10
+minimatch 11.0.25
 Membership: pi:node_modules/minimatch
 Scope: bundled
 Declared licence: BlueOak-1.0.0
 Evidence: bundled_notice
-Metadata: pi:node_modules/minimatch/package.json SHA256 61fb2aeeb35887e9235d34ac6826005ee347406b93cc859e16d223bfdd2c8cca
+Metadata: pi:node_modules/minimatch/package.json SHA256 9c113e3e26b3abf3a13e74064f4bf73cd3d7d8cb756b687e0911809a45cef353
 Notice: pi:node_modules/minimatch/LICENSE.md SHA256 2c7c5d22ed5a8ee968c64757710979afcd77438c48b4a265b94e615babd8a901
+
+==============================================================================
+brace-expansion 5.1.6
+Membership: pi:node_modules/minimatch/node_modules/brace-expansion
+Scope: bundled
+Declared licence: MIT
+Evidence: bundled_notice
+Metadata: pi:node_modules/minimatch/node_modules/brace-expansion/package.json SHA256 d3e931e5b0bf8b8a9ae2c8736b54ba3e3edf223bb1b53706c1eda24fd962ede5
+Notice: pi:node_modules/minimatch/node_modules/brace-expansion/LICENSE SHA256 9c63a23124d68cd30cd316a94a1a0bca34f032786df6df69fc4b5f136bac8d2e
 
 ==============================================================================
 ms 2.1.3
