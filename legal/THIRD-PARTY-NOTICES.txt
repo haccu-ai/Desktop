@@ -3620,12 +3620,12 @@ Metadata: pi:node_modules/which/package.json SHA256 43010039ed5e89f7186960be682b
 Notice: pi:node_modules/which/LICENSE SHA256 4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b
 
 ==============================================================================
-ws 8.23.1
+ws 8.23.4
 Membership: pi:node_modules/ws
 Scope: bundled
 Declared licence: MIT
 Evidence: bundled_notice
-Metadata: pi:node_modules/ws/package.json SHA256 7e86832df7a87ed86b4359211597b5fc517eba99ea5a4105f87e6fac4b2ac335
+Metadata: pi:node_modules/ws/package.json SHA256 70fb17fd7402375eae4abad2807c0fde68f00f63b94b73597d5cb41b23cca9cf
 Notice: pi:node_modules/ws/LICENSE SHA256 2b29dcfe0d6471f7e8c92c5fb38c9f93edee10330937055440192f1832b1ecef
 
 ==============================================================================

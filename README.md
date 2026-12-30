@@ -28,11 +28,11 @@ HACCU Desktop first-party code is licensed under Apache 2.0; third-party compone
 
 For published builds, use the **Releases** section of the HACCU Desktop GitHub repository. Choose the installer for your system from the same release as its `SHA256SUMS`. The Windows and Linux installers are unsigned. The Mac app is ad-hoc signed, not signed with an Apple Developer ID or notarised. Compare the entire hash with the entry for your filename. If it differs, stop. Do not disable system protection to install the app.
 
-| System | 90b installer | Check from the download folder |
+| System | 91b installer | Check from the download folder |
 | --- | --- | --- |
-| Windows 11 x64 | `HACCUDesktop_0.1.2.90b_amd64.msi` | PowerShell: `Get-FileHash .\HACCUDesktop_0.1.2.90b_amd64.msi` |
-| Ubuntu 24.04 or Linux Mint 22 x86-64 | `HACCUDesktop_0.1.2.90b_amd64.deb` | Terminal: `sha256sum HACCUDesktop_0.1.2.90b_amd64.deb` |
-| macOS 14 or later, Apple Silicon | `HACCUDesktop_0.1.2.90b_arm64.dmg` | Terminal: `shasum -a 256 HACCUDesktop_0.1.2.90b_arm64.dmg` |
+| Windows 11 x64 | `HACCUDesktop_0.1.2.91b_amd64.msi` | PowerShell: `Get-FileHash .\HACCUDesktop_0.1.2.91b_amd64.msi` |
+| Ubuntu 24.04 or Linux Mint 22 x86-64 | `HACCUDesktop_0.1.2.91b_amd64.deb` | Terminal: `sha256sum HACCUDesktop_0.1.2.91b_amd64.deb` |
+| macOS 14 or later, Apple Silicon | `HACCUDesktop_0.1.2.91b_arm64.dmg` | Terminal: `shasum -a 256 HACCUDesktop_0.1.2.91b_arm64.dmg` |
 
 No model is bundled. You can use an existing GGUF file or connect a provider. Before updating, [back up your work](USER-MANUAL.md#backups-and-imports).
 
@@ -40,7 +40,7 @@ No model is bundled. You can use an existing GGUF file or connect a provider. Be
 
 **Development source:** Pi **1.11.0** and llama.cpp **v1.2.0-dev** (b13583, [commit `3432cc9a`](https://github.com/ggml-org/llama.cpp/commit/3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41)).
 
-**Pinned in 90b:** Pi **1.11.0** (agent and provider SDK) and llama.cpp **v1.2.0-dev** (inference engine, [commit `3432cc9a`](https://github.com/ggml-org/llama.cpp/commit/3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41)). See the [dependency and vendor register](DEPENDENCIES.md) for other versions, lockfiles and platform inputs.
+**Pinned in 91b:** Pi **1.11.0** (agent and provider SDK) and llama.cpp **v1.2.0-dev** (inference engine, [commit `3432cc9a`](https://github.com/ggml-org/llama.cpp/commit/3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41)). See the [dependency and vendor register](DEPENDENCIES.md) for other versions, lockfiles and platform inputs.
 
 ## Linux
 
@@ -49,7 +49,7 @@ Target: x86-64 Ubuntu 24.04 or Linux Mint 22. The package carries Node and the v
 Open the DEB in your package manager, or run this command from the download folder:
 
 ```sh
-sudo apt install ./HACCUDesktop_0.1.2.90b_amd64.deb
+sudo apt install ./HACCUDesktop_0.1.2.91b_amd64.deb
 ```
 
 On a fresh install, HACCU tries to open automatically when it can identify your unlocked Linux desktop. If it does not open, use the applications menu or run `local-llm-desktop`. HACCU Desktop uses bundled Chromium for both the app and search. It does not change your default browser. For a browser you manage yourself, run `local-llm-desktop --no-browser` and open the displayed local URL; finish with File → Exit.
@@ -74,7 +74,11 @@ Open the DMG, drag **HACCU Desktop** to **Applications**, eject the disk image a
 
 The app uses native Mac file pickers and Metal for supported local models. It runs the shared application in an isolated Linux environment; you do not need to install Linux. Your profile and private model copies are separate from the app, under `~/Library/Application Support/local-llm-desktop`. Allow space for these files. This build is not for Intel Macs.
 
-## What changed in 90b
+## What changed in 91b
+
+- Fixed a startup failure after upgrading from earlier releases. If 90b closed during startup, install 91b over it without resetting your profile.
+
+### Also included from 90b
 
 - Local model startup now recovers when an older graphics card selection is no longer available.
 

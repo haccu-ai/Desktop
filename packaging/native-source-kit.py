@@ -20,8 +20,8 @@ VENDORS = {
                   "c043a22c1d7e34b0ac69ca5d605e3f55e7a600debc212d9711876e4e2b0100db",
                   "7b7f4681a0f0e8cfbf6f38282991e7f9b0514ea9949f504ec409f927ca680513"),
     "pi": ("pi-runtime-linux-x86_64",
-           "7fdaf5549440480c83d0a852c9e8b03a4d4a7d6c64c0e1496ef18188eb4d6db8",
-           "9e5c0d3049b19435105cc73e78b6109aa68768ee935d35f2c84a1ad50f73d279"),
+           "e515a97fcd69057fd96ccc00f1cb338497fe9fc85f56eb712ebb9a6b2eb7adf5",
+           "8ef31b5da496fb66d0466d16ee994f19208655687d103de26becdfb475b0d7b7"),
 }
 NOTICES = {
     "Native": ("cbcbd5f929af476c8a10a36d0169c589df23027a902f9448091524d4ab71cc97",

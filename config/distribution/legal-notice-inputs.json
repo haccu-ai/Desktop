@@ -110,8 +110,8 @@
     },
     {
       "id": "pi",
-      "path": "vendor/manifests/pi-runtime-linux-x86_64/7fdaf5549440480c83d0a852c9e8b03a4d4a7d6c64c0e1496ef18188eb4d6db8.json",
-      "sha256": "9e5c0d3049b19435105cc73e78b6109aa68768ee935d35f2c84a1ad50f73d279"
+      "path": "vendor/manifests/pi-runtime-linux-x86_64/e515a97fcd69057fd96ccc00f1cb338497fe9fc85f56eb712ebb9a6b2eb7adf5.json",
+      "sha256": "8ef31b5da496fb66d0466d16ee994f19208655687d103de26becdfb475b0d7b7"
     },
     {
       "id": "llama",
@@ -3121,14 +3121,14 @@
       "id": "pi:node_modules/ws",
       "family": "pi",
       "name": "ws",
-      "version": "8.23.1",
+      "version": "8.23.4",
       "scope": "bundled",
       "location": "node_modules/ws",
       "license": "MIT",
       "metadata": {
         "binding": "pi",
         "path": "node_modules/ws/package.json",
-        "sha256": "7e86832df7a87ed86b4359211597b5fc517eba99ea5a4105f87e6fac4b2ac335"
+        "sha256": "70fb17fd7402375eae4abad2807c0fde68f00f63b94b73597d5cb41b23cca9cf"
       },
       "evidence": "bundled_notice",
       "notices": [

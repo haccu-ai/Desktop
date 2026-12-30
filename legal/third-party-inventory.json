@@ -3,13 +3,13 @@
   "generatedAt": "2026-12-17T00:00:00.000Z",
   "scope": "source-application",
   "generatedFrom": {
-    "catalogueSha256": "8f5d66671fb672bdc6fba477611eba8314681aabf848bff14c72e11701506151",
-    "productConfigSha256": "f5618692025c062c4442aab135fa39397870da7731da2bc6d41d48f06fa39246",
+    "catalogueSha256": "3f138716444a65c0b1ce77b69c2565797e73fec12de0ccb64f4a2a2f382be506",
+    "productConfigSha256": "784fd92042833333f103b1fc281f81ffbe415e987870f8c03a3e2c290ca0cc44",
     "legalInputModuleSha256": "c7371e80fd6f0ae03f4a7ede56e60a9b57c95e7b2d8e2345a80ae6990b1429e2",
     "legalComponentsSha256": "9f332be9ed369bfafb3a04f4f815cd38b2277f9eafd0a08d470c49c95dc1748d",
     "noticeGeneratorSha256": "fb0ed45103dcdaace5e9f6836200a6b3b3f524b48dce34ffb61799c748945dea"
   },
-  "noticesSha256": "dddf854f1258057fae2a05bee7ba3d7514fad7a9d944a471f3d59d780acfac13",
+  "noticesSha256": "7b39350e3f69c701fe3e495c029bda379362a2c42fdc9319d8fcfc191071ce9e",
   "summary": {
     "components": 402,
     "declarationOnly": 8,
@@ -124,8 +124,8 @@
     },
     {
       "id": "pi",
-      "path": "vendor/manifests/pi-runtime-linux-x86_64/7fdaf5549440480c83d0a852c9e8b03a4d4a7d6c64c0e1496ef18188eb4d6db8.json",
-      "sha256": "9e5c0d3049b19435105cc73e78b6109aa68768ee935d35f2c84a1ad50f73d279"
+      "path": "vendor/manifests/pi-runtime-linux-x86_64/e515a97fcd69057fd96ccc00f1cb338497fe9fc85f56eb712ebb9a6b2eb7adf5.json",
+      "sha256": "8ef31b5da496fb66d0466d16ee994f19208655687d103de26becdfb475b0d7b7"
     },
     {
       "id": "llama",
@@ -8956,14 +8956,14 @@
       "id": "pi:node_modules/ws",
       "family": "pi",
       "name": "ws",
-      "version": "8.23.1",
+      "version": "8.23.4",
       "scope": "bundled",
       "location": "node_modules/ws",
       "license": "MIT",
       "metadata": {
         "binding": "pi",
         "path": "node_modules/ws/package.json",
-        "sha256": "7e86832df7a87ed86b4359211597b5fc517eba99ea5a4105f87e6fac4b2ac335"
+        "sha256": "70fb17fd7402375eae4abad2807c0fde68f00f63b94b73597d5cb41b23cca9cf"
       },
       "evidence": "bundled_notice",
       "notices": [
