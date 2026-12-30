@@ -192,8 +192,10 @@
   --mira-provider-action-label-inset:14px;
   --mira-provider-label-column-width:130px;
   --mira-provider-status-column-gap:var(--mira-space-10);
-  --mira-full-access-color:#d5a900;
-  --mira-full-access-surface:light-dark(#333,var(--mira-composer-roundel-surface));
+  --mira-shield-yellow:#d5a900;
+  --mira-full-access-glyph:light-dark(#000,var(--mira-shield-yellow));
+  --mira-full-access-color:var(--mira-shield-yellow);
+  --mira-full-access-surface:light-dark(#ffd43b,var(--mira-composer-roundel-surface));
   --mira-settings-navigation-icon-size:18px;
   --mira-right-pane-title-icon-size:20px;
   --mira-shield-glyph-visual-scale:1.125;
@@ -424,3 +426,6 @@
   --mira-reading-light:color-mix(in oklab,CanvasText 5%,transparent);
   --mira-reading-dark:color-mix(in oklab,CanvasText 15%,transparent);
 }
+/* Inherit the prompt pane's theme, including its override of the app theme. */
+:root:not(.dark) { --mira-access-warning-display:block; --mira-access-shield-display:none; }
+:root.dark { --mira-access-warning-display:none; --mira-access-shield-display:block; }

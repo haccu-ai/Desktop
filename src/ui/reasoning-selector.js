@@ -1,7 +1,7 @@
 import { turnRoster } from "./conference-models.js";
 import { dropdownItem } from "./style-central.js";
 
-export function createReasoningSelector({ api, ui, menu, trigger, configureMenuSurface, wirePromptPopover, hasConfiguredModel }) {
+export function createReasoningSelector({ api, ui, showAppMessage, menu, trigger, configureMenuSurface, wirePromptPopover, hasConfiguredModel }) {
   const reasoningStorageKey = "local-ui-reasoning-by-model-v1";
   const legacyReasoningStorageKey = "local-ui-reasoning-mode";
   const vendorLevels = Object.freeze({ off: 1, minimal: 1, low: 1, medium: 1, high: 1, xhigh: 1, max: 1 });
@@ -71,7 +71,7 @@ export function createReasoningSelector({ api, ui, menu, trigger, configureMenuS
   function migrationPending() {
     return Boolean(applicableResidue()) && migrationSettledFor !== modelResolution?.identity;
   }
-  async function readCapability(request) {
+  async function readCapability(request, confirming = false, retryable = false) {
     if (!modelResolution || modelResolution.state !== "ready") {
       capability = { status: "checking", levels: [], defaultLevel: null, preference: null };
       refreshReasoningControl();
@@ -80,8 +80,13 @@ export function createReasoningSelector({ api, ui, menu, trigger, configureMenuS
     let next = null;
     try {
       next = await api(`/_runtime/reasoning-capabilities?model=${encodeURIComponent(modelResolution.identity)}`);
-    } catch { next = null; }
+    } catch {
+      // A failed confirmation is not a new capability. Keep the last known
+      // selection for this target while checking the write once more.
+      if (confirming) return false;
+    }
     if (request !== capabilityRequest) return;
+    if (confirming && (!next || (retryable && next.status !== "ready"))) return false;
     if (next?.status === "ready" && Array.isArray(next.levels) && next.levels.length) {
       const levels = next.levels.filter((level) => isVendorLevel(level));
       if (levels.length) {
@@ -144,9 +149,9 @@ export function createReasoningSelector({ api, ui, menu, trigger, configureMenuS
     }
     if (request === capabilityRequest) await readCapability(request);
   }
-  function scheduleRetry() {
+  function scheduleRetry(run = refresh) {
     clearTimeout(retryTimer);
-    retryTimer = setTimeout(() => { retryTimer = null; void refresh(); }, 2000);
+    retryTimer = setTimeout(() => { retryTimer = null; void run(); }, 2000);
   }
 
   async function refresh() {
@@ -214,9 +219,17 @@ export function createReasoningSelector({ api, ui, menu, trigger, configureMenuS
     menu.style.top = `${Math.round(Math.max(8, top))}px`;
   }
   async function setReasoningMode(next) {
-    if (trigger.disabled || capability.status !== "ready" || !capability.levels.includes(next) || next === mode) return;
+    if (trigger.disabled || capability.status !== "ready" || !capability.levels.includes(next) || (next === capability.preference && !capability.unconfirmed)) return;
     if (menu.matches(":popover-open")) menu.hidePopover();
-    const request = capabilityRequest;
+    const request = ++capabilityRequest;
+    capability = { ...capability, unconfirmed: true };
+    async function confirm(retry) {
+      if (request !== capabilityRequest) return;
+      const failed = await readCapability(request, true, retry) === false;
+      if (request !== capabilityRequest) return;
+      if (failed && retry) return scheduleRetry(() => confirm(false));
+      if (failed || capability.preference !== next) await showAppMessage?.(ui("startup.saveFailure"));
+    }
     try {
       const response = await api(`/_runtime/reasoning-capabilities?model=${encodeURIComponent(modelResolution.identity)}`, {
         method: "PUT",
@@ -224,15 +237,12 @@ export function createReasoningSelector({ api, ui, menu, trigger, configureMenuS
         body: JSON.stringify({ level: next }),
       });
       if (request !== capabilityRequest) return;
-      mode = isVendorLevel(response?.preference) && capability.levels.includes(response.preference)
-        ? response.preference
-        : capability.levels.includes(next) ? next : capability.defaultLevel;
-      capability = { ...capability, preference: isVendorLevel(response?.preference) ? response.preference : null };
+      if (response?.preference !== next) return confirm(true);
+      capability = { ...capability, unconfirmed: false, preference: next };
+      applyMode();
     } catch {
-      // Lost-ack tolerant: re-read the exact committed state; do not assume
-      // failure and do not re-write.
-      if (request === capabilityRequest) await readCapability(request);
-      return;
+      // Read back the exact committed preference, never repeat a write.
+      return confirm(true);
     }
     refreshReasoningControl();
   }

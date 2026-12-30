@@ -21,10 +21,10 @@ export function createNativeExportWriter({
       if (
         !isAbsolute(destination || "") ||
         destination.includes("\0") ||
-        path.reserved(destination) ||
-        controlRoots.some((root) => path.contained(destination, root))
+        path.reserved(destination)
       )
         throw fail();
+      if (controlRoots.some(root => path.contained(destination, root))) throw fail("MIRA_EXPORT_PROTECTED_DESTINATION");
       let source,
         parent,
         temp,
@@ -74,11 +74,8 @@ export function createNativeExportWriter({
           return Object.freeze({savedAs:true});
         }
         const canonicalParent = await fsOps.realpath(dirname(destination));
-        if (
-          !isAbsolute(canonicalParent) ||
-          controlRoots.some((root) => path.contained(canonicalParent, root))
-        )
-          throw fail();
+        if (!isAbsolute(canonicalParent)) throw fail();
+        if (controlRoots.some(root => path.contained(canonicalParent, root))) throw fail("MIRA_EXPORT_PROTECTED_DESTINATION");
         parent = await fsOps.open(
           canonicalParent,
           constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,

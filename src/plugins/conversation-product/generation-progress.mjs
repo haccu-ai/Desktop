@@ -37,6 +37,12 @@ export function publishGenerationProgress(aggregate, record, event, continuity) 
     if (!Number.isSafeInteger(tokens) || tokens < 0) return;
     const value = { v: 1, phase, tokens, estimated, ...retry, ...counts };
     if (phase === "prefill") value.percent = percent;
+    // Only the displayable Pi thinking block, never signatures, tool arguments
+    // or the eventual answer. Replace this bounded preview on each progress tick.
+    if (event.type === "message_update" && !aggregate.conferenceRows && Array.isArray(event.message.content)) {
+      const block = event.message.content.findLast(part => part.type === "thinking" && !part.redacted);
+      if (typeof block?.thinking === "string" && block.thinking) value.preview = block.thinking.slice(-1024).replace(/^[\uDC00-\uDFFF]/, "");
+    }
     if (aggregate.records?.length > 1 && record.persona) {
       value.speaker = record.persona.title; value.position = record.index + 1; value.total = aggregate.records.length;
     }

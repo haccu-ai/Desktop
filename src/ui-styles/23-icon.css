@@ -8,6 +8,12 @@
 .mira-icon--sm { width:14px; height:14px; }
 .mira-icon--md { width:16px; height:16px; }
 .mira-icon--toolbar { width:17px; height:17px; }
+.mira-icon--access-warning { display:none; }
+[data-local-ui-access-mode="full"] .mira-icon--access-shield { display:var(--mira-access-shield-display); }
+[data-local-ui-access-mode="full"] .mira-icon--access-warning {
+  display:var(--mira-access-warning-display);
+  transform:translateY(-6%) scale(1.2);
+}
 .mira-icon--title { width:var(--mira-right-pane-title-icon-size); height:var(--mira-right-pane-title-icon-size); }
 .mira-icon--bold { stroke-width:var(--mira-icon-stroke-bold); }
 .mira-icon__shield-alert { display:none; }

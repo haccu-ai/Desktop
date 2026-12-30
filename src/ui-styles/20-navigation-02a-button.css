@@ -86,7 +86,8 @@
   color:var(--mira-color-text-subtle);
 }
 /* Composer adopts the vendor Add class. */
-.mira-button--add[data-local-ui-access-mode="full"] {
+:is(.mira-button--add,.mira-button--roundel)[data-local-ui-access-mode="full"] {
+  --mira-full-access-color:var(--mira-full-access-glyph);
   background:var(--mira-full-access-surface);
 }
 .mira-button--roundel[data-local-ui-access-mode="full"] {

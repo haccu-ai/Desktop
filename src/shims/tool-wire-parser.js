@@ -68,6 +68,8 @@
       const validAttempt = !retry || (Number.isSafeInteger(progress.attempt) && Number.isSafeInteger(progress.maxAttempts) &&
         progress.attempt >= 1 && progress.attempt <= progress.maxAttempts);
       const keys = object(progress) ? Object.keys(progress)
+        .filter(k => !(k === "preview" && progress.phase === "generating" &&
+          typeof progress.preview === "string" && progress.preview.length <= 1024))
         .filter(k => !((k === "mainTokens" || k === "helperTokens") && Number.isSafeInteger(progress[k]) && progress[k] > 0))
         .filter(k => prefill ? k !== "percent" : !retry || (k !== "attempt" && k !== "maxAttempts")).sort().join(",") : "";
       if (!terminalSeen && Array.isArray(value?.choices) && value.choices.length === 0 && object(progress) && validPrefill && validAttempt

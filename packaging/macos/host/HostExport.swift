@@ -6,10 +6,13 @@ import Darwin
 // path nor directory access crosses the VM boundary.
 enum HostExport {
     static func receive(_ args:[String],_ socket:Int32,profile:URL) -> UInt8 {
-        guard args.count == 2, valid(args[1]) else {return 4}
+        let retry = args.count == 3 && args[2] == "protected"
+        guard args.count == 2 || retry, valid(args[1]) else {return 4}
         let target:URL? = DispatchQueue.main.sync {
             let panel = NSSavePanel()
             panel.nameFieldStringValue = args[1]
+            // Never display arbitrary guest-supplied instructions on a native panel.
+            if retry { panel.message = "This folder is reserved for HACCU. Please choose another folder." }
             return panel.approvedURL(socket)
         }
         guard let target else {return 0}
@@ -60,7 +63,10 @@ enum HostExport {
         for root in outbox == nil ? [profile,Bundle.main.bundleURL] : [Bundle.main.bundleURL] {
             let path = root.resolvingSymlinksInPath().path.lowercased()
             let parent = directory.path.lowercased()
-            guard parent != path && !parent.hasPrefix(path+"/") else {throw POSIXError(.EPERM)}
+            guard parent != path && !parent.hasPrefix(path+"/") else {
+                if outbox == nil {return 5} // Protected destination, before any write grant.
+                throw POSIXError(.EPERM)
+            }
         }
         let parent = open(directory.path,O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW)
         guard parent >= 0 else {throw POSIXError(.EACCES)}

@@ -6,7 +6,8 @@ import { hostStream } from "./bridge.mjs";
 const pending = new WeakMap();
 const denied = () => Object.assign(Error("MIRA_EXPORT_DENIED"), {code:"MIRA_EXPORT_DENIED"});
 
-export const chooseExport = (fileName,signal) => startTransfer(["save",fileName],signal);
+export const chooseExport = (fileName,signal,protectedFolder) =>
+  startTransfer(protectedFolder ? ["save",fileName,"protected"] : ["save",fileName],signal);
 export async function startTransfer(request,signal) {
   const socket = await hostStream(request,signal);
   const close = () => socket.destroy();
@@ -24,6 +25,9 @@ export async function startTransfer(request,signal) {
   try {
     const response = await status();
     if (!response) { close(); return {cancelled:true}; }
+    // Only before the host grants a transfer. Never retry a commit.
+    if (response === 5 && request[0] === "save") throw Object.assign(Error("MIRA_EXPORT_PROTECTED_DESTINATION"),
+      {code:"MIRA_EXPORT_PROTECTED_DESTINATION"});
     if (response !== 1) throw denied();
     const grant = Object.freeze({path:"/host-export/"+randomUUID()});
     pending.set(grant,async (source,copy,check) => {

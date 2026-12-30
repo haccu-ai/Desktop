@@ -196,7 +196,7 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
         signal,
         "MIRA_DIRECTORY_CHOOSER",
       ),
-    runLinuxSaveChooser: ({ fileName, signal } = {}) => {
+    runLinuxSaveChooser: ({ fileName, signal, title = "Save export" } = {}) => {
       if (
         typeof fileName !== "string" ||
         !fileName ||
@@ -210,7 +210,7 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
           "--file-selection",
           "--save",
           "--confirm-overwrite",
-          "--title=Save export",
+          `--title=${title}`,
           `--filename=${join(homedir(), fileName)}`,
         ],
         signal,

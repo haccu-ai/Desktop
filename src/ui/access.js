@@ -1,4 +1,4 @@
-import { styleAccessIcon, shieldSvg } from "./icons.js";
+import { styleAccessIcon, accessRoundelSvg } from "./icons.js";
 import { buildLineItemCard } from "./control-card.js";
 import { buildList } from "./control-list.js";
 import { buildStatus } from "./control-status.js";
@@ -23,7 +23,7 @@ export function createAccessController({ ui, uiHtml, api, showError, confirmFull
   button.setAttribute("aria-haspopup", "menu");
   button.setAttribute("aria-expanded", "false");
   button.setAttribute("aria-controls", "local-ui-access-menu");
-  button.innerHTML = shieldSvg();
+  button.innerHTML = accessRoundelSvg();
   const menu = document.createElement("div");
   menu.id = "local-ui-access-menu";
   menu.setAttribute("popover", "auto");

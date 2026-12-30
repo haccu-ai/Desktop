@@ -15,7 +15,10 @@ function Test-MiraInputPath([string]$item) {
 }
 try {
     $miraKeys = ($miraRequest.PSObject.Properties.Name | Sort-Object) -join ','
-    if ($miraKeys -cne 'fileName,kind,operationId,version' -or
+    $saveNotice = $miraKeys -ceq 'fileName,kind,operationId,title,version' -and
+        $miraRequest.kind -ceq 'save' -and $miraRequest.title -is [string] -and
+        $miraRequest.title -cmatch '^[ -~]{1,120}$'
+    if ((-not $saveNotice -and $miraKeys -cne 'fileName,kind,operationId,version') -or
         $miraRequest.version -isnot [int] -or $miraRequest.version -ne 1 -or
         $miraRequest.operationId -isnot [string] -or
         $miraRequest.operationId -cnotmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' -or
@@ -62,6 +65,7 @@ try {
             $miraRequest.fileName -match '[\x00-\x1f/\\<>:"|?*]' -or
             $miraRequest.fileName -in @('.','..')) { throw 'Invalid filename' }
         $miraDialog = New-Object System.Windows.Forms.SaveFileDialog
+        if ($saveNotice) { $miraDialog.Title = $miraRequest.title }
         $miraDialog.FileName = $miraRequest.fileName
         $miraExt = [IO.Path]::GetExtension($miraRequest.fileName).TrimStart('.')
         $miraDialog.Filter = 'All files (*.*)|*.*'

@@ -358,7 +358,7 @@ export async function start(dependencies) {
     function openThreadSettingsById(...args) { return workspace.openThreadSettingsById(...args); }
 
     reasoningSelectorUi = createReasoningSelector({
-      api, ui, menu: reasoningMenu, trigger: reasoningButton, configureMenuSurface,
+      api, ui, showAppMessage, menu: reasoningMenu, trigger: reasoningButton, configureMenuSurface,
       wirePromptPopover, hasConfiguredModel
     });
     void reasoningSelectorUi.refresh();

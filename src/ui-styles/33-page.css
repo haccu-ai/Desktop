@@ -346,8 +346,8 @@ details[open]>.mira-heading--disclosure>.mira-picker__chevron {
 .mira-page--settings .mira-page__footer {margin-inline-end:0}
 
 /* Scope the same system colour roles to independently switched panes. */
-.mira-page--light {color-scheme:light}
-.mira-page--dark {color-scheme:dark}
+.mira-page--light {color-scheme:light; --mira-access-warning-display:block; --mira-access-shield-display:none}
+.mira-page--dark {color-scheme:dark; --mira-access-warning-display:none; --mira-access-shield-display:block}
 :is(.mira-page--light,.mira-page--dark) {
   --background:var(--mira-control-canvas);
   --foreground:var(--mira-control-foreground);

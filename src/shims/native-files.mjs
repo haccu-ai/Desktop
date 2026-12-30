@@ -65,9 +65,9 @@ const combine = async (operation, release) => {
   return result;
 };
 
-async function chooseWindowsFile(appProcess, dialogScript, { kind, fileName = null, signal, supervisor }) {
+async function chooseWindowsFile(appProcess, dialogScript, { kind, fileName = null, title, signal, supervisor }) {
   const operationId = randomUUID();
-  const encodedCommand = encodedRequest(dialogScript, { version: 1, operationId, kind, fileName });
+  const encodedCommand = encodedRequest(dialogScript, { version: 1, operationId, kind, fileName, title });
   const result = decodeNativeResult(
     await appProcess.runWindowsUiChild({ operationId, encodedCommand, signal, supervisor }),
     operationId,
@@ -132,23 +132,33 @@ export function createNativeFiles({
     if (!loadWindowsDialog && platform === "linux") return appProcess.runLinuxDirectoryChooser({ signal });
     return windowsPicker({ kind: "directory", signal });
   }
-  async function chooseSave({ fileName, signal } = {}) {
+  async function chooseSave({ fileName, signal, protectedFolder = false } = {}) {
     if (!validExportName(fileName)) throw fail("MIRA_SAVE_CHOOSER_FILENAME_INVALID");
-    if (appleHost) return chooseExport(fileName,signal);
-    if (!loadWindowsDialog && platform === "linux") return appProcess.runLinuxSaveChooser({ fileName, signal });
-    return windowsPicker({ kind: "save", fileName, signal });
+    if (appleHost) return chooseExport(fileName,signal,protectedFolder);
+    const title = protectedFolder ? "This folder is reserved for HACCU. Please choose another folder." : undefined;
+    if (!loadWindowsDialog && platform === "linux") return appProcess.runLinuxSaveChooser({ fileName, signal, title });
+    return windowsPicker({ kind: "save", fileName, signal, title });
   }
   async function saveArtifact({ action, artifactId, fileName, signal } = {}) {
-    // The owner first validates the live action/artifact pair; selection never mints authority.
-    assertFileAction(action, { artifactId });
-    const selected = await chooseSave({ fileName, signal });
-    if (selected.cancelled) return Object.freeze({ savedAs: false });
-    try {
-      const bound = bindSelectedDestination(action, { artifactId, destination: selected.path });
-      if (bound !== action) throw fail();
-      return await writer.write({ action, artifactId, destination: selected.path, signal,
-        ...(selected.grant ? {grant:selected.grant} : {}) });
-    } finally { selected.close?.(); }
+    // Only the picker repeats. Keep the original artifact and action; never
+    // replay a failed transfer, uncertain commit or downstream handoff.
+    let protectedFolder = false;
+    for (;;) {
+      signal?.throwIfAborted();
+      assertFileAction(action, { artifactId })?.assertCurrent?.();
+      let selected;
+      try {
+        selected = await chooseSave({ fileName, signal, protectedFolder });
+        if (selected.cancelled) return Object.freeze({ savedAs: false });
+        const bound = bindSelectedDestination(action, { artifactId, destination: selected.path });
+        if (bound !== action) throw fail();
+        return await writer.write({ action, artifactId, destination: selected.path, signal,
+          ...(selected.grant ? {grant:selected.grant} : {}) });
+      } catch (error) {
+        if (error?.code !== "MIRA_EXPORT_PROTECTED_DESTINATION" || error.committed) throw error;
+        protectedFolder = true;
+      } finally { selected?.close?.(); }
+    }
   }
   async function withArtifact(action, artifactId, signal, handoff, desktopSource) {
     if (typeof extendArtifactHandoff !== "function")

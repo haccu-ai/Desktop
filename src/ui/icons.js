@@ -20,6 +20,7 @@ const shapes = Object.freeze({
   "home": '<path d="M3 10.5 12 3l9 7.5M5 9v12h5v-7h4v7h5V9"/>',
   "priority": '<path d="M6 4v15m-4-4 4 4 4-4M13 6h8m-8 6h8m-8 6h8"/>',
   "add": '<path d="M12 5v14M5 12h14"/>',
+  accessWarning: '<path d="M12 2 23 21H1Z"/><path d="M12 9.4v3" stroke-width="3.2"/><circle cx="12" cy="17.1" r="1.35" fill="currentColor" stroke="none"/>',
   "shield": '<path class="mira-icon__shield-body" d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6z"/><path class="mira-icon__shield-alert" d="M12 8v5"/><circle class="mira-icon__shield-alert" cx="12" cy="16" r=".8"/>',
   "models": '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
   "portfolios": '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/>',
@@ -69,6 +70,9 @@ export function rightPaneTitle(name, title) {
   const icon = iconMarkup(name, {size:"title", className:"mira-icon--heading"});
   return `<div class="local-ui-right-pane-title">${icon}${headingMarkup("panel", title)}</div>`;
 }
+
+export const accessRoundelSvg = () => shieldSvg("mira-icon--access-shield") +
+  iconMarkup("accessWarning", {size:"toolbar", className:"mira-icon--access-warning"});
 
 export function styleAccessIcon(host, mode) {
   host.dataset.localUiAccessMode = mode;

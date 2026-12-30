@@ -7,6 +7,7 @@ export function syncReplyDisclosure(row,ui,active = row.dataset.localUiTurnActiv
   let toggle = row.querySelector(":scope > .local-ui-conference-toggle");
   if (!active && live.has(row)) {
     live.delete(row);
+    row.querySelector("[data-live-thinking]")?.remove();
     row.querySelector("[data-live-counts]")?.remove();
   }
   if (!active && !row.querySelector(".agentic-turn > [data-collapsible-root], .agentic-content > [data-collapsible-root]")) {
@@ -130,6 +131,15 @@ const live = new WeakMap();
 const tokenLabel = (ui,key,n) => ui(key==="main"?"reasoning.mainTokens":"reasoning.helperTokens",{count:n.toLocaleString()});
 export function showLiveCounts(row,ui,progress=live.get(row)) {
   if (progress) live.set(row,progress);
+  let preview = row.querySelector("[data-live-thinking]");
+  if (progress?.preview && row.classList.contains("local-ui-show-activity")) {
+    if (!preview) {
+      preview = buildStatus({tag:"div",role:"note"});
+      preview.dataset.liveThinking = "";
+      (row.querySelector("[data-live-counts]") ?? row.querySelector(":scope > .local-ui-conference-toggle"))?.after(preview);
+    }
+    if (preview.textContent !== progress.preview) preview.textContent = progress.preview;
+  } else preview?.remove();
   let line = row.querySelector("[data-live-counts]");
   const values = ["main","helper"].filter(key=>Number.isSafeInteger(progress?.[key+"Tokens"]) && progress[key+"Tokens"]>0);
   if (!values.length || !row.classList.contains("local-ui-show-activity")) {
