@@ -38,6 +38,7 @@ export function promptTitle(text) {
   let count = 8, limit = 48;
   const hidden = words.findIndex((word, index) => index >= count && negation.test(word));
   if (hidden >= 0) { count = hidden + 3; limit = 80; }
+  else if (negation.test(words.slice(0,count).join(" "))) limit = 80;
   const short = clipTitle(words.slice(0, count).join(" "), limit);
   return short.replace(/(?: (?:a|an|the|and|or|to|of|in|with|for|from|on|at|by|my|our|your))+$/i, "");
 }

@@ -1,4 +1,4 @@
-import { imageEndpoint } from "../../lib/image-routes.mjs";
+import { imageEndpoint, sdkImage } from "../../lib/image-routes.mjs";
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -66,6 +66,7 @@ export async function generateImageArtifacts({ job, args, role, credential, mode
          new Set(args.artifactIds).size !== args.artifactIds.length ||
          args.artifactIds.some((id) => !UUID.test(id))))) fail("MIRA_IMAGE_INPUT_INVALID");
     if (!imageEndpoint(model) || model.provider !== role.imageProviderId || model.id !== role.imageModelId) fail("MIRA_IMAGE_ROLE_STALE");
+    if (sdkImage(model) && args.artifactIds?.length) fail("MIRA_IMAGE_INPUT_INVALID");
     const input = [{ type: "text", text: args.text }];
     let referenceBytes = 0;
     for (const id of args.artifactIds ?? []) {
@@ -102,8 +103,9 @@ export async function generateImageArtifacts({ job, args, role, credential, mode
     const effect = imagesApi(model, { input }, {
       ...imageOptions(args),
       apiKey: credential.auth?.apiKey, headers: credential.auth?.headers, env: credential.env,
+      ...(sdkImage(model) ? {inspectRaster} : {}),
       signal, timeoutMs: handle.remaining(), maxRetries: 0,
-      fetch: createImageFetch({ fetchFn, signal, assertCurrent, expectedUrl:imageEndpoint(model),
+      fetch: createImageFetch({ fetchFn, signal, assertCurrent, model, expectedUrl:imageEndpoint(model),
         trackWriter: (promise) => { assertCurrent(); job.trackWriter(promise); } }),
     });
     job.trackWriter(effect);

@@ -23,13 +23,24 @@ async function openLogin(url,signal,onRetire) {
   const pending = hostStream(["login",url]);
   const opened = pending.then(async socket => {
     socket.setTimeout(15000,() => socket.destroy(unavailable()));
-    const closed = new Promise(resolve => socket.once("close",resolve));
+    // A close carries hadError, never the host’s ready acknowledgement.
+    const closed = new Promise(resolve => socket.once("close",() => resolve(false)));
     socket.on("error",() => socket.destroy());
     const first = await Promise.race([once(socket,"data"),closed]);
     if (first?.[0]?.[0] !== 2 || signal.aborted) {socket.destroy();throw unavailable();}
+    // Arm both outcomes before acknowledging. Ready and user dismissal can
+    // arrive together or in adjacent chunks before the next promise turn.
+    const notice = data => {
+      if (data[0] === 0 && !retiring && !signal.aborted) dismissed?.();
+    };
+    const ready = new Promise(resolve => socket.once("data", data => {
+      resolve(data[0] === 1);
+      if (data[0] !== 1) return;
+      if (data.length > 1) notice(data.subarray(1));
+      else socket.once("data",notice);
+    }));
     socket.write(Buffer.of(1));
-    const ready = await Promise.race([once(socket,"data"),closed]);
-    if (ready?.[0]?.[0] !== 1) {socket.destroy();throw unavailable();}
+    if (!await Promise.race([ready,closed])) {socket.destroy();throw unavailable();}
     socket.setTimeout(0);
     return {socket,closed};
   });
@@ -41,7 +52,7 @@ async function openLogin(url,signal,onRetire) {
   },() => {});
   logins.set(signal,release);
   signal.addEventListener("abort",release,{once:true});
-  onRetire?.(release);
+  const dismissed = onRetire?.(release);
   await opened;
   signal.throwIfAborted();
   return {handedOff:true};

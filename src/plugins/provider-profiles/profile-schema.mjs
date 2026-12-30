@@ -35,7 +35,7 @@ export function inputModalities(value = ["text"]) {
   return Object.freeze([...value]);
 }
 export function frozenRow(row, origin) {
-  return Object.freeze({ id: modelId(row.id), ...limits(row), origin, ...(row.transcription === true ? {transcription:true} : {}), reasoning: row.reasoning === true, input: inputModalities(row.input) });
+  return Object.freeze({ id: modelId(row.id), ...limits(row), origin, ...(row.generation ? {generation:true} : {}), ...(row.transcription === true ? {transcription:true} : {}), reasoning: row.reasoning === true, input: inputModalities(row.input) });
 }
 export function validateProfileStore(value) {
   exactObject(value, ["schemaVersion", "profiles"]);
@@ -53,8 +53,8 @@ export function validateProfileStore(value) {
     if (profile.models.length > 512 || profile.excludedDiscoveredIds.length > 512) throw profileError("PROVIDER_PROFILE_LIMIT");
     const modelIds = new Set();
     const models = profile.models.map((row) => {
-      exactObject(row, ["id", "contextWindow", "maxTokens", "origin", "reasoning", "input"], ["transcription"]);
-      if (modelIds.has(row.id) || !["user", "discovered"].includes(row.origin) || typeof row.reasoning !== "boolean" || ("transcription" in row && typeof row.transcription !== "boolean") ||
+      exactObject(row, ["id", "contextWindow", "maxTokens", "origin", "reasoning", "input"], ["transcription","generation"]);
+      if (modelIds.has(row.id) || !["user", "discovered"].includes(row.origin) || typeof row.reasoning !== "boolean" || ("generation" in row && typeof row.generation !== "boolean") || ("transcription" in row && typeof row.transcription !== "boolean") ||
           !Number.isSafeInteger(row.contextWindow) || !Number.isSafeInteger(row.maxTokens)) throw profileError("PROVIDER_MODEL_INPUT_INVALID");
       modelIds.add(row.id); return frozenRow(row, row.origin);
     });

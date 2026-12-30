@@ -18,7 +18,7 @@
 .local-ui-review-tag-copy {display:grid;min-width:0;cursor:pointer}
 .local-ui-review-tag-copy > * {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .local-ui-review-tag-row > input {grid-column:4}
-.local-ui-review-tag-row > button {grid-column:3}
+.local-ui-review-tag-row > button[aria-haspopup=menu] {grid-column:3}
 .local-ui-review-tag-meta {justify-self:start;text-align:start;white-space:nowrap}
 .local-ui-review-tag-head > [hidden] {display:none}
 @media (max-width:620px) {.local-ui-review-tag-options.mira-form-columns {grid-template-columns:1fr}}

@@ -260,8 +260,8 @@ export function createCompatibleProfiles({ operations, readStore, writeStore, cr
           ? autoContext(details, previous)
           : Math.min(body.context, details.contextWindow || body.context);
         const maxTokens = Math.min(details.maxTokens || previous?.maxTokens || 4096, contextWindow);
-        const selected = { id: body.model, contextWindow, maxTokens, transcription: details.transcription === true, reasoning: details.reasoning ?? previous?.reasoning ?? false, input: details.input || previous?.input || ["text"] };
-        if (previous?.contextWindow === contextWindow && previous.maxTokens === maxTokens && previous.reasoning === selected.reasoning && Boolean(previous.transcription) === selected.transcription &&
+        const selected = { id: body.model, contextWindow, maxTokens, generation: details.generation === true, transcription: details.transcription === true, reasoning: details.reasoning ?? previous?.reasoning ?? false, input: details.input || previous?.input || ["text"] };
+        if (previous?.contextWindow === contextWindow && previous.maxTokens === maxTokens && previous.reasoning === selected.reasoning && Boolean(previous.generation) === selected.generation && Boolean(previous.transcription) === selected.transcription &&
             JSON.stringify(previous.input) === JSON.stringify(selected.input)) return safe(id, combined);
         const fields = replaceModelRecords(old, { models: [...old.models.filter(m => m.id !== body.model), selected] }, selected);
         const revision = nextProfileRevision(old);

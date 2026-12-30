@@ -44,9 +44,9 @@ export function codingHeader(app, prefix) {
   for (const line of prefix.split("\n")) {
     let row;
     try { row = JSON.parse(line); } catch { continue; }
+    if (!codex && (row?.agentId || row?.isSidechain)) continue;
     if (validSourceId(session(app,row))) {
       if (codex && (row.payload.agent_nickname || row.payload.source?.subagent)) return;
-      if (!codex && (row.agentId || row.isSidechain)) return;
       found = session(app,row);
       const cwd = codex ? row.payload.cwd : row.cwd;
       if (typeof cwd === "string") project = cwd.split(/[\\/]/).at(-1).slice(0,100);
@@ -130,7 +130,11 @@ async function transcript(app, entries, signal, titles) {
   if (app === "claudecode") connectClaude(messages, links, sourceId);
   if (!mainLeaf && mixedAgents) return null;
   if (!mainLeaf && sidechain) sourceId = "subagent:" + createHash("sha256").update(JSON.stringify([sourceId, sidechain])).digest("hex");
-  const first = messages.find(m => m.role === "user") ?? messages[0];
+  const main = mainLeaf && sidechain ? messages.filter(m => {
+    const link = links.get(m.sourceId);
+    return !link?.sidechain && !link?.agent;
+  }) : messages;
+  const first = main.find(m => m.role === "user") ?? main[0];
   return checkChat({ sourceId, messages, currentLeaf:mainLeaf ?? messages.at(-1).sourceId,
     title:titles?.get(sourceId) ?? Array.from(first.text.trim().split("\n",1)[0].slice(0,200)).slice(0,100).join(""),
     createdAt:messages[0].time, updatedAt:messages.at(-1).time });

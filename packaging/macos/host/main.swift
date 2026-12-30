@@ -33,6 +33,11 @@ final class Desktop: NSObject, NSApplicationDelegate {
             else { throw POSIXError(.ENOENT) }
             let child = Process()
             child.executableURL = executable
+            // The app shell uses no Google APIs. Chromium distinguishes an explicit
+            // empty key from an unconfigured build; leave Keychain and security alerts intact.
+            var environment = ProcessInfo.processInfo.environment
+            environment["GOOGLE_API_KEY"] = ""
+            child.environment = environment
             child.currentDirectoryURL = profile.directory
             let storage = profile.directory.appendingPathComponent("browser-profile")
             var args = ["--app="+url.absoluteString,"--user-data-dir="+storage.path,

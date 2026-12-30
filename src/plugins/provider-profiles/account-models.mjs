@@ -1,4 +1,4 @@
-import { piProviderId } from "./openai-bindings.mjs";
+import { assertIsolatedOpenAIHeaders, piProviderId } from "./openai-bindings.mjs";
 import { catalogueDetails } from "./compatible-details.mjs";
 import { profileError } from "./profile-schema.mjs";
 import OpenAI from "openai";
@@ -44,7 +44,7 @@ export async function observeAccountModels(runtime, providerId, { apiKey, signal
     if (compatible.profileId !== providerId || typeof compatible.baseURL !== "string" || !["none", "api-key"].includes(compatible.authMode) || apiKey !== undefined) throw bad();
   } else if (!["openai", "anthropic"].includes(providerId)) throw bad();
   const openai = compatible || providerId === "openai";
-  if (providerId === "openai" && process.env.OPENAI_CUSTOM_HEADERS?.trim()) throw new Error("PROVIDER_AMBIENT_HEADERS_UNSUPPORTED");
+  if (openai) assertIsolatedOpenAIHeaders();
   const auth = await runtime.getAuth(piProviderId(providerId), { ...(apiKey === undefined ? {} : { apiKey }), signal });
   signal?.throwIfAborted();
   if (!auth) throw new Error("PROVIDER_AUTH_UNCONFIGURED");
@@ -87,17 +87,22 @@ export function observeCompatibleModels({ runtime, profile, signal, fetchFn, def
     compatible: { profileId: profile.id, baseURL: profile.baseUrl, authMode: profile.authMode } });
 }
 
-function openAIClient(common, compatible, auth) {
+export function openAIClient(common, compatible, auth) {
+  assertIsolatedOpenAIHeaders();
   // A list request can outlive the profile snapshot captured before getAuth.
   if (compatible && auth.auth.baseUrl !== compatible.baseURL) throw profileError("PROVIDER_PROFILE_UNAVAILABLE", 409);
   return new OpenAI({ ...common, baseURL: compatible?.baseURL ?? "https://api.openai.com/v1", apiKey: auth.auth.apiKey, defaultHeaders: compatible ? { ...auth.auth.headers, "OpenAI-Organization": null, "OpenAI-Project": null, ...(compatible.authMode === "none" ? { Authorization: null } : {}) } : undefined, adminAPIKey: null, workloadIdentity: null, organization: null, project: null, webhookSecret: null });
 }
 
 export async function transcribeConnected(runtime, profile, model, form, signal, read, fetchFn) {
-  const auth = await runtime.getAuth(profile.id, {signal});
+  const paid=profile.id==="openai";
+  if (!paid && !profile.id.startsWith("mira-compatible-")) throw bad();
+  assertIsolatedOpenAIHeaders();
+  const auth = await runtime.getAuth(piProviderId(profile.id), {signal});
+  if (paid && auth?.source==="OAuth") throw bad();
   if (!auth) throw bad();
   const client = openAIClient({maxRetries:0, fetch:fetchFn, fetchOptions:{redirect:"error"}, logLevel:"off"},
-    {baseURL:profile.baseUrl, authMode:profile.authMode}, auth);
+    paid ? undefined : {baseURL:profile.baseUrl, authMode:profile.authMode}, auth);
   const response = await client.audio.transcriptions.create({model, file:form.get("file"), response_format:"json"}, {signal}).asResponse();
   const body = await read(response);
   if (typeof body?.text !== "string" || !body.text.trim()) throw bad();

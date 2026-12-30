@@ -24,6 +24,20 @@ export async function restoreSeamFiling(catalog,records,signal){
   if(missing.length)await catalog.change({kind:"restoreFiling",rows:missing},signal,current.revision);
 }
 
+// Undo has already removed these conversations. Never repeat a failed
+// mutation against a new revision, or lose the receipt for the other rows.
+export async function removeSeamFiling(catalog,removed){
+  let state;
+  for(const conversationId of removed){
+    if(!state){
+      try{state=await catalog.refresh()}catch{return}
+    }
+    if(!state.seams.some(row=>row.conversationId===conversationId))continue;
+    try{state=await catalog.change({kind:"unlink",conversationId},undefined,state.revision)}
+    catch{state=null}
+  }
+}
+
 // Filing an existing seam never changes its root or an existing task assignment.
 export function taskMembership({panel,task,workspace,catalog,allThreadRecords,uiHtml,done,notify}){
   const title=codingAddHint(workspace);

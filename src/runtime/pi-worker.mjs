@@ -26,9 +26,13 @@ export async function runWorkerSession(session, {text, maxTokens, signal, assert
     await session.prompt(text,{expandPromptTemplates:false,signal});
     check();
     const message=session.messages.at(-1);
-    if(!started || message?.role!=="assistant" || message.stopReason!=="stop") throw Error("MIRA_WORKER_INCOMPLETE");
+    if(!started || message?.role!=="assistant") throw Error("MIRA_WORKER_INCOMPLETE");
+    const incomplete=()=>Object.assign(Error("MIRA_WORKER_INCOMPLETE"),{
+      stopReason:message.stopReason,outputTokens:message.usage?.output
+    });
+    if(message.stopReason!=="stop")throw incomplete();
     const answer=message.content.filter(c=>c.type==="text").map(c=>c.text).join("\n");
-    if(!answer.trim() || Buffer.byteLength(answer)>65536)throw Error("MIRA_WORKER_INCOMPLETE");
+    if(!answer.trim() || Buffer.byteLength(answer)>65536)throw incomplete();
     return {answer,usage:structuredClone(message.usage)};
   } finally {
     signal.removeEventListener("abort",stop);

@@ -8,6 +8,11 @@ const publicOption = (option) => Object.freeze({ id: option.id, label: option.la
 export function roleRows({modelIdentity, captured, projection, primary, accel, busy, items, generation,
 localRow, LOCAL_ROLES}) {
   const result = [], groups = new Map(), available = new Map();
+  const menu = (id,choices) => {
+    const ranked = helperCandidates(projection,id,choices);
+    const ids = new Set(ranked.map(option=>option.id));
+    return [...ranked,...choices.filter(option=>!ids.has(option.id))].map(publicOption);
+  };
   const offer = (id, choices) => {
     if (busy || !primary?.identity) return;
     const options = helperCandidates(projection, id, choices);
@@ -23,7 +28,7 @@ localRow, LOCAL_ROLES}) {
     if (!row.binding && !row.effectivePath) offer(roleId,row.choices);
     result.push(Object.freeze({ id: roleId, label: meta.label, automaticLabel: row.automaticLabel, binding: row.binding, selectedOptionId: row.selectedOptionId,
       status: row.status, reason: row.reason,
-      options: Object.freeze([Object.freeze({ id: "unassigned", label: "Not configured", downloadBytes: 0 }), ...row.choices.map(publicOption), publicOption(row.option)]),
+      options: Object.freeze([Object.freeze({ id: "unassigned", label: "Not configured", downloadBytes: 0 }), ...menu(roleId,row.choices), publicOption(row.option)]),
       effectivePath: row.effectivePath }));
   }
   const { eligible, options } = generation;
@@ -42,7 +47,7 @@ localRow, LOCAL_ROLES}) {
   else { genStatus = "ready"; genReason = null; }
   result.push(Object.freeze({ id: "image-generation", label: "Image Generation", binding: saved, automaticLabel: automatic?.label,
     selectedOptionId: saved ? (genOption?.id ?? null) : "unassigned", status: genStatus, reason: genReason,
-    options: Object.freeze([Object.freeze({ id: "unassigned", label: "Not configured", downloadBytes: 0 }), ...options.map(publicOption)]) }));
+    options: Object.freeze([Object.freeze({ id: "unassigned", label: "Not configured", downloadBytes: 0 }), ...menu("image-generation",options)]) }));
   result.push(Object.freeze({ id: "speculative-acceleration", label: "Draft / Speculative Acceleration", binding: null, selectedOptionId: null,
     status: ACC_STATUS[accel.state] ?? "unavailable", reason: accel.reason,
     options: Object.freeze([]), acceleration: accel }));

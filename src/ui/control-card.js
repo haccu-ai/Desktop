@@ -126,6 +126,20 @@ export function styleDisclosureCard(card, header, body, {flat = false} = {}) {
   card.classList.toggle("mira-card--flat-header", flat);
   header?.classList.add("mira-card__disclosure-heading");
   body?.classList.add("mira-card__disclosure-body");
+  // Retain the stock disclosure bindings and the vendor's action names.
+  for (const toggle of card.querySelectorAll('button[data-slot="switch"][role="switch"]'))
+    toggle.classList.add("mira-choice--native");
+  for (const trigger of card.querySelectorAll('button[data-slot="collapsible-trigger"]'))
+    trigger.classList.add("mira-button--pane-disclosure");
+  for (const action of card.querySelectorAll('button[data-slot="button"][aria-label]')) {
+    if (action.textContent.trim() || !action.querySelector("svg")) continue;
+    action.classList.add("mira-button--icon");
+    const label = action.getAttribute("aria-label");
+    if (label && action.dataset.localUiFloatingItem !== label) {
+      action.dataset.localUiFloatingItem = label;
+      action.dataset.localUiSettingsTooltip = "true";
+    }
+  }
 }
 
 export function styleChoiceTableHeader(header) {

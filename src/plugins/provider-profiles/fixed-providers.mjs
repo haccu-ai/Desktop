@@ -1,3 +1,4 @@
+import { apiMedia, fixedMediaNames } from "./media-catalogue.mjs";
 import { settledValues } from "./projection.mjs";
 import { piProviderId } from "./openai-bindings.mjs";
 import { readFile } from "node:fs/promises";
@@ -56,11 +57,11 @@ export function createFixedProviderService({ operations, invalidateRoleBindings,
       const models = id === "openai-chatgpt" ? [...(selected?.values() ?? [])] : id === "openai-codex" ? runtime.getModels(piProviderId(id)) : selected ? runtime.getModels(piProviderId(id)).filter((model) => selected.has(model.id)) : [];
       const notice = id === "openai-chatgpt" ? revocationNotice || catalogueNotice ||
         (configured && !models.length ? "catalogueUnavailable" : undefined) : undefined;
-      return Object.freeze({ id, available: readyProvider?.id === id || !blocked.has(id), revision: readyProvider?.id === id ? readyProvider.revision : revisions.get(id),
+      return Object.freeze({ id, ...(mediaOnly?{name:fixedMediaNames[id]}:{}), available: readyProvider?.id === id || !blocked.has(id), revision: readyProvider?.id === id ? readyProvider.revision : revisions.get(id),
         ...(notice ? {notice} : {}),
         ...(disabled.has(id) && !stored.has(piProviderId(id)) && checks.get(id) && auth.source === "environment" ? {environmentAvailable:true} : {}),
         auth: Object.freeze({ configured, ...(configured ? { source: id === "openai-chatgpt" || stored.has(piProviderId(id)) ? "stored" : auth.source === "runtime" ? "runtime" : "environment" } : {}) }),
-        models: Object.freeze(models.map(safeModel)) });
+        models: Object.freeze(mediaOnly && id==="openai" && selected ? [...models.map(safeModel),...apiMedia(selected)] : models.map(safeModel)) });
     }));
   }
   function mutate(id, signal, work, oauth = false) {

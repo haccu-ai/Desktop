@@ -34,7 +34,8 @@
 .mira-choice--checkbox:indeterminate::before {
   color:var(--mira-color-text-muted);
 }
-.mira-choice--checkbox:is(:focus,:focus-visible) {
+.mira-choice--checkbox:is(:focus,:focus-visible),
+.mira-choice--native[role="switch"]:focus-visible {
   border-color:var(--mira-color-border-muted);
   outline:1px solid var(--mira-color-border-muted);
   outline-offset:2px;

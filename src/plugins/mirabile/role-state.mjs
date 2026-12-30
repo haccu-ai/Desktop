@@ -5,10 +5,10 @@ const knownShape = (value,size) => Object.keys(value).length === size + Number(O
 const connected = value => value?.kind === "connected" && knownShape(value,2) && decodeTargetIdentity(value.identity);
 const compatibleProfile = /^mira-compatible-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 // The role owner checks the live transcription option at assignment and the
-// provider rechecks it at use. Only these two target types have an ASR route.
+// provider rechecks it at use. Only these targets have an ASR route.
 const connectedAsr = value => {
   const identity = connected(value);
-  return identity?.k === "l" || identity?.k === "h" && compatibleProfile.test(identity.p);
+  return identity?.k === "l" || identity?.k === "h" && (compatibleProfile.test(identity.p) || identity.p==="openai" && identity.m==="gpt-transcribe");
 };
 const local = (value, modelAssetId, projectorAssetId) =>
   value !== null && typeof value === "object" && !Array.isArray(value) &&
@@ -19,7 +19,7 @@ const imageGeneration = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value) &&
   Object.getPrototypeOf(value) === Object.prototype &&
   knownShape(value,3) && typeof value.credentialProfileId === "string" &&
-  compatibleProfile.test(value.credentialProfileId) &&
+  (value.imageProviderId === "openai" ? value.credentialProfileId === "openai" : compatibleProfile.test(value.credentialProfileId)) &&
   knownImageProvider(value.imageProviderId) && typeof value.imageModelId === "string" &&
   !!value.imageModelId.trim() && [...value.imageModelId].length <= 512 &&
   !/[\u0000-\u001f\u007f-\u009f]/u.test(value.imageModelId);

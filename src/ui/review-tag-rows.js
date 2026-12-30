@@ -1,4 +1,4 @@
-import {buildChoice, buildListRow, buildStatus} from "./style-central.js";
+import {buildButton, buildChoice, buildListRow, buildStatus} from "./style-central.js";
 import {buildPopoverMenu} from "./review-tag-menu.js";
 import {noteLabel} from "./review-tag-groups.js";
 
@@ -14,10 +14,8 @@ export function buildTagRow(group, env, registerCheck) {
   check.onchange = () => env.toggle(group.id, check.checked);
   registerCheck(check, group.id);
 
-  const copy = document.createElement("span");
-  copy.classList.add("local-ui-review-tag-copy");
-  copy.tabIndex = 0;
-  copy.setAttribute("role", "button");
+  const copy = buildButton("", {variant: "thread", className: "local-ui-review-tag-copy"});
+  copy.onclick = () => env.peek(group);
   const title = document.createElement("span");
   title.textContent = group.name;
   copy.append(title);
@@ -26,9 +24,6 @@ export function buildTagRow(group, env, registerCheck) {
     warning.textContent = "This item changed since it was annotated. Your note and tags are kept, but review them.";
     copy.append(warning);
   }
-  copy.onkeydown = event => {
-    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); env.peek(group); }
-  };
 
   const meta = buildStatus({tone: "muted", tag: "span"});
   meta.classList.add("local-ui-review-tag-meta");

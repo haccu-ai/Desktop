@@ -77,6 +77,13 @@ export function setReadingExtra(extra,host=window) {
 
 export function resizeForReading(open, host = window, extra = 0) {
   if (open) {
+    // A window manager may silently ignore resizeTo. An explicit reopen
+    // at the original bounds is a fresh request, not a second growth step.
+    if (growth?.closing && sameSize(host.outerWidth,host.outerHeight,
+        {width:growth.before.width,before:growth.before})) {
+      restored={width:growth.before.width,before:growth.before};
+      releaseGrowth();
+    }
     if (growth?.closing) {
       growth.closing=false;
       setReadingExtra(extra,host);

@@ -12,7 +12,14 @@ function Restore-LoginBrowser($owner,$subject) {
         $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,$type)
         $parent.FindAll([Windows.Automation.TreeScope]::Descendants,$condition)
     }
-    $docs = @(Find-Control $root ([Windows.Automation.ControlType]::Document) | Where-Object { $_.Current.Name -ceq 'Authentication successful' -and !$_.Current.IsOffscreen })
+    # Chromium may populate the accessibility tree only after the first query.
+    for ($attempt = 0; $attempt -lt 10; $attempt++) {
+        if (!$owner.StillLogin($h)) { return }
+        $documents = @(Find-Control $root ([Windows.Automation.ControlType]::Document))
+        if ($documents.Count) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    $docs = @($documents | Where-Object { $_.Current.Name -ceq 'Authentication successful' -and !$_.Current.IsOffscreen })
     if ($docs.Count -ne 1) { return }
     $address = $docs[0].GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
     if ($address -cnotmatch '^http://(127\.0\.0\.1|localhost):1455/auth/callback\?') { return }
@@ -21,9 +28,9 @@ function Restore-LoginBrowser($owner,$subject) {
     if ($mode -eq 2) { $owner.MinimizeLogin($h); return $true }
     if ($mode -ne 1) { return $true }
     $tabs = @(Find-Control $root ([Windows.Automation.ControlType]::TabItem))
-    if ($tabs.Count -ne 1 -or $tabs[0].Current.Name -cne 'Authentication successful') { return $true }
+    if ($tabs.Count -ne 1 -or $tabs[0].Current.Name -cnotmatch '^Authentication successful( - Memory usage - [0-9]+([.,][0-9]+)? [MG]B)?\z') { return $true }
     foreach ($button in (Find-Control $tabs[0] ([Windows.Automation.ControlType]::Button))) {
-        if ($button.Current.Name -ceq 'Close tab' -and $owner.StillLogin($h)) {
+        if ($button.Current.Name -cin 'Close tab','Close' -and $owner.StillLogin($h)) {
             $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
             return $true
         }

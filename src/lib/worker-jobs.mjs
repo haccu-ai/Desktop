@@ -70,6 +70,13 @@ export function createJobLog(dataRoot) {
         return result;
       }catch(error){
         row.status=signal.aborted?"cancelled":"failed";
+        // Persist only Pi's normalised stop category and measured count, never
+        // arbitrary provider diagnostics, tool arguments or partial answers.
+        if(role!=="command" && error?.message==="MIRA_WORKER_INCOMPLETE"){
+          if(["pending","stop","length","toolUse","error","aborted","deferred"].includes(error.stopReason))
+            row.stopReason=error.stopReason;
+          if(Number.isSafeInteger(error.outputTokens)&&error.outputTokens>=0)row.outputTokens=error.outputTokens;
+        }
         throw error;
       }finally{
         row.finished=Date.now();

@@ -248,7 +248,9 @@ export function createChatImportStore({ indexedDB: idb = globalThis.indexedDB, c
   }
   async function verifyReceipt(id, sourceId, jobId) {
     const snap = await read(id);
-    return snap.conversation?.miraImport?.sourceId === sourceId && !await unchanged(snap, jobId);
+    const { miraImport, miraSeam } = snap.conversation ?? {};
+    if (!miraImport || miraImport.sourceId !== sourceId || await unchanged(snap, jobId)) return false;
+    return { id, miraImport: { app: miraImport.app }, miraSeam };
   }
   return Object.freeze({ verifyReceipt, compareWindow, compare, write, exportChats, removeUnchanged, restore, listChats, captureSessions });
 }
@@ -394,4 +396,16 @@ export function undoWindowSettings(saved) {
     if (reportKey(key)) restore(null,currentReports([key])[key],old[key],after,()=>writePreferences(old,[key]));
   }
   return kept;
+}
+
+export async function recoverImportReceipts(store,made,filing,signal) {
+  const resumed = [];
+  for (const { id, key, overwrite } of made.recoverable ?? []) {
+    signal.throwIfAborted();
+    const receipt = await store.verifyReceipt(id, key, made.jobId);
+    if (!receipt) throw Object.assign(new Error("MIRA_CHAT_IMPORT_STALE"), { text: "stale.text" });
+    if (!overwrite && receipt.miraSeam) filing.push(receipt);
+    resumed.push(id);
+  }
+  return resumed;
 }

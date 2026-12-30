@@ -11,7 +11,7 @@ import { createSearchBrowserProcess } from '../../shims/search-browser-process.m
 export function createSearchSession(options) {
   const root = options.dataRoot;
   const controller = new AbortController();
-  let running;
+  let running, closing = false;
   const setup = createSearchSetup(root);
   async function serve(url, login = false) {
     const owner = await createSearchBrowserProcess({dataRoot:options.dataRoot, supervisor:join(options.repoRoot,'build/phase2-supervisor/bin/mira-process-supervisor'),worker:join(options.repoRoot,'src/services/web/linux-search-session.mjs')});
@@ -27,6 +27,7 @@ export function createSearchSession(options) {
       const request = {profile,executable,output:join(directory,'output'),ready:join(directory,'ready'),url,visible:true,session:!login,login,accountOrigin:"https://myaccount.google.com",captureExpression};
       const file = join(directory,'session.json');
       await writeFile(file,JSON.stringify(request),{flag:'wx',mode:0o600});
+      controller.signal.throwIfAborted();
       started=true;
       await owner.run({file},controller.signal,value => { settlement=value; });
       if (login) {
@@ -46,6 +47,7 @@ export function createSearchSession(options) {
     skipSetup: setup.skipSetup,
     async login() {
       await running;
+      if (closing) throw new DOMException("Search session closing", "AbortError");
       running = setup.login(() => serve('https://accounts.google.com/',true));
       try { await running; } finally { running = undefined; }
     },
@@ -53,11 +55,17 @@ export function createSearchSession(options) {
       running ??= serve(url).catch(onError).finally(() => { running = undefined; });
     },
     async close() {
+      closing = true;
       // Closing the broker ends the worker's long poll and flushes the profile.
+      // Only the shutdown join may ignore its own cancellation. The login
+      // caller still sees rejection, and settlement or release errors escape.
+      const joined = running?.catch(error => {
+        if (!controller.signal.aborted || error !== controller.signal.reason) throw error;
+      });
       const timeout = new AbortController();
       try {
-        if (running) await Promise.race([running,delay(4000,undefined,{signal:timeout.signal})]);
-      } finally { timeout.abort(); controller.abort(); await running; }
+        if (joined) await Promise.race([joined,delay(4000,undefined,{signal:timeout.signal})]);
+      } finally { timeout.abort(); controller.abort(); await joined; }
     }
   };
 }

@@ -61,35 +61,6 @@ function Get-SetupFailureText($Report) {
 # The shell can defer RunOnce for a minute. Race it with a limited,
 # interactive logon trigger; the setup lock serialises both entry points.
 $resumeTask = 'HACCU-Resume-' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-function Set-DesktopRuntimeResume {
-    $launcher = Join-Path $PSScriptRoot "HACCU.exe"
-    $resumeArguments = @("/resume")
-    if ($OfflineRoot -or $InstallationRoot -ne (Join-Path $PSScriptRoot "runtime")) { $resumeArguments += $InstallationRoot }
-    if ($OfflineRoot) { $resumeArguments += $OfflineRoot }
-    $command = '"' + $launcher + '" ' + (ConvertTo-DesktopRuntimeArgumentString $resumeArguments)
-    # RunOnce commands over 260 characters are ignored by Windows; setup resumes from the app shortcut instead.
-    if ($command.Length -gt 260) { Clear-DesktopRuntimeResume; return $false }
-    $runOnce = "HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce"
-    if (-not (Test-Path -LiteralPath $runOnce)) { New-Item -Path $runOnce -Force | Out-Null }
-    New-ItemProperty -Path $runOnce -Name "LocalAIDesktopRuntimeSetup" -Value $command -PropertyType String -Force | Out-Null
-    try {
-        $user = [Security.Principal.WindowsIdentity]::GetCurrent()
-        $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user.Name
-        $trigger.EndBoundary = (Get-Date).AddDays(2).ToString('s')
-        $principal = New-ScheduledTaskPrincipal -UserId $user.User.Value -LogonType Interactive -RunLevel Limited
-        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -DeleteExpiredTaskAfter (New-TimeSpan -Minutes 1)
-        $action = New-ScheduledTaskAction -Execute $launcher -Argument (ConvertTo-DesktopRuntimeArgumentString ($resumeArguments + '/early'))
-        Register-ScheduledTask -TaskName $resumeTask -Action $action -Principal $principal -Trigger $trigger -Settings $settings -Force | Out-Null
-    } catch { } # Managed desktops may deny tasks. RunOnce remains armed.
-    return $true
-}
-
-function Clear-DesktopRuntimeResume {
-    try { Unregister-ScheduledTask -TaskName $resumeTask -Confirm:$false -ErrorAction SilentlyContinue } catch { }
-    Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce" -Name "LocalAIDesktopRuntimeSetup" -ErrorAction SilentlyContinue
-}
-
-
 [Windows.Forms.Application]::EnableVisualStyles()
 $form = [Windows.Forms.Form]::new()
 Set-DesktopSetupBrand $form

@@ -113,9 +113,15 @@ export function createOAuthLogin({ providers, openVendorUrl, restoreFocus }) {
       clearTimeout(timer); op.prompt?.reject(conflict());
       // Tell the native callback lease the verified outcome before aborting
       // the launcher. A cancel, timeout or replacement is never a success.
-      const released = op.releaseBrowser?.(settled === "complete");
-      op.handoff.abort();
-      if (released) await released;
+      const attempt = Object.freeze({ loginId: op.loginId, complete: settled === "complete" });
+      try {
+        let released;
+        try { released = op.releaseBrowser?.(attempt.complete); }
+        finally { op.handoff.abort(); }
+        if (released) await released;
+      } catch {
+        // A lost desktop connection cannot undo a committed sign-in or leave it running.
+      }
       op.status = settled;
       // A settled attempt hands control back to the app, regardless of the
       // browser launcher. Cancellation ends login, not the desktop handoff.
@@ -123,7 +129,7 @@ export function createOAuthLogin({ providers, openVendorUrl, restoreFocus }) {
         op.focus = new AbortController();
         const signal = AbortSignal.any([operations.signal, op.focus.signal]);
         const reclaim = () => {
-          if (current === op && !signal.aborted) return restoreFocus(signal, { loginId: op.loginId, complete: settled === "complete" });
+          if (current === op && !signal.aborted) return restoreFocus(signal, attempt);
         };
         const first = operations.track(Promise.resolve().then(reclaim).catch(() => {}));
         // A launcher still pending at completion can raise its window after
@@ -175,7 +181,16 @@ export function createOAuthLogin({ providers, openVendorUrl, restoreFocus }) {
         operations.assertCurrent(); op.signal.throwIfAborted();
         op.browserSignal.throwIfAborted();
         op.loginId = op.id;
-        await openVendorUrl(url, { loginId: op.loginId, signal: op.browserSignal, onRetire: release => {op.releaseBrowser = release;} });
+        await openVendorUrl(url, { loginId: op.loginId, signal: op.browserSignal, onRetire: release => {
+          op.releaseBrowser = release;
+          // Only the current, still waiting surface can report a user dismissal.
+          return () => {
+            if (current !== op || op.releaseBrowser !== release || op.browserSignal.aborted) return;
+            // Pi removes its manual callback prompt or emits exchange progress
+            // when it has the code. Closing the success page must not abort that exchange.
+            if (op.prompt?.public.type === "manual_code" && !op.events.some(event => event.type === "progress")) stop(op);
+          };
+        } });
         operations.assertCurrent(); op.signal.throwIfAborted(); return Object.freeze({ opened: true });
       });
       const tracked = task.finally(() => { if (op.opening === tracked) op.opening = null; });

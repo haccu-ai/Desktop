@@ -1,4 +1,5 @@
 import { canonicalPiArtifactId } from "../../shims/pi-payload-loader.mjs";
+import { paidImageCredential } from "./media-catalogue.mjs";
 import { mediaDestination, mediaProfiles, assertDestination } from "./media-accounts.mjs";
 import { advertisedDefaults, createModelSampling } from "./model-sampling.mjs";
 import { registerOpenAIConnections, piProviderId } from "./openai-bindings.mjs";
@@ -143,16 +144,18 @@ export function createProviderProfiles({ dataRoot, generation, assertIncarnation
     },
     snapshot, mediaSnapshot, resolveHostedTarget, refreshAtStartup: fixed.refreshAtStartup,
     async transcribe(profileId, modelId, form, signal, read, account) {
-      const target = await resolveHostedTarget({profileId, modelId, signal});
-      const profile = compatible.readProfile(profileId);
-      if (!profile.models.some(row => row.id === modelId && row.transcription)) throw profileError("PROVIDER_TARGET_UNAVAILABLE", 409);
-      const use = compatible.acquireUse(profileId, target.revision);
+      // Audio-only models are not chat targets. Admit from the current
+      // media inventory instead of manufacturing a chat context window.
+      const inventory=await mediaSnapshot();
+      const profile=(isCompatible(profileId)?inventory.compatible:inventory.fixed).find(p=>p.id===profileId);
+      if (!profile?.available || !profile.auth?.configured ||
+          !profile.models.some(row=>row.id===modelId && row.transcription)) throw profileError("PROVIDER_TARGET_UNAVAILABLE",409);
+      const use=selected(profileId).acquireUse(profileId,profile.revision);
       try {
-        target.assertHeld(use);
-        assertMediaAccount(profileId,account);
-        const result = await transcribeConnected(runtimeForTargets, profile, modelId, form, signal, read, fetchFn);
-        target.assertHeld(use);
-        return result;
+        use.assertCurrent();assertMediaAccount(profileId,account);
+        const combined=signal ? AbortSignal.any([use.signal,signal]) : use.signal;
+        const result=await transcribeConnected(runtimeForTargets,profile,modelId,form,combined,read,fetchFn);
+        use.assertCurrent();return result;
       } finally { use.release(); }
     },
     assertMediaAccount,
@@ -176,7 +179,7 @@ export function createProviderProfiles({ dataRoot, generation, assertIncarnation
     acquireUse: (id, revision) => selected(id).acquireUse(id, revision),
     readRevision: (id) => isCompatible(id) ? compatible.readProfile(id).revision : fixed.readRevision(id),
     readProfile: (id) => compatible.readProfile(id),
-    resolveImageCredentialBinding: (request) => compatible.resolveImageCredentialBinding(request),
+    resolveImageCredentialBinding: (request) => request.profileId==="openai" ? paidImageCredential(runtimeForTargets,fixed,request) : compatible.resolveImageCredentialBinding(request),
     readCleanupDebt: () => compatible.readCleanupDebt(),
     reconcile: (options) => mutation(compatible, "reconcile", [options]),
     withOAuthLogin: (signal, runPublicLogin) => fixed.withOAuthLogin(signal, runPublicLogin),

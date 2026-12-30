@@ -193,11 +193,12 @@ export async function openSeamPane({editor,rememberSource,preferred,conversation
     if(dead)return null;
     if(!bound){session.close();notify(Error("MIRA_CODESEAM_UNBOUND"));return null}
     const automatic=!path;
-    if(automatic&&turn===0){
+    if(automatic&&turn===0&&typeof preferred==="string")path=preferred;
+    else if(automatic&&turn===0){
       // History is a hint, not a prerequisite for using the file browser.
       const rows=await editor.history().catch(()=>null);
       if(dead)return null;
-      if(rows)path=typeof preferred==="string"?preferred:resumeSource(rows);
+      if(rows)path=resumeSource(rows);
     }
     if(path&&turn===0)await open(path,automatic);
     if(!dead)peer?.refresh();

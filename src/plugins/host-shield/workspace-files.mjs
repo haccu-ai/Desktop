@@ -9,6 +9,15 @@ import {open, realpath, lstat, link, unlink, rename, mkdir, rmdir} from "node:fs
 import {resolveExistingTarget, resolveWriteTarget, markerAncestor, scopeForPath} from "./location-policy.mjs";
 import {LOCATION_MARKER} from "./location-registry.mjs";
 
+const reserved=part=>!part || [".","..",".git",LOCATION_MARKER].includes(part.toLowerCase()) || /^\.haccu-/i.test(part);
+async function publishLink(source,target) {
+  try { await link(source,target); }
+  catch(error) {
+    if(["EPERM","EACCES","ENOTSUP","EOPNOTSUPP","ENOSYS","EMLINK"].includes(error.code))
+      deny("HOST_HARDLINK_UNSUPPORTED");
+    throw error;
+  }
+}
 const deny = (code="HOST_SCOPE_DENIED") => { throw Object.assign(Error(code), {code,status:403}); };
 const changed = () => deny("HOST_FILE_CHANGED");
 const limit=4*1024*1024;
@@ -79,8 +88,7 @@ export async function workspaceFiles(policy,locationId,lease) {
   async function at(name,operation,recovery=false) {
     lease.assertCurrent();
     if(typeof name!=="string" || !name || posix.normalize(name)!==name ||
-       /[\\:\x00-\x1f]/u.test(name) || name.split("/").some(part=>!part ||
-       [".","..",".git",LOCATION_MARKER].includes(part.toLowerCase()))) deny();
+       /[\\:\x00-\x1f]/u.test(name) || name.split("/").some(reserved)) deny();
     const target=join(root,name),parent=dirname(target);
     const dir=await resolveExistingTarget(policy,parent).catch(async error=>{
       // Distinguish an absent descendant from denied authority. Never
@@ -123,14 +131,13 @@ export async function workspaceFiles(policy,locationId,lease) {
     async list(name=""){
       lease.assertCurrent();
       if(typeof name!=="string" || name.startsWith("/") || /[\\:\x00-\x1f]/.test(name) ||
-         (name && name.split("/").some(part=>!part || [".","..",".git",LOCATION_MARKER].includes(part.toLowerCase()))))deny();
+         (name && name.split("/").some(reserved)))deny();
       const path=join(root,name);
       if(await realpath(path)!==path || !same(initial.stat,await lstat(root,{bigint:true})))deny();
       // Never infer entries by splitting presentation text: legal Linux
       // filenames can contain tabs and newlines. Filter before the row cap.
       const includeEntry=row=>(row.isFile()||row.isDirectory()) &&
-        !/[\\:\x00-\x1f\uFFFD]/u.test(row.name) && !/^(?:\.git$|\.haccu-)/i.test(row.name) &&
-        row.name.toLowerCase()!==LOCATION_MARKER;
+        !/[\\:\x00-\x1f\uFFFD]/u.test(row.name) && !reserved(row.name);
       const result=await listHost({policy,path,lease,expectedPath:path,includeEntry});
       const text=result.entries.map(entry=>(entry.kind==="file"?"f":"d")+"\t"+entry.name).join("\n");
       return {...result,text:text||"Directory is empty."};
@@ -219,12 +226,7 @@ export async function workspaceFiles(policy,locationId,lease) {
         if(old){
           // A filesystem without hard links cannot safely roll a claim back.
           // Probe before moving anything. Recovery already reconciles this pair.
-          try {await link(path,prior);}
-          catch(error){
-            if(["EPERM","EACCES","ENOTSUP","EOPNOTSUPP","ENOSYS","EMLINK"].includes(error.code))
-              deny("HOST_HARDLINK_UNSUPPORTED");
-            throw error;
-          }
+          await publishLink(path,prior);
           await unlink(prior);
           await current();
           await rename(path,prior);
@@ -233,7 +235,7 @@ export async function workspaceFiles(policy,locationId,lease) {
           if(!claimed || !same(old.info,claimed.info) || old.info.mode!==claimed.info.mode || !claimed.bytes.equals(before))changed();
         }
         await current();
-        if(after){await link(next,path);published=true;}
+        if(after){await publishLink(next,path);published=true;}
         await h.sync();
         if(moved){await unlink(prior);moved=false;}
       } catch(err) {

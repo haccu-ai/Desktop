@@ -98,6 +98,7 @@ export function createSystemBrowserSearch(session) {
       });
       const job = active = {id:randomUUID(), ...fields};
       await starting;
+      if (job.result) return job.result;
       job.timer = setTimeout(() => finish(job,error('HACCU Desktop could not start its search browser.')),20000);
       session.start('http://' + host + '/#' + token, () => {
         if (active && !active.result) finish(active,error('The HACCU Desktop search browser closed before returning results.'));
@@ -137,14 +138,14 @@ export function createSystemBrowserSearch(session) {
     async close() {
       if (active) {finish(active,error('Browser search closed.')); clearTimeout(active.timer); active = null;}
       wake?.();
-      if (starting) {
-        await starting;
-        const stopped = new Promise(resolve => server.close(resolve));
+      // Retire the login owner synchronously. A queued sign-in must not
+      // overtake shutdown while HTTP connections are being drained.
+      const drained = starting?.then(() => new Promise(resolve => {
+        server.close(resolve);
         server.closeAllConnections();
-        await stopped;
-      }
-      await session?.close();
-      await login;
+      }));
+      const results = await Promise.allSettled([session?.close(), login, drained]);
+      for (const result of results) if (result.status === "rejected") throw result.reason;
     }
   };
 }

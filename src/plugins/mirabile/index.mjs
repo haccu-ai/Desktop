@@ -1,4 +1,4 @@
-import { imageAccount } from "../../lib/image-routes.mjs";
+import { imageAccount, accountImages } from "../../lib/image-routes.mjs";
 import { join } from "node:path";
 import { lstat, mkdir } from "node:fs/promises";
 import { generateImageArtifacts } from "./image-generation.mjs";
@@ -205,10 +205,11 @@ export function createMirabile({
       if (args.action === "generate_image") {
         const binding = capture.bindings["image-generation"];
         if (!binding) throw err("MIRA_ROLE_UNAVAILABLE");
-        const profile = (await providerProfiles.snapshot()).compatible.find((item) => item?.id === binding.credentialProfileId);
+        const inventory = await providerProfiles.snapshot();
+        const profile = [...inventory.fixed ?? [],...inventory.compatible ?? []].find((item) => item?.id === binding.credentialProfileId);
         job.assertCurrent(); roleAssert(); parent.assertCurrent();
         if (profile?.available !== true || imageAccount(profile) !== binding.imageProviderId || profile.auth?.configured !== true) throw err("MIRA_ROLE_UNAVAILABLE");
-        const model = roleOwner.imageCatalogue().find((item) => item.id === binding.imageModelId && item.provider === binding.imageProviderId);
+        const model = accountImages(profile,roleOwner.imageCatalogue()).find((item) => item.id === binding.imageModelId && item.provider === binding.imageProviderId);
         if (!model) throw err("MIRA_IMAGE_ROLE_STALE");
         // The real owner accepts exactly one closed request object; the
         // binding itself consumes the shared effect budget.
@@ -217,7 +218,7 @@ export function createMirabile({
           // The composition seam admits any function; the real owner's is
           // synchronous. Await so the closed request object always carries a
           // numeric revision, never a promise.
-          expectedRevision: await providerProfiles.readRevision(binding.credentialProfileId),
+          expectedRevision: profile.revision ?? await providerProfiles.readRevision(binding.credentialProfileId),
           signal: effectSignal,
         });
         try {

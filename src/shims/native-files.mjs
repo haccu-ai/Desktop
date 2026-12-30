@@ -247,7 +247,7 @@ export function createNativeFiles({
       return desktop("open-url", normalized, loginId, signal, { script, supervisor });
     }
     return platform === "linux"
-      ? appProcess.runLinuxOpenUrl({ url: normalized, signal })
+      ? appProcess.runLinuxOpenUrl({ url: normalized, signal, ...(loginId && onRetire ? {onRetire} : {}) })
       : desktop("open-url", normalized, null, signal);
   }
   async function mailFile({ action, artifactId, fileName = null, subject, signal } = {}) {

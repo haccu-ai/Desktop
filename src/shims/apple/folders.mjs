@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import { readdir } from "node:fs/promises";
 import { hostCall } from "./bridge.mjs";
@@ -6,15 +7,25 @@ const mount = "/mnt/haccu-folders/";
 const valid = id => /^[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}$/.test(id);
 const unavailable = () => Object.assign(Error("HOST_LOCATION_INPUT_INVALID"),{code:"HOST_LOCATION_INPUT_INVALID"});
 
+// VirtioFS can publish a successful grant after the host replies. Recheck
+// only the opaque key in the synthetic root, not the picker or the user's files.
+async function grantVisible(directory,key,signal) {
+  for (const wait of [0,25,75,200,400,800]) {
+    if (wait) await delay(wait,undefined,{signal});
+    const ids = await readdir(directory);
+    signal?.throwIfAborted();
+    if (ids.includes(key)) return true;
+  }
+  return false;
+}
+
 export async function chooseHostDirectory({signal,readOnly=true}={}) {
   const result = await hostCall([readOnly ? "import-directory" : "directory"],{signal,timeout:600000});
   if (result.status !== 0) throw unavailable();
   if (result.key === "") return {cancelled:true};
   if (!valid(result.key)) throw unavailable();
   const directory = readOnly ? "/run/haccu/imports/" : mount;
-  // VirtioFS publishes changes to this synthetic root asynchronously.
-  // Read only grant IDs, never the contents of a user's directory.
-  if (!(await readdir(directory)).includes(result.key)) throw unavailable();
+  if (!await grantVisible(directory,result.key,signal)) throw unavailable();
   return {path:directory+result.key};
 }
 
@@ -50,7 +61,7 @@ export async function authoriseDownloads({signal}) {
   };
   try {
     const result = await hostCall(["permit-downloads",key],{signal,timeout:600000});
-    if (result.status === 0 && result.key === key && (await readdir("/run/haccu/imports")).includes(key))
+    if (result.status === 0 && result.key === key && await grantVisible("/run/haccu/imports/",key,signal))
       return {display:result.display,path:"/run/haccu/imports/"+key,release};
   } catch { /* Retire even if the native response was interrupted. */ }
   await release();

@@ -84,7 +84,7 @@ export function mountBrowser(host,{createRightPaneElement}) {
    if(state&&state.status!=='error')model.collapse(path);
    else return model.expand(path);
   }
-  function renderFiles(active,text,items){
+  function renderFiles(active,text,items,focus){
    const root=model.state('');
    if(!root)return;
    if(root.status!=='ready')return note(root.status==='loading'?'Loading…':'Choose Project files to try again.');
@@ -107,6 +107,7 @@ export function mountBrowser(host,{createRightPaneElement}) {
     }else{expander.disabled=true;expander.hidden=true;expander.setAttribute('aria-hidden','true')}
     const b=line(branch,name,open,expander,depth);
     b.title=path;
+    if(focus?.path===path)(focus.expand?expander:b).focus({preventScroll:true});
     if(current)b.parentElement.setAttribute('aria-current','page');
     if(folder||hasSymbols)b.setAttribute('aria-expanded',String(isOpen));
     if(hasSymbols&&isOpen)showSymbols(branch,items,active,text,depth+1);
@@ -129,9 +130,12 @@ export function mountBrowser(host,{createRightPaneElement}) {
     const outline=controls.querySelector('[data-view="Symbols"]');
     outline.title=outline.dataset.localUiTooltip=caption;outline.setAttribute('aria-label',caption);
     controls.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===mode)));
+    const target=document.activeElement;
+    const focus=branch.contains(target)&&target.hasAttribute('aria-expanded')?
+      {path:target.parentElement.lastElementChild.title,expand:target.hasAttribute('data-expandable')}:null;
     browserHeading.textContent=mode==='Symbols'?caption:mode;branch.replaceChildren();
     if(mode==='Symbols')return showSymbols(branch,items,active,text);
-    if(mode==='Project files')return renderFiles(active,text,items);
+    if(mode==='Project files')return renderFiles(active,text,items,focus);
     const entries=await (mode==='Changes'?host.changes():host.dependencies());
     if(ticket!==epoch||!visible())return;
     const moved=()=>host.active()!==active||(active?host.buffer():'')!==text;

@@ -1,3 +1,4 @@
+import { assertIsolatedOpenAIHeaders } from "./openai-bindings.mjs";
 import { createProvider, envApiKeyAuth } from "@earendil-works/pi-ai";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { profileError } from "./profile-schema.mjs";
@@ -23,6 +24,7 @@ export function createCompatibleProvider({ profileId, readCommitted }) {
     async resolve(input) {
       const profile = current(); input.signal.throwIfAborted();
       if (profile.disconnected) return undefined;
+      assertIsolatedOpenAIHeaders();
       if (profile.authMode === "none") return { auth: { apiKey: "mira-no-auth-sentinel", baseUrl: profile.baseUrl,
         headers: { Authorization: null, "OpenAI-Organization": null, "OpenAI-Project": null } } };
       // Legacy keys have no verifiable destination: reconnect rather than guess.

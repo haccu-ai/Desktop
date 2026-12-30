@@ -98,7 +98,9 @@ export function bindCommandOutput({signal,footer},conversationId,editor,host){
         link.onclick=async()=>{
           if(item!==latest||signal.aborted)return;
           link.disabled=true;
-          if(!await host.reload(match[1])||signal.aborted||session!==dialog||item!==latest)return;
+          const loaded=await host.reload(match[1]);
+          if(signal.aborted||session!==dialog||item!==latest)return;
+          if(!loaded){link.disabled=false;return}
           const checked=await editor.status(item.jobId,item.paths).catch(()=>null);
           if(signal.aborted||session!==dialog||item!==latest)return;
           if(!checked?.matchesInputs||checked.stale||host.active()!==match[1]||

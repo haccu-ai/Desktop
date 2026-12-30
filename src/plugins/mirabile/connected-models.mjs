@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { decodeTargetIdentity } from "../../lib/model-target-identity.mjs";
+import { decodeTargetIdentity, encodeHostedIdentity } from "../../lib/model-target-identity.mjs";
 
 function connectedChoice(identity, label, account) {
   const binding = { kind: "connected", identity, ...(account ? {account} : {}) };
@@ -50,4 +50,27 @@ export function inputRow({roleId, primary, busy, items, binding, verified, optio
   if (effectivePath) return {...result, status:"ready", reason:null};
   if (!binding) return {...result, status:"unassigned", reason:null};
   return {...result, status:"unavailable", reason:binding.kind === "connected" ? "target_unsupported" : "dependency_missing"};
+}
+
+// Speech-only endpoints need no chat token limits. Keep them out of the chat
+// target list while retaining the same canonical identity and destination.
+export function mediaInputs(items,inventory) {
+  const names=new Map(inventory.fixed?.map(row=>[row.id,row.name]));
+  const rows=items.map(item=>{
+    const connectionName=names.get(item.metadata.provider);
+    return connectionName ? {...item,metadata:{...item.metadata,connectionName}} : item;
+  }), seen=new Set(items.map(row=>row.identity));
+  for(const profile of [...inventory.fixed ?? [],...inventory.compatible ?? []]) {
+    if(!profile.available || !profile.auth?.configured) continue;
+    for(const model of profile.models ?? []) {
+      if(!model.transcription) continue;
+      let identity;
+      try {identity=encodeHostedIdentity(profile.id,model.id);} catch {continue;}
+      if(seen.has(identity)) continue;
+      seen.add(identity);
+      rows.push({identity,account:profile.account,audio:true,metadata:{name:model.name ?? model.id,connectionName:profile.name,
+        provider:profile.id, input:[]}});
+    }
+  }
+  return rows;
 }

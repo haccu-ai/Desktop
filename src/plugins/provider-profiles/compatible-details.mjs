@@ -9,6 +9,8 @@ export function catalogueDetails(model) {
     input: Array.isArray(modes) ? (modes.includes("image") ? ["text", "image"] : ["text"]) : undefined,
     reasoning: typeof model.reasoning === "boolean" ? model.reasoning :
       Array.isArray(model.supported_parameters) && model.supported_parameters.includes("reasoning") ? true : undefined,
+    generation: Array.isArray(model.supported_endpoints) && model.supported_endpoints.some(path =>
+      path === "/v1/images/generations" || path === "/images/generations"),
     transcription: Array.isArray(model.supported_endpoints) && model.supported_endpoints.some(path =>
       path === "/v1/audio/transcriptions" || path === "/audio/transcriptions"),
     nativeDetails: model.owned_by === "ollama" };

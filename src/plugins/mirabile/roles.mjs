@@ -1,10 +1,10 @@
 import { roleRows } from "./role-rows.mjs";
 import { accelerationProjection } from "./acceleration-projection.mjs";
 import { validGroup, destinationChanged, holdChoices, temporaryHelpers } from "./helper-candidates.mjs";
-import { imageAccount, imageEndpoint } from "../../lib/image-routes.mjs";
+import { imageAccount, accountImages } from "../../lib/image-routes.mjs";
 import { decodeTargetIdentity } from "../../lib/model-target-identity.mjs";
 import { readCheckedFile } from "../../lib/checked-read.mjs";
-import { connectedChoices, automaticGeneration, automaticInput, inputRow } from "./connected-models.mjs";
+import { mediaInputs, connectedChoices, automaticGeneration, automaticInput, inputRow } from "./connected-models.mjs";
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -160,16 +160,22 @@ export function createRoleOwner({
   const imageEligible = profile => profile?.auth?.configured === true &&
     profile.available === true && !!imageAccount(profile);
   const generationOptions = async (projection, identity) => {
-    const eligible = (projection.compatible ?? []).filter(imageEligible);
+    const eligible = [...projection.fixed ?? [],...projection.compatible ?? []].filter(imageEligible);
     const options = [];
     for (const profile of [...eligible].sort(byId))
-      for (const model of [...(catalogue ?? [])].sort(byId)) {
-        if (model.provider !== imageAccount(profile) || !imageEndpoint(model)) continue;
+      for (const model of accountImages(profile,catalogue ?? []).sort(byId)) {
         const binding = { ...(profile.account ? {account:profile.account} : {}), credentialProfileId: profile.id, imageProviderId: model.provider, imageModelId: model.id };
         options.push(Object.freeze({ id: sha256(canonical({ v: 1, roleId: "image-generation", binding, profileRevision: profile.revision,
-          piGeneration: identity.piGeneration, imageCatalogueArtifactId: identity.imageCatalogueArtifactId })), label: `${profile.name} — ${model.name ?? model.id}`, downloadBytes: 0, binding, profileRevision: profile.revision }));
+          piGeneration: identity.piGeneration, imageCatalogueArtifactId: identity.imageCatalogueArtifactId })), label: `${profile.name ?? profile.id} — ${model.name ?? model.id}`, downloadBytes: 0, binding, profileRevision: profile.revision }));
       }
     return { eligible, options };
+  };
+  const readMedia = async (signal, inventory) => {
+    const read=providerProfiles.captureRead?.();
+    inventory ??= await providerProfiles.snapshot();
+    const items=await readConnected(signal,inventory);
+    read?.assertCurrent();
+    return mediaInputs(items,inventory);
   };
   const rows = async ({modelIdentity,captured,signal = retirementSignal}) => {
     const read = providerProfiles.captureRead?.();
@@ -177,7 +183,7 @@ export function createRoleOwner({
     active();
     if (current().revision !== captured.revision) fail("MIRA_ROLE_STALE");
     const primary = await readPrimary(modelIdentity ?? null,projection);
-    const items = await readConnected(signal,projection);
+    const items = await readMedia(signal,projection);
     read?.assertCurrent();
     const generation = await generationOptions(projection,await requireIdentity("MIRA_ROLE_INPUT_INVALID"));
     signal.throwIfAborted();
@@ -205,7 +211,7 @@ export function createRoleOwner({
     active();
     if (current().revision !== captured.revision) fail("MIRA_ROLE_STALE");
     const busy = isJobBusy();
-    const items = await readConnected(signal);
+    const items = await readMedia(signal);
     signal?.throwIfAborted();
     if (current().revision !== captured.revision) fail("MIRA_ROLE_STALE");
     const effective = withHelpers(captured,primary,items);
@@ -270,7 +276,7 @@ export function createRoleOwner({
         if (!option || !profile || profile.available === false) fail("MIRA_ROLE_STALE");
         binding = option.binding;
       } else {
-        const option = [localOption(roleId), ...connectedChoices(await readConnected(signal,projection), roleId)].find(item => item.id === body.optionId);
+        const option = [localOption(roleId), ...connectedChoices(await readMedia(signal,projection), roleId)].find(item => item.id === body.optionId);
         ownAssert();
         if (!option || option.id !== body.optionId) fail("MIRA_ROLE_STALE");
         binding = option.binding;
@@ -364,7 +370,7 @@ export function createRoleOwner({
     work.finally(() => { if (mutationWork === work) mutationWork = undefined; }).catch(() => {});
     return work.then(() => grouped ? {revision:before.revision+1} : snapshot());
   };
-  const profileRevisionFor = (projection, profileId) => (projection.compatible ?? []).find((item) => item?.id === profileId)?.revision;
+  const profileRevisionFor = (projection, profileId) => [...projection.fixed ?? [],...projection.compatible ?? []].find((item) => item?.id === profileId)?.revision;
   return Object.freeze({
     initialize,
     snapshot,
@@ -372,7 +378,7 @@ export function createRoleOwner({
     async resolve(identity, roleIds, signal) {
       const saved = capture(identity);
       if (!identity || roleIds.every(id => saved.bindings[id])) return saved;
-      const items = roleIds.some(id => id !== "image-generation" && !saved.bindings[id]) ? await readConnected(signal) : [];
+      const items = roleIds.some(id => id !== "image-generation" && !saved.bindings[id]) ? await readMedia(signal) : [];
       const primary = preferredHelpers(current(),identity)["image-understanding"] && roleIds.includes("image-understanding")
         ? await readPrimary(identity) : {identity};
       const {bindings} = withHelpers(saved,primary,items);

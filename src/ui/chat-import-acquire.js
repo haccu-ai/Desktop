@@ -212,7 +212,7 @@ export function createAcquisitionPages({failure,ask,ui,readManifest,guided,run,h
     const search=createRightPaneField(ui("overview.searchThreads"),"search");
     search.setAttribute("aria-label",ui("overview.searchThreads"));
     const all=buildChoice(),file=button(text("program.folder"),"action",()=>showFile({app:app.id},"coding"));
-    let rows=[],shown=[],listed;
+    let rows=[],shown=[],listed,retry=false;
     const picked=()=>rows.filter(row=>row.input.checked);
     const go=next(async()=>{
       if(!rows.length) return load();
@@ -226,15 +226,14 @@ export function createAcquisitionPages({failure,ask,ui,readManifest,guided,run,h
       Object.assign(state,{job:null,acquired:false,preview:null});
       if(job) await host.cancel(job).catch(()=>{});
       if(run()===state && state.phase==="sessions"){
-        rows=[];draw();
-        go.disabled=false;go.textContent=text("program.tryAgain");
+        rows=[];retry=true;draw();
       }
     },true);
     const sync=()=>{
       const count=picked().length;
       reflectBulkChoice(all,shown.filter(row=>row.input.checked).length,shown.length);
-      go.disabled=!count;
-      go.textContent=text("wizard.next")+(count?" ("+count+")":"");
+      go.disabled=!retry && !count;
+      go.textContent=retry?text("program.tryAgain"):text("wizard.next")+(count?" ("+count+")":"");
     };
     const draw=()=>{
       const query=search.value.trim().toLocaleLowerCase();
@@ -243,10 +242,10 @@ export function createAcquisitionPages({failure,ask,ui,readManifest,guided,run,h
       sync();
     };
     async function load() {
-      rows=[];draw();
+      rows=[];retry=false;draw();
       const result=await send("local/take",{app:app.id,inspect:true},true);
       if(run()?.phase!=="sessions") return;
-      if(!result?.threads){go.disabled=false;go.textContent=text("program.tryAgain");return;}
+      if(!result?.threads){retry=true;sync();return;}
       listed=run().job;
       rows=result.threads.map(({id,title,project,modified})=>{
         const detail=[project,longDate(modified)].filter(Boolean).join(" · ");

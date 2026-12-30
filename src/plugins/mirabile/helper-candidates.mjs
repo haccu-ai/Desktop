@@ -10,7 +10,7 @@ local.addSubnet("fc00::",7,"ipv6");
 
 // No DNS lookup. This is ordering, never a trust decision.
 function destination(profile, fixed) {
-  if (fixed) return {rank:2, host:profile.id};
+  if (fixed) return {rank:["openai-chatgpt","openai-codex"].includes(profile.id) ? -1 : 2, host:profile.name ?? profile.id};
   let url;
   try { url = new URL(profile.baseUrl); } catch { return; }
   const ip = url.hostname.replace(/^\[|\]$/g,"");
@@ -21,11 +21,11 @@ function destination(profile, fixed) {
 const digest = values => createHash("sha256").update(JSON.stringify(values)).digest("hex");
 const byChoice = (a,b) => a.rank - b.rank || a.label.localeCompare(b.label,"en") || a.id.localeCompare(b.id);
 
-// Each role gets up to three suggestions. Give each eligible connection one
+// Keep all sources reachable. Give each eligible connection one
 // place before taking a second model from it, within its priority tier.
 function shortlist(choices) {
   const result = [], seen = new Set();
-  for (const rank of [0,1,2]) {
+  for (const rank of [-1,0,1,2]) {
     const rest = [];
     for (const choice of choices) {
       if (choice.rank !== rank) continue;
@@ -34,7 +34,7 @@ function shortlist(choices) {
     }
     result.push(...rest);
   }
-  return result.slice(0,3);
+  return result;
 }
 
 export function helperCandidates(projection, roleId, options) {

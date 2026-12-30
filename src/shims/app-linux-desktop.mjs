@@ -278,7 +278,7 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
         throw new Error("MIRA_DEFAULT_APPLICATION_UNAVAILABLE");
       return openDesktopItem(path, signal);
     },
-    runLinuxOpenUrl({ url, signal } = {}) {
+    async runLinuxOpenUrl({ url, signal, onRetire } = {}) {
       let parsed;
       try {
         parsed = new URL(url);
@@ -292,7 +292,21 @@ export function createLinuxDesktop({ parentSignal, runCycleAChild } = {}) {
         parsed.href.includes("\0")
       )
         throw new Error("MIRA_DESKTOP_URL_INVALID");
-      return openDesktopItem(parsed.href, signal);
+      if (!onRetire || !parsed.searchParams.get("state")) return openDesktopItem(parsed.href, signal);
+      const receipt = await singleLine("/usr/bin/python3", [browserPresentation, "login", parsed.href], signal, "MIRA_DESKTOP_HANDOFF");
+      if (/^[1-9]\d*:[1-9]\d*(?::[1-9]\d*)?:[a-f0-9]{64}$/.test(receipt) && !signal?.aborted) {
+        let retired = false;
+        onRetire(complete => {
+          if (retired) return;
+          retired = true;
+          if (complete !== true || signal?.aborted) return;
+          return runCycleAChild("/usr/bin/python3", [browserPresentation, "retire", receipt], {
+            timeout: 1800, context: { env: desktopEnvironment, stdio: "ignore" },
+            errorPrefix: "MIRA_FOCUS_RESTORE",
+          }).catch(() => {});
+        });
+      }
+      return Object.freeze({ handedOff: true });
     },
     // Best effort only: a missed or failed activation never surfaces to the caller.
     async runLinuxRestoreFocus({ signal } = {}) {

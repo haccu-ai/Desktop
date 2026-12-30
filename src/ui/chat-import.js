@@ -1,6 +1,6 @@
-import {restoreSeamFiling} from "./seam-membership.js";
+import {removeSeamFiling,restoreSeamFiling} from "./seam-membership.js";
 import { buildLineItemCard, cardActionColumn } from "./style-central.js";
-import { createChatImportStore, verifyWindow, restoreWindowSettings, undoWindowSettings } from "./chat-import-store.js";
+import { recoverImportReceipts, createChatImportStore, verifyWindow, restoreWindowSettings, undoWindowSettings } from "./chat-import-store.js";
 import { providerConnectMenu } from "./provider-connect-menu.js";
 import { identityOf, fillText } from "./chat-import-select.js";
 import { createImportWizard } from "./chat-import-wizard.js";
@@ -159,13 +159,7 @@ function createHost(store, label, seams) {
     const settings = last.counts.settings > 0 ? (await read(`/${last.jobId}/settings`)).saved : null;
     const keptSettings = settings ? undoWindowSettings(settings).map((id) => label(`backup.${id}`)) : [];
     // Filing cleanup cannot invalidate already completed chat removals.
-    if(seams && gone.removed.length){
-      try{
-        let state=await seams.refresh();
-        for(const conversationId of gone.removed) if(state.seams.some(s=>s.conversationId===conversationId))
-          state=await seams.change({kind:"unlink",conversationId},undefined,state.revision);
-      }catch{ /* Preserve the undo receipt even if the catalogue is unavailable. */ }
-    }
+    if(seams && gone.removed.length)await removeSeamFiling(seams,gone.removed);
     return receipts(base, { ...gone, ...back }, rows => ({ revision: claim.revision, ...rows, keptSettings }), token);
   }
 
@@ -273,12 +267,7 @@ function createHost(store, label, seams) {
       }
       // Membership only for chats this browser holds with the import's receipt.
       // A chat waiting for a map is confirmed too, so its provisional placement is recorded (O18).
-      const resumed = [];
-      for (const { id, key } of made.recoverable ?? []) {
-        signal.throwIfAborted();
-        if (!await store.verifyReceipt(id, key, made.jobId)) throw Object.assign(new Error("MIRA_CHAT_IMPORT_STALE"), { text: "stale.text" });
-        resumed.push(id);
-      }
+      const resumed = await recoverImportReceipts(store,made,filing,signal);
       const confirm = made.chats.filter((row) => (row.state === "pending" || row.state === "awaiting map") && held.has(row.conversationId)).map((row) => row.conversationId);
       signal.throwIfAborted();
       for (let start = 0; start < confirm.length; start += 50) await post(`/${job}/confirm`, { conversationIds: confirm.slice(start, start + 50) }, signal);
