@@ -372,7 +372,12 @@ export function createModelSelector({
     try { await refreshTargets(); }
     catch { renderModelLoading({state:"error",error:ui("model.statusUnavailable")}); return; }
     if (runtimeInfo?.model?.state === "loading") {
-      renderModelLoading(runtimeInfo.model); void monitorModelLoad(); return;
+      renderModelLoading(runtimeInfo.model);
+      void monitorModelLoad({onUnconfigured: model => {
+        runtimeInfo = {...runtimeInfo, model};
+        if (!hasConfiguredModel()) void showModelSetupRequiredMessage();
+      }});
+      return;
     }
     const trigger = [...document.querySelectorAll('form.conversation-chat-form [data-local-ui-model-picker="true"]')]
       .find(button => button.getClientRects().length > 0);
@@ -389,9 +394,10 @@ export function createModelSelector({
     if (notify) onModelStateChanged();
   }
   let startupRestore;
-  async function needsRestoreChoice() {
+  async function needsRestoreChoice(graphicsDecision) {
     const failed = await startupRestore;
-    if (failed !== "restore-failed" || hasConfiguredModel()) return false;
+    const deferred = graphicsDecision === "deferred" && runtimeInfo?.model?.state === "unconfigured";
+    if ((!deferred && failed !== "restore-failed") || hasConfiguredModel()) return false;
     const preferred = ready(draftDefaultIdentity);
     return !preferred || preferred.target.provider === "local-runtime";
   }

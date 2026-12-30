@@ -52,7 +52,7 @@ export function createModelLoadingDialog({ api, ui, uiHtml, createAppModal, mode
     showLoadingDialog();
   }
   let modelLoadPoll = null;
-  async function monitorModelLoad({ startup = false } = {}) {
+  async function monitorModelLoad({ startup = false, onUnconfigured } = {}) {
     if (modelLoadPoll) return modelLoadPoll;
     modelLoadPoll = (async () => {
       const deadline = Date.now() + 20 * 60_000;
@@ -77,7 +77,12 @@ export function createModelLoadingDialog({ api, ui, uiHtml, createAppModal, mode
           if (!current.error) setTimeout(() => { if (modelLoadingState === "ready") hideLoadingDialog(); }, 650);
           return;
         }
-        if (startup && current?.state === "error") {
+        if (current?.state === "unconfigured" && onUnconfigured) {
+          hideLoadingDialog();
+          onUnconfigured(current);
+          return;
+        }
+        if (startup && (current?.state === "error" || current?.state === "unconfigured")) {
           hideLoadingDialog();
           return "restore-failed";
         }

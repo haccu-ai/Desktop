@@ -128,7 +128,8 @@
     const promise = (async () => {
       const response = await nativeBrowserFetch("/_runtime/gpu/startup", { method: "GET" });
       const body = await response.clone().json().catch(() => null);
-      if (response.status === 200 && (body?.kind === "selected" || body?.kind === "deferred")) return true;
+      if (response.status === 200 && body?.kind === "selected") return true;
+      if (response.status === 200 && body?.kind === "deferred") return body.kind;
       if (response.status === 202 && body?.kind === "gpu-choice") {
         let action = body;
         for (;;) {

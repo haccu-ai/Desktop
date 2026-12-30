@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { inspectCycleAModel, assertCycleAModelFactsCurrent } from "./model-facts.mjs";
-import { readCycleADevices, readCycleATopologySupplement, readCycleAOwnedMemory, readCycleADisplayLabels } from "./gpu-facts.mjs";
+import { readCycleAInventory, readCycleADevices, readCycleATopologySupplement, readCycleAOwnedMemory, readCycleADisplayLabels } from "./gpu-facts.mjs";
 import { createGpuPreferenceOwner, recommendGpuSet } from "./gpu-policy.mjs";
 import { fileFactDigest } from "./selection-state.mjs";
 import { admitCycleAModel } from "./profile-policy.mjs";
@@ -87,12 +87,12 @@ export function createCycleABrowseService({ deferUnremembered = false, selection
     if (startup.state === "CHOOSING" && startup.action && actions.has(startup.action.token)) return startup.state;
     // Retry only a failed inventory read for a waiting restore. Never repeat
     // the preference commit, the prompt or a model load.
-    const inventory = () => readCycleADevices({ runFacts, signal: controller.signal });
-    const devices = await inventory().catch(error => {
+    const inventory = () => readCycleAInventory({ runFacts, signal: controller.signal });
+    const {devices, hidden} = await inventory().catch(error => {
       if (!waiting.size || retired || controller.signal.aborted || !error.cause) throw error;
       return inventory();
     });
-    const initialized = devices.length > 1 && bootModel ? await owner.initialize(devices, bootModel) : null;
+    const initialized = devices.length > 1 && bootModel ? await owner.initialize(devices, bootModel, hidden) : null;
     controller.signal.throwIfAborted();
     // A concurrent UI or recovery caller may already have settled this boot.
     if (startup.state === "SELECTED" || retired || actions.has(startup.action?.token)) return startup.state;
@@ -279,12 +279,12 @@ export function createCycleABrowseService({ deferUnremembered = false, selection
       return {status:400, body:{error:{code:"LOCAL_MODEL_FILE_MISSING",message:"That model file has moved or been removed. Use Add new… to locate it."}}};
     }
     const admission = admitCycleAModel(facts); if (!admission.admitted) return { status: 400, body: { error: { code: admission.code, message: "Model is not supported for chat" } } };
-    const devices = await readCycleADevices({ runFacts, signal: controller.signal });
+    const {devices, hidden} = await readCycleAInventory({ runFacts, signal: controller.signal });
     // Key the choice to verified file facts, never the name or the last active GPU set.
     let ids = devices.map(device => device.id);
     if (devices.length > 1) {
       const modelKey = fileFactDigest(facts);
-      const { basis, generation, selectedDeviceIds } = await owner.initialize(devices, modelKey);
+      const { basis, generation, selectedDeviceIds } = await owner.initialize(devices, modelKey, hidden);
       if (retired || controller.signal.aborted) return stopped();
       if (settingsOnly || reviewGpu || !selectedDeviceIds) {
         const action = createAction({ facts, remembered, modelKey, settingsOnly, devices, basis, generation,

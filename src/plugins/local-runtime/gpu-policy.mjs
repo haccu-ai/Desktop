@@ -108,14 +108,24 @@ export function modelGpuChoices(bytes) {
   return {};
 }
 
-function savedChoice(bytes, devices, modelKey) {
+function savedChoice(bytes, devices, modelKey, hidden) {
   if (!bytes) return null;
   if (!modelKey) return validateRememberedGpuSelection(bytes, devices);
-  return validateModelChoice(modelGpuChoices(bytes)[modelKey], devices);
+  return validateModelChoice(modelGpuChoices(bytes)[modelKey], devices, hidden);
 }
 
-export function validateModelChoice(entry, devices) {
+export function validateModelChoice(entry, devices, excluded) {
   if (!entry) return null;
+  // #800 hides Vulkan adapters on CUDA hosts. Project a valid legacy
+  // preference onto that same family without adding cards or rewriting it.
+  if (excluded?.length && validDevices(entry.inventory) && entry.inventory.length > devices.length) {
+    if (!validateRememberedGpuSelection(Buffer.from(JSON.stringify(entry)), entry.inventory)) return null;
+    // Only discard adapters still observed by this probe, never missing hardware.
+    const hidden = new Set(entry.inventory.filter(old => excluded.some(d =>
+      d.id === old.id && d.name === old.name && d.description === old.description)).map(d => d.id));
+    entry = { ...entry, inventory: entry.inventory.filter(d => !hidden.has(d.id)),
+      selected: entry.selected.filter(id => !hidden.has(id)) };
+  }
   const ids = validateRememberedGpuSelection(Buffer.from(JSON.stringify(entry)), devices);
   return ids && !inventoryChanged(entry.inventory, devices) ? ids : null;
 }
@@ -143,7 +153,7 @@ export function createGpuPreferenceOwner({ dataRoot, read = readFile, write = at
   const snapshot = async () => { try { const bytes = Buffer.from(await read(path)); return { bytes, basis: digest(bytes), generation }; } catch (error) { if (error?.code === "ENOENT") return { bytes: null, basis: "ABSENT", generation }; throw error; } };
   const debtMarkerPresent = async () => { try { await read(debtPath); return true; } catch (error) { if (error?.code === "ENOENT") return false; throw error; } };
   const enqueue = (job) => { const active = tail.then(job, job); tail = active.catch(() => {}); return active; };
-  return Object.freeze({ path, debtPath, get generation() { return generation; }, get debt() { return debt; }, snapshot, async initialize(devices, modelKey) { const state = await snapshot(); const quarantined = await debtMarkerPresent(); debt = quarantined; return { ...state, debt: quarantined, selectedDeviceIds: quarantined ? null : savedChoice(state.bytes, devices, modelKey) }; }, commitGpuPreference(input) { return enqueue(async () => {
+  return Object.freeze({ path, debtPath, get generation() { return generation; }, get debt() { return debt; }, snapshot, async initialize(devices, modelKey, hidden) { const state = await snapshot(); const quarantined = await debtMarkerPresent(); debt = quarantined; return { ...state, debt: quarantined, selectedDeviceIds: quarantined ? null : savedChoice(state.bytes, devices, modelKey, hidden) }; }, commitGpuPreference(input) { return enqueue(async () => {
     const { devices, freshDevices = devices, selectedDeviceIds, remember, basis, generation: capturedGeneration, isStale, acceptCommit } = input;
     // F00-A07/A15 — the caller's staleness probe (incarnation retirement or
     // the action's abort) fences every PRE-commit step: a decision that is

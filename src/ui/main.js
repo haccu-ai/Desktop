@@ -497,8 +497,8 @@ export async function start(dependencies) {
     requestReconcile = reconcileUi;
     reconcileUi();
     ready(reconcileUi);
-    await earlyBridge.startupGraphicsDecision;
-    if (await modelSelectorUi.needsRestoreChoice()) {
+    const graphicsDecision = await earlyBridge.startupGraphicsDecision;
+    if (await modelSelectorUi.needsRestoreChoice(graphicsDecision)) {
       void dialogs.promptForInitialModel();
       return;
     }

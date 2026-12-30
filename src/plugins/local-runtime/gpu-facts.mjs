@@ -5,7 +5,11 @@ const LIMIT = 262144;
 const csv = (text, count) => typeof text === "string" ? text.trim().split(/\r?\n/).filter(Boolean).map((line) => line.split(",").map((item) => item.trim())).filter((parts) => parts.length === count) : [];
 const exactInteger = (value) => /^\d+$/.test(String(value).trim()) ? Number(value) : null;
 
-export async function readCycleADevices({ runFacts, signal } = {}) {
+export async function readCycleADevices(options) {
+  return (await readCycleAInventory(options)).devices;
+}
+
+export async function readCycleAInventory({ runFacts, signal } = {}) {
   if (typeof runFacts !== "function") throw new Error("PHASE3_CYCLE_A_GPU_VENDOR_HELPER_MISSING");
   let parsed;
   try {
@@ -38,11 +42,11 @@ export async function readCycleADevices({ runFacts, signal } = {}) {
   if (new Set(filtered.map(d => d.id)).size !== filtered.length) throw new Error("PHASE3_CYCLE_A_GPU_VENDOR_INVALID");
   // #800: one family for the chooser, fit, restore and launch. llama.cpp
   // exposes all adapters; splitting CUDA and Iris made prefill 24x slower.
-  if (cuda.length) return Object.freeze(cuda);
+  if (cuda.length) return { devices: Object.freeze(cuda), hidden: filtered.filter(isVulkan) };
   const families = [isAmd, isIntel];
   const family = families.find(matches => filtered.some(d => matches(d) && !sharesHostMemory(d)))
     ?? families.find(matches => filtered.some(matches));
-  return Object.freeze(family ? filtered.filter(family) : filtered);
+  return { devices: Object.freeze(family ? filtered.filter(family) : filtered) };
 }
 
 const isAmd = d => isVulkan(d) && /\b(?:AMD|Radeon|ATI|Advanced Micro Devices)\b/i.test(d.description);
