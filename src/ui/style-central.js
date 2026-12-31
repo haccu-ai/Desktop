@@ -61,11 +61,11 @@ export function buildFieldChoice(input, label, field) {
   return row;
 }
 
-export function sidebarCollectionMarkup({group, item, icon, open, title, options, add}, ui, uiHtml) {
+export function sidebarCollectionMarkup({group, item, icon, open, title, options, add, hint}, ui, uiHtml) {
   const createItem = dropdownItem(ui(add), {variant:"action"});
   createItem.dataset.add = item;
   return `<div class="mira-nav-section--group local-ui-sidebar-group${group === "libraries" ? " mira-nav-section--last" : ""}">
-        <div class="mira-nav-section__heading local-ui-sidebar-group-heading"><div class="mira-nav-row--split local-ui-collection-nav">${buttonMarkup(`${icon}${buildDropdownChevron().outerHTML}`, {className:`mira-button--expand local-ui-collection-toggle-button local-ui-${group}-toggle-button`, attributes:{"aria-label":ui(open), "data-local-ui-tooltip":ui(open), "data-open-label":ui(open), "data-expandable":"false"}})}${buttonMarkup(`<span>${uiHtml(title)}</span>`, {className:`mira-nav-row__link local-ui-sidebar-link local-ui-${group}-page-link`})}</div>${buildMenuButton({ surface: "group", label: ui(options) }).outerHTML}<div class="local-ui-sidebar-group-menu" role="menu" hidden>${createItem.outerHTML}</div></div>
+        <div class="mira-nav-section__heading local-ui-sidebar-group-heading"><div class="mira-nav-row--split local-ui-collection-nav"${hint ? ` data-local-ui-sidebar-hint="${hint}"` : ""}>${buttonMarkup(`${icon}${buildDropdownChevron().outerHTML}`, {className:`mira-button--expand local-ui-collection-toggle-button local-ui-${group}-toggle-button`, attributes:{"aria-label":ui(open), "data-local-ui-tooltip":ui(open), "data-open-label":ui(open), "data-expandable":"false"}})}${buttonMarkup(`<span>${uiHtml(title)}</span>`, {className:`mira-nav-row__link local-ui-sidebar-link local-ui-${group}-page-link`})}</div>${buildMenuButton({ surface: "group", label: ui(options) }).outerHTML}<div class="local-ui-sidebar-group-menu" role="menu" hidden>${createItem.outerHTML}</div></div>
         <div class="mira-nav-section__items local-ui-sidebar-submenu mira-nav-section__children local-ui-sidebar-children local-ui-${item}-submenu" hidden></div>
       </div>`;
 }

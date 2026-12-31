@@ -35,10 +35,10 @@ export async function runCycleAChild({
   let child;
   try {
     child = spawn(command, args, {
-      shell: false,
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
       ...context,
+      shell: false,
     });
   } catch {
     throw new Error(`${errorPrefix}_SPAWN_FAILED`);

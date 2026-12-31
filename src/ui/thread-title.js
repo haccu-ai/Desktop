@@ -56,3 +56,38 @@ export function clipTitle(topic, limit = 80) {
 
 // Generic conversation, tab and IndexedDB-thread state. Rendering and all
 // cross-domain actions are supplied by main, the composition root.
+
+// A button consumes Space on keypress and activates on keyup. Edit text inside
+// it instead, preserving native typing, selection, undo and paste.
+export function editThreadTitle(label, original, spellcheck, finish, description) {
+  if (!label || label.isContentEditable || label.querySelector("[contenteditable]")) return;
+  const editor = label.matches("button") ? document.createElement("span") : label;
+  if (editor !== label) label.replaceChildren(editor);
+  editor.textContent = original;
+  editor.contentEditable = "plaintext-only";
+  editor.spellcheck = spellcheck;
+  if (description) editor.setAttribute("aria-label", description);
+  const controller = new AbortController();
+  const options = {signal: controller.signal};
+  const end = save => {
+    controller.abort();
+    const next = editor.textContent.replace(/\s+/g," ").trim().slice(0,200);
+    editor.removeAttribute("contenteditable");
+    if (description) editor.removeAttribute("aria-label");
+    label.textContent = save && next ? next : original;
+    finish(save && next && next !== original ? next : null);
+  };
+  editor.addEventListener("click", event => event.stopPropagation(), options);
+  editor.addEventListener("blur", () => end(false), options);
+  editor.addEventListener("keydown", event => {
+    event.stopPropagation();
+    if (event.isComposing || !["Enter","Escape"].includes(event.key)) return;
+    event.preventDefault();
+    end(event.key === "Enter");
+  }, options);
+  editor.addEventListener("keyup", event => {
+    if (event.key === " ") event.preventDefault();
+  }, options);
+  editor.focus();
+  getSelection().selectAllChildren(editor);
+}

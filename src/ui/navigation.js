@@ -217,9 +217,7 @@ export function createNavigation({ ui, vendorDom, configureMenuSurface, position
         icon.dataset.localUiSidebarMainTooltip = "true";
       }
     }
-    // An expansion can hide the icon before pointerout reaches the old target.
-    const tip = document.getElementById("local-ui-sidebar-tooltip");
-    if (expanded && tip?.dataset.localUiTooltipCategory === "main" && !tip.hidden) tip.hidden = true;
+    // Preferences observes data-local-ui-expanded and dismisses obsolete targets.
   };
   const reconcileSidebar = ({ aside, navigationButton, sidebarProjects, configureThreadSections, closeManagementPages, showThreadsOverview, threadsOverviewPage, openRoute, configureSidebarFooterGeometry }) => {
     const expanded = navigationButton.getAttribute("aria-label") === "Collapse navigation"; styleSidebarState(aside, expanded); navigationButton.classList.add("local-ui-sidebar-navigation-button"); navigationButton.dataset.localUiSidebarState = expanded ? "expanded" : "collapsed";

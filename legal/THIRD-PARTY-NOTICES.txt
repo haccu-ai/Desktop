@@ -1055,12 +1055,12 @@ Metadata: documents:node_modules/get-proto/package.json SHA256 73839e012ac7134a6
 Notice: documents:node_modules/get-proto/LICENSE SHA256 be46ce1e3b0479af9ce82d22b465a6d7d2ff084fca0aaf3d54172da2b5eb5781
 
 ==============================================================================
-glob 15.0.5
+glob 15.0.14
 Membership: documents:node_modules/glob
 Scope: bundled
 Declared licence: BlueOak-1.0.0
 Evidence: bundled_notice
-Metadata: documents:node_modules/glob/package.json SHA256 e061d897187e0124aaf8d967ece18825c2813b275681614a314a055bf567783f
+Metadata: documents:node_modules/glob/package.json SHA256 7c86256d23368de7d3f5cd465403bdd48be2e58a85961645b229516ba6400c30
 Notice: documents:node_modules/glob/LICENSE.md SHA256 a49c9ba464796f65b59fca3f1e6ca40912df1e859f575383223f7ec6c5baae09
 
 ==============================================================================
@@ -1551,12 +1551,12 @@ Metadata: documents:node_modules/minimalistic-assert/package.json SHA256 9a8e71d
 Notice: documents:node_modules/minimalistic-assert/LICENSE SHA256 136fee1129ea96ce18b41c26a72f5d4ba196ee41bfd73b55d0b8509cdda148e9
 
 ==============================================================================
-minimatch 11.0.25
+minimatch 11.0.31
 Membership: documents:node_modules/minimatch
 Scope: bundled
 Declared licence: BlueOak-1.0.0
 Evidence: bundled_notice
-Metadata: documents:node_modules/minimatch/package.json SHA256 9c113e3e26b3abf3a13e74064f4bf73cd3d7d8cb756b687e0911809a45cef353
+Metadata: documents:node_modules/minimatch/package.json SHA256 53befd64314191dca0cefa251dbd021ffea3be8cee438d16a1310438f79389a3
 Notice: documents:node_modules/minimatch/LICENSE.md SHA256 2c7c5d22ed5a8ee968c64757710979afcd77438c48b4a265b94e615babd8a901
 
 ==============================================================================
@@ -1731,12 +1731,12 @@ Metadata: documents:node_modules/path-key/package.json SHA256 25594dab72681c910d
 Notice: documents:node_modules/path-key/license SHA256 48da2f39e100d4085767e94966b43f4fa95ff6a0698fba57ed460914e35f94a0
 
 ==============================================================================
-path-scurry 4.1.2
+path-scurry 4.1.8
 Membership: documents:node_modules/path-scurry
 Scope: bundled
 Declared licence: BlueOak-1.0.0
 Evidence: bundled_notice
-Metadata: documents:node_modules/path-scurry/package.json SHA256 276ec987dce7f02fb16c84823d9e478eb266364977fc1c0a7237a5bd744c55f3
+Metadata: documents:node_modules/path-scurry/package.json SHA256 40340d0173907b0f12cd8d298d2a523fa199418ab02c2a3dc89f819a213f3ed7
 Notice: documents:node_modules/path-scurry/LICENSE.md SHA256 8a1af140fdfbf5afd3df27f7e662f989c5b963a300020dfafce42033cae9e004
 
 ==============================================================================

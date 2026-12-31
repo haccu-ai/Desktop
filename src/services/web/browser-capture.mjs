@@ -6,8 +6,10 @@ import { once } from 'node:events';
 import { captureVerifiedPage } from '../../shims/browser-verification.mjs';
 const request = JSON.parse(Buffer.from(process.argv[2], 'base64url').toString('utf8'));
 const { executable, profile, output, ready, url, visible } = request;
+const address = URL.parse(url);
 if (!executable?.startsWith('/') || !profile?.startsWith('/') || !output?.startsWith('/') || !ready?.startsWith('/') ||
-    typeof visible !== 'boolean' || new URL(url).origin !== 'https://www.google.com') throw Error('MIRA_SEARCH_BROWSER_INPUT_INVALID');
+    typeof visible !== 'boolean' || address?.protocol !== 'https:' || address.origin !== 'https://www.google.com' ||
+    address.username || address.password || address.pathname !== '/search') throw Error('MIRA_SEARCH_BROWSER_INPUT_INVALID');
 let stopping = false, child;
 process.on('SIGTERM', () => { stopping = true; if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGTERM'); });
 const info = await lstat(profile);

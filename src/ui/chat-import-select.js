@@ -340,7 +340,7 @@ export function createSelectPanel({ coding, pendingFolders, ui, createRightPaneE
         target.add(new Option("No task",""));
         for(const task of tasks){
           const parent=coding.state.workspaces.find(w=>w.id===task.workspaceId);
-          target.add(new Option(parent.name+" / "+task.name,task.id));
+          target.add(new Option(parent.filed===false?task.name:parent.name+" / "+task.name,task.id));
         }
         target.value=previous?.destination ? previous.destination()?.id??"" : coding.taskId??"";
         viewport.before(target);

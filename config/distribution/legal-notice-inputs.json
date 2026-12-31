@@ -125,8 +125,8 @@
     },
     {
       "id": "documents",
-      "path": "vendor/manifests/documents-service-linux-x86_64/c043a22c1d7e34b0ac69ca5d605e3f55e7a600debc212d9711876e4e2b0100db.json",
-      "sha256": "7b7f4681a0f0e8cfbf6f38282991e7f9b0514ea9949f504ec409f927ca680513"
+      "path": "vendor/manifests/documents-service-linux-x86_64/26107f8088b80241fa018a67b404f8c23e000ed0806e9f3f93e15499a30fcee6.json",
+      "sha256": "790b7c86feb2cc4130d594b1f0e074682f4d171bd0a0bc5949e3225204bfb57c"
     },
     {
       "id": "haccu-license",
@@ -5434,14 +5434,14 @@
       "id": "documents:node_modules/glob",
       "family": "documents",
       "name": "glob",
-      "version": "15.0.5",
+      "version": "15.0.14",
       "scope": "bundled",
       "location": "node_modules/glob",
       "license": "BlueOak-1.0.0",
       "metadata": {
         "binding": "documents",
         "path": "node_modules/glob/package.json",
-        "sha256": "e061d897187e0124aaf8d967ece18825c2813b275681614a314a055bf567783f"
+        "sha256": "7c86256d23368de7d3f5cd465403bdd48be2e58a85961645b229516ba6400c30"
       },
       "evidence": "bundled_notice",
       "notices": [
@@ -6643,14 +6643,14 @@
       "id": "documents:node_modules/minimatch",
       "family": "documents",
       "name": "minimatch",
-      "version": "11.0.25",
+      "version": "11.0.31",
       "scope": "bundled",
       "location": "node_modules/minimatch",
       "license": "BlueOak-1.0.0",
       "metadata": {
         "binding": "documents",
         "path": "node_modules/minimatch/package.json",
-        "sha256": "9c113e3e26b3abf3a13e74064f4bf73cd3d7d8cb756b687e0911809a45cef353"
+        "sha256": "53befd64314191dca0cefa251dbd021ffea3be8cee438d16a1310438f79389a3"
       },
       "evidence": "bundled_notice",
       "notices": [
@@ -7083,14 +7083,14 @@
       "id": "documents:node_modules/path-scurry",
       "family": "documents",
       "name": "path-scurry",
-      "version": "4.1.2",
+      "version": "4.1.8",
       "scope": "bundled",
       "location": "node_modules/path-scurry",
       "license": "BlueOak-1.0.0",
       "metadata": {
         "binding": "documents",
         "path": "node_modules/path-scurry/package.json",
-        "sha256": "276ec987dce7f02fb16c84823d9e478eb266364977fc1c0a7237a5bd744c55f3"
+        "sha256": "40340d0173907b0f12cd8d298d2a523fa199418ab02c2a3dc89f819a213f3ed7"
       },
       "evidence": "bundled_notice",
       "notices": [

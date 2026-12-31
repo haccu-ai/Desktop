@@ -2,7 +2,7 @@
 // Chromium owns rendering/profile persistence; this adapter owns only its child.
 import { observeBrowser } from './browser-diagnostics.mjs';
 import { readCheckedFile } from "../lib/checked-read.mjs";
-import { mkdtemp, rm, writeFile, stat, access, mkdir, lstat } from 'node:fs/promises';
+import { readFile, mkdtemp, rm, writeFile, stat, access, mkdir, lstat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -39,11 +39,23 @@ export async function resolveDesktopBrowser() {
   }
   return binary;
 }
+// #882: these Linux GL builds can spin in NVIDIA's command worker during
+// a Chromium frame copy. Keep GPU compositing; never change the host or inference.
+export async function desktopGraphicsEnvironment(env, read = readFile) {
+  if (process.platform !== 'linux' || env.MIRA_WINDOWS_BROWSER_HOST) return;
+  let version;
+  try { version = (await read('/sys/module/nvidia/version', 'utf8')).trim(); }
+  catch { return; }
+  if (version === '595.112.07' || version === '595.112.13') {
+    return { ...env, __GL_THREADED_OPTIMIZATIONS: '0' };
+  }
+}
+
 // Only the live app-window child is eligible to parent native file pickers.
 // Never infer ownership from a browser name or a page title.
 // Scope window decorations to the WSLg app child, not search or the user's desktop.
 async function windowEnvironment(args) {
-  if (!process.env.MIRA_WINDOWS_BROWSER_HOST) return {};
+  if (!process.env.MIRA_WINDOWS_BROWSER_HOST) return { env: await desktopGraphicsEnvironment(process.env) };
   if (process.env.MIRA_WINDOWS_DARK === '1') args.push('--force-dark-mode');
   const { XDG_RUNTIME_DIR, WAYLAND_DISPLAY } = process.env;
   if (!XDG_RUNTIME_DIR || !WAYLAND_DISPLAY ||

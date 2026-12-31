@@ -6,7 +6,7 @@ import {closeSidebarMenus} from "./navigation.js";
 // Compose before wireSidebarMenus so the ordinary group owner handles
 // opening, positioning and dismissal. Only this group's records differ.
 export function mountSeamNavigation({
-  sidebarProjects,navigationUi,catalog,openWorkspace,createWorkspace,options,openTask,createTask,showTasks,importTask
+  sidebarProjects,navigationUi,catalog,openWorkspace,createWorkspace,options,openTask,createTask,showTasks,importTask,deleteAction
 }){
   const literal=text=>text;
   const area=document.createElement("section");
@@ -16,7 +16,8 @@ export function mountSeamNavigation({
   // Standalone seams and active-conversation tools belong to neither collection.
   const row=document.createElement("div");
   row.className="mira-nav-section__heading local-ui-sidebar-group-heading";
-  const start=buildConversationStart(options[0].label);
+  const start=buildConversationStart(options[0].label,"viewCode");
+  start.dataset.localUiSidebarHint="navigation.newSeamHint";
   start.addEventListener("click",action(options[0].run));
   const trigger=buildMenuButton({surface:"group",label:"Seam options"});
   const popup=document.createElement("div");
@@ -62,7 +63,8 @@ export function mountSeamNavigation({
       list.replaceChildren(...rows.map(({id,name})=>{
         const visit=()=>open(id);
         return navigationUi.createSidebarSuboption({name,onOpen:visit,
-          actions:[{label:"Open",run:visit},...(spec.item==="task"?[{label:"Import coding threads",run:row=>importTask(row,id)}]:[])]});
+          actions:[{label:"Open",run:visit},...(spec.item==="task"?[{label:"Import coding threads",run:row=>importTask(row,id)}]:[]),
+            deleteAction(spec.item,id)]});
       }));
     }
     function activate(){
@@ -80,10 +82,10 @@ export function mountSeamNavigation({
     render();
     return catalog.subscribe(render);
   }
-  const workspaces=collection({group:"codeseam",item:"workspace",open:"Open workspaces",title:"Workspaces",
+  const workspaces=collection({group:"codeseam", hint:"navigation.workspacesHint",item:"workspace",open:"Open workspaces",title:"Workspaces",
     options:"Workspace options",add:"New workspace",icon:"portfolios"},
-    ()=>catalog.current()?.workspaces??[],openWorkspace,createWorkspace);
-  const tasks=collection({group:"tasks",item:"task",open:"Open tasks",title:"Tasks",
+    ()=>catalog.current()?.workspaces.filter(w=>w.filed!==false)??[],openWorkspace,createWorkspace);
+  const tasks=collection({group:"tasks", hint:"navigation.tasksHint",item:"task",open:"Open tasks",title:"Tasks",
     options:"Task options",add:"New task",icon:"projects"},
     ()=>catalog.current()?.tasks??[],openTask,createTask,showTasks);
   return Object.assign(()=>{workspaces?.();tasks?.()},{refresh});

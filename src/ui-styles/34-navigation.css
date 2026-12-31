@@ -24,15 +24,11 @@
   white-space:nowrap;
 }
 
-.mira-nav-row--link:not([aria-current="page"])>span::first-letter {
-  text-transform:uppercase;
-}
-
 .mira-nav-row--section {
   background:transparent;
   border-radius:0;
   font-weight:var(--mira-weight-regular);
-  text-transform:lowercase;
+  text-transform:capitalize;
 }
 
 .mira-nav-row--section:is(:hover,:focus-visible,[aria-current="page"]) {

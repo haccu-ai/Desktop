@@ -34,7 +34,7 @@
     },
     "image-size": "2.1.0",
     "archiver-utils": {
-      "glob": "15.0.5"
+      "glob": "15.0.14"
     },
     "cheerio-select": {
       "css-what": "8.1.0"

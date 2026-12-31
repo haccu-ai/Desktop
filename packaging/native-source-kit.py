@@ -17,8 +17,8 @@ import urllib.request
 # Changing either vendor payload requires another binary and source review.
 VENDORS = {
     "documents": ("documents-service-linux-x86_64",
-                  "c043a22c1d7e34b0ac69ca5d605e3f55e7a600debc212d9711876e4e2b0100db",
-                  "7b7f4681a0f0e8cfbf6f38282991e7f9b0514ea9949f504ec409f927ca680513"),
+                  "26107f8088b80241fa018a67b404f8c23e000ed0806e9f3f93e15499a30fcee6",
+                  "790b7c86feb2cc4130d594b1f0e074682f4d171bd0a0bc5949e3225204bfb57c"),
     "pi": ("pi-runtime-linux-x86_64",
            "e515a97fcd69057fd96ccc00f1cb338497fe9fc85f56eb712ebb9a6b2eb7adf5",
            "8ef31b5da496fb66d0466d16ee994f19208655687d103de26becdfb475b0d7b7"),

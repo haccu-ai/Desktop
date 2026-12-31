@@ -15,6 +15,12 @@ export function markItemTooltip(row) {
   row.dataset.localUiItemTooltip = "true";
 }
 
+export function markSettingsTooltip(control, text) {
+  control.classList.add("mira-tooltip--below");
+  control.dataset.localUiSettingsTooltip = "true";
+  control.dataset.localUiFloatingItem = text;
+}
+
 export function markInfoHeading(heading, description) {
   heading.tabIndex = 0;
   heading.dataset.localUiFloatingItem = description;

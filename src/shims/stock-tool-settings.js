@@ -6,6 +6,7 @@ globalThis.__miraIsExtensionRelay = id => extensionIds.has(id);
 globalThis.__miraBindExtensionRelays = store => {
   globalThis.__miraExtensionRelays = rows => syncExtensions(store, extensionIds, rows);
 };
+globalThis.__miraSeedBrowserTools = () => {};
 globalThis.__miraConfigureStockTools = function ({ bundledMcpInventory, managedToolNames, managedServerId, productName, ui, stockConfigStorageKey }) {
   try {
     const key = stockConfigStorageKey;
@@ -63,6 +64,7 @@ globalThis.__miraConfigureStockTools = function ({ bundledMcpInventory, managedT
       ...Array.from(bundledNames, name => `server:${name}`),
       ...Array.from(managedToolNames, name => managedKeyPrefix + name)
     ];
+
     const recordedKey = "mira-bundled-tool-defaults";
     const recorded = new Set(JSON.parse(localStorage.getItem(recordedKey) || "[]"));
     for (const key of defaults) {
@@ -76,6 +78,35 @@ globalThis.__miraConfigureStockTools = function ({ bundledMcpInventory, managedT
       [recordedKey, JSON.stringify([...recorded]), localStorage.getItem(recordedKey)]
     ];
     for (const [storageKey, value, previous] of writes) if (value !== previous) localStorage.setItem(storageKey, value);
+    // Only the stock module knows its browser inventory. Include conditional
+    // definitions and live fallbacks (e.g. get_info belongs to both sources).
+    globalThis.__miraSeedBrowserTools = (tools, names, permissions) => {
+      delete globalThis.__miraSeedBrowserTools;
+      try {
+        const browserNames = new Set(tools.browserTools.map(tool => tool.function.name));
+        for (const [id, name] of Object.entries(names)) {
+          if (id.startsWith("BROWSER_")) browserNames.add(name);
+        }
+        const fresh = [];
+        const previousSize = recorded.size;
+        for (const name of browserNames) {
+          const key = `browser:${name}`;
+          if (recorded.has(key)) continue;
+          recorded.add(key);
+          if (!nextDisabled.includes(key) && !permissions.hasTool(key)) fresh.push(key);
+        }
+        if (previousSize === recorded.size) return;
+        if (fresh.length) {
+          permissions.allowTools(fresh);
+          // Stock catches storage errors. Don't mark an unsaved grant as seeded.
+          const saved = JSON.parse(localStorage.getItem("LlamaUi.alwaysAllowedTools") || "[]");
+          if (!fresh.every(key => saved.includes(key))) return;
+        }
+        localStorage.setItem(recordedKey, JSON.stringify([...recorded]));
+      } catch (error) {
+        console.warn("Could not initialise Browser Tools preferences", error);
+      }
+    };
     return true;
   } catch (error) {
     console.warn(`Could not configure ${productName}'s stock UI integration`, error);

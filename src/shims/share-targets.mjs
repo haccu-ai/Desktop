@@ -19,9 +19,14 @@ async function hasExecutable(entry, env, attachment = false) {
   }
   return false;
 }
+// XDG paths are absolute. Never search the working directory for handlers.
+function registrationDirs(home, env) {
+  const user = isAbsolute(env.XDG_DATA_HOME || "") ? env.XDG_DATA_HOME : join(home, ".local/share");
+  return [user, ...(env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":")].filter(isAbsolute);
+}
 export async function linuxTargets({home = homedir(), env = process.env, mailEnv = env, defaultMail} = {}) {
   const targets = new Map();
-  const dirs = [env.XDG_DATA_HOME || join(home,".local/share"), ...(env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":")];
+  const dirs = registrationDirs(home, env);
   const mail = (await defaultMail?.(mailEnv).catch(() => "") || "").trim();
   for (const root of dirs) {
     const dir = join(root,"Thunar/sendto");
@@ -42,7 +47,7 @@ export async function linuxTargets({home = homedir(), env = process.env, mailEnv
 // XFCE's xdg-email sends a bare mailto link through exo-open. Use the
 // vendor generic attachment route only if it resolves the same default.
 async function attachmentEnvironment(mail, home, env, defaultMail) {
-  const dirs = [env.XDG_DATA_HOME || join(home,".local/share"), ...(env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":")];
+  const dirs = registrationDirs(home, env);
   if (!await attachmentMailClient(mail,dirs,env) || !await hasMailAccount(home)) return null;
   const generic = {...env, XDG_CURRENT_DESKTOP:"X-Generic"};
   return await defaultMail(generic).catch(() => "") === mail ? generic : null;

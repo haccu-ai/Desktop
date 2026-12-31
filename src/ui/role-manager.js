@@ -1,3 +1,4 @@
+import { markSettingsTooltip } from "./control-tooltip.js";
 import { capabilityChoices } from "./capability-choices.js";
 import { dropdownCaption, dropdownTrigger, buildDropdown, buildLineItemCard, buildStatus, cardActionColumn } from "./style-central.js";
 const features = {
@@ -56,7 +57,7 @@ export function createRoleManagerUi({ createHouseSelect, api, ui, createRightPan
     if (primary) {
       const choose = dropdownTrigger({ menu: "local-ui-model-menu" });
       choose.append(dropdownCaption(row.primary.label || ui("roleManager.noChatModel")));
-      choose.title = choose.textContent;
+      markSettingsTooltip(choose, ui("modelProviders.switchHint"));
       choose.addEventListener("click", () => onChoosePrimary(choose));
       actions.append(choose);
     } else if (row.id === "speculative-acceleration") {
@@ -92,6 +93,7 @@ export function createRoleManagerUi({ createHouseSelect, api, ui, createRightPan
       actions.append(picker.control, cardActionColumn(apply));
     } else {
       const picker = buildDropdown(createHouseSelect, {label: label.textContent});
+      markSettingsTooltip(picker.trigger, ui("modelProviders.switchHint"));
       const select = picker.select;
       if (row.selectedOptionId === null) {
         const unavailable = new Option(ui("roleManager.currentUnavailable"), "");

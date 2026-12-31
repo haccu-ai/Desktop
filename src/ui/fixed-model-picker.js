@@ -1,3 +1,4 @@
+import { markSettingsTooltip } from "./control-tooltip.js";
 import { byModelName } from "./endpoint-models.js";
 
 // Main conversational model choice for the four fixed providers. Models come
@@ -26,6 +27,7 @@ export function createFixedModelPicker({ ui, buildDropdown, createHouseSelect, c
       options: models.map(model => [model.name, model.id])
     });
     picker.control.dataset.localUiFixedModel = provider.id;
+    markSettingsTooltip(picker.trigger, ui("modelProviders.switchHint"));
     const entry = { picker, models };
     for (const previous of mounted) if (!previous.picker.control.isConnected) mounted.delete(previous);
     mounted.add(entry);

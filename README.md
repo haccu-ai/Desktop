@@ -12,7 +12,15 @@ HACCU Desktop is available for Windows, Linux and Apple Silicon Macs. Its offici
 
 Use a model running on your computer, connect to an online AI provider, or combine both in the same conversation. HACCU keeps the brief, supporting material and discussion together as you change models.
 
-Consider a supplier who promises to migrate a system over a weekend. A delivery manager might judge the timetable feasible. An operations lead might accept the timetable but reject the proposed rollback procedure. In HACCU you can put that objection back to the delivery manager, change one assumption and ask which part of the recommendation still stands. The exchange remains available alongside the documents behind it.
+### Personal and professional use
+
+Ask a one-off question or return to a conversation without creating a project.
+
+**Planning a house extension.** Keep the plans and quotes from two builders in one project. Ask, “What does the cheaper quote leave out? Which costs do I need to clarify?”
+
+**Managing a garden over time.** Keep a garden diary with one thread per bed. Next spring, ask, “What thrived in the dry border two summers running? What’s worth planting again?”
+
+**At work.** Consider a supplier who promises to migrate a system over a weekend. Ask two AI personas at a roundtable to assess the plan. A delivery manager might judge the timetable feasible. An operations lead might accept the timetable but reject the proposed rollback procedure. In HACCU you can put that objection back to the delivery manager, change one assumption and ask which part of the recommendation still stands. The exchange remains available alongside the documents behind it.
 
 ### Take a conversation from one model to another
 
@@ -154,11 +162,11 @@ HACCU Desktop first-party code is licensed under Apache 2.0; third-party compone
 
 For published builds, use the **Releases** section of the HACCU Desktop GitHub repository. Choose the installer for your system from the same release as its `SHA256SUMS`. The Windows and Linux installers are unsigned. The Mac app is ad-hoc signed, not signed with an Apple Developer ID or notarised. Compare the entire hash with the entry for your filename. If it differs, stop. Do not disable system protection to install the app.
 
-| System | 91b installer | Check from the download folder |
+| System | 92b installer | Check from the download folder |
 | --- | --- | --- |
-| Windows 11 x64 | `HACCUDesktop_0.1.2.91b_amd64.msi` | PowerShell: `Get-FileHash .\HACCUDesktop_0.1.2.91b_amd64.msi` |
-| Ubuntu 24.04 or Linux Mint 22 x86-64 | `HACCUDesktop_0.1.2.91b_amd64.deb` | Terminal: `sha256sum HACCUDesktop_0.1.2.91b_amd64.deb` |
-| macOS 14 or later, Apple Silicon | `HACCUDesktop_0.1.2.91b_arm64.dmg` | Terminal: `shasum -a 256 HACCUDesktop_0.1.2.91b_arm64.dmg` |
+| Windows 11 x64 | `HACCUDesktop_0.1.2.92b_amd64.msi` | PowerShell: `Get-FileHash .\HACCUDesktop_0.1.2.92b_amd64.msi` |
+| Ubuntu 24.04 or Linux Mint 22 x86-64 | `HACCUDesktop_0.1.2.92b_amd64.deb` | Terminal: `sha256sum HACCUDesktop_0.1.2.92b_amd64.deb` |
+| macOS 14 or later, Apple Silicon | `HACCUDesktop_0.1.2.92b_arm64.dmg` | Terminal: `shasum -a 256 HACCUDesktop_0.1.2.92b_arm64.dmg` |
 
 No model is bundled. You can use an existing GGUF file or connect a provider. Before updating, [back up your work](USER-MANUAL.md#backups-and-imports).
 
@@ -168,7 +176,7 @@ No model is bundled. You can use an existing GGUF file or connect a provider. Be
 
 **Development source:** Pi **1.11.0** and llama.cpp **v1.2.0-dev** (b13583, [commit `3432cc9a`](https://github.com/ggml-org/llama.cpp/commit/3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41)).
 
-**Pinned in 91b:** Pi **1.11.0** (agent and provider SDK) and llama.cpp **v1.2.0-dev** (inference engine, [commit `3432cc9a`](https://github.com/ggml-org/llama.cpp/commit/3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41)). See the [dependency and vendor register](DEPENDENCIES.md) for other versions, lockfiles and platform inputs.
+**Pinned in 92b:** Pi **1.11.0** (agent and provider SDK) and llama.cpp **v1.2.0-dev** (inference engine, [commit `3432cc9a`](https://github.com/ggml-org/llama.cpp/commit/3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41)). See the [dependency and vendor register](DEPENDENCIES.md) for other versions, lockfiles and platform inputs.
 
 ## Linux
 
@@ -177,7 +185,7 @@ Target: x86-64 Ubuntu 24.04 or Linux Mint 22. The package carries Node and the v
 Open the DEB in your package manager, or run this command from the download folder:
 
 ```sh
-sudo apt install ./HACCUDesktop_0.1.2.91b_amd64.deb
+sudo apt install ./HACCUDesktop_0.1.2.92b_amd64.deb
 ```
 
 On a fresh install, HACCU tries to open automatically when it can identify your unlocked Linux desktop. If it does not open, use the applications menu or run `local-llm-desktop`. HACCU Desktop uses bundled Chromium for both the app and search. It does not change your default browser. For a browser you manage yourself, run `local-llm-desktop --no-browser` and open the displayed local URL; finish with File → Exit.
@@ -201,6 +209,14 @@ For an existing installation, review the update, repair or fresh-start choices c
 Open the DMG, drag **HACCU Desktop** to **Applications**, eject the disk image and open the app from Applications. This beta is not notarised. If macOS cannot verify the developer, check the download and follow [Apple’s instructions](https://support.apple.com/en-gb/102445) under **System Settings → Privacy & Security → Open Anyway** only if you trust the source. Managed Macs may not allow this. Do not override a malware or damage warning.
 
 The app uses native Mac file pickers and Metal for supported local models. It runs the shared application in an isolated Linux environment; you do not need to install Linux. Your profile and private model copies are separate from the app, under `~/Library/Application Support/local-llm-desktop`. Allow space for these files. This build is not for Intel Macs.
+
+## What changed in 92b
+
+- Rename a thread using spaces without closing the editor.
+- Delete a workspace or task from its sidebar menu. Hover over navigation groups and model selectors for more guidance.
+- Built-in Browser Tools now work without repeated permission prompts by default. This does not grant access to third-party tools.
+- Avoid a graphics worker involved in scrolling freezes on two Linux NVIDIA driver versions, while retaining GPU acceleration.
+- Tighten checks on search preferences, browser requests, desktop share targets and helper commands.
 
 ## What changed in 91b
 

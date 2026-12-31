@@ -1,3 +1,4 @@
+import { markSettingsTooltip } from "./control-tooltip.js";
 import { endpointModels, admitModel, byModelName } from "./endpoint-models.js";
 
 const usable = model => model.contextWindow > 0 && model.maxTokens > 0;
@@ -12,6 +13,7 @@ export function createConnectedEndpointRow({ api, ui, buildPicker, providerRow, 
     [ui("common.edit") + "…", ""]
   ] });
   const { select } = picker;
+  markSettingsTooltip(picker.trigger, ui("modelProviders.switchHint"));
   let selectedId = models.find(model => preferred?.provider === profile.id && model.id === preferred.model)?.id ?? models[0]?.id ?? "";
   let discovered, loading, gear = null, gearId = "";
   const known = id => admitted.has(id) || models.some(model => model.id === id);

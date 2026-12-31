@@ -32,7 +32,7 @@ export function openEndpointEditor({ profile, draft, selectedModel, api, host, u
   field(url, ui("modelProviders.providerUrl"), "The OpenAI compatible base address supplied by your provider.");
   field(auth, ui("modelProviders.authentication"), "Choose whether the provider requires an API key.");
   const keyRow = field(key, ui("modelProviders.apiKey"), "Enter the provider’s API key. Leave blank to keep a saved key for this address.", secret);
-  const modelRow = field(model, "Model", "Choose a model returned by this endpoint.");
+  const modelRow = field(model, "Model", ui("modelProviders.switchHint"));
   const contextRow = field(context, "Context size", "How much of the conversation to include, measured in tokens.");
   const status = buildStatus({tag:"span", collapse:true});
   const {row: actions, cancel, confirm: submit} = buildDialogActions(ui("common.cancel"), ui("common.save"), {surface:"message"});

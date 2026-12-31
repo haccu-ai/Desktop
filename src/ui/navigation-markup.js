@@ -6,10 +6,10 @@ export function buildNavigationRow() {
   return row;
 }
 
-export function buildConversationStart(label) {
+export function buildConversationStart(label, icon = "newThread") {
   const start = buildButton("", {variant:"sidebarLink"});
   start.dataset.localUiTooltip = label;
-  start.innerHTML = iconMarkup("newThread", {size:"md", className:"local-ui-new-chat-icon"});
+  start.innerHTML = iconMarkup(icon, {size:"md", className:"local-ui-new-chat-icon"});
   const caption = document.createElement("span");
   caption.className = "mira-nav-row__caption";
   caption.textContent = label;
@@ -22,11 +22,11 @@ export function createSidebarElements(ui, uiHtml) {
     sidebarProjects.className = "mira-nav-collections";
     sidebarProjects.id = "local-ui-sidebar-projects";
     const collections = [
-      {group:"portfolios", item:"portfolio", open:"navigation.openPortfolios", title:"navigation.portfolios",
+      {group:"portfolios", hint:"navigation.portfoliosHint", item:"portfolio", open:"navigation.openPortfolios", title:"navigation.portfolios",
         options:"navigation.portfolioOptions", add:"navigation.newPortfolio", icon:iconMarkup("portfolios", { className: "mira-icon--category local-ui-collection-category-icon" })},
-      {group:"projects", item:"project", open:"project.openOverview", title:"navigation.projects",
+      {group:"projects", hint:"navigation.projectsHint", item:"project", open:"project.openOverview", title:"navigation.projects",
         options:"navigation.projectOptions", add:"navigation.newProject", icon:iconMarkup("projects", { className: "mira-icon--category local-ui-collection-category-icon" })},
-      {group:"personas", item:"persona", open:"navigation.openPersonas", title:"navigation.personas",
+      {group:"personas", hint:"navigation.personasHint", item:"persona", open:"navigation.openPersonas", title:"navigation.personas",
         options:"navigation.personaOptions", add:"navigation.newPersona", icon:iconMarkup("personas", { className: "mira-icon--category local-ui-collection-category-icon" })},
       {group:"libraries", item:"library", open:"navigation.openSharedSources", title:"navigation.sharedSources",
         options:"navigation.sharedSourceOptions", add:"navigation.newSharedSource", icon:iconMarkup("sources", { className: "mira-icon--category local-ui-collection-category-icon" })}

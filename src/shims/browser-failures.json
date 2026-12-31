@@ -1,4 +1,5 @@
 {
+  "GPU_WATCHDOG_HANG": ["GPU process exited unexpectedly: exit_code=512\n"],
   "MISSING_X_SERVER_OR_DISPLAY": ["Missing X server or $DISPLAY", "cannot open display"],
   "WAYLAND_DISPLAY_CONNECTION_FAILED": ["Failed to connect to Wayland display", "Failed to connect to Wayland compositor", "Fatal Wayland display error"],
   "PROFILE_IN_USE": ["profile appears to be in use", "Failed to create a ProcessSingleton"],

@@ -3,7 +3,7 @@ import { iconMarkup } from "./icons.js";
 import { createThreadTabs } from "./thread-tabs.js";
 import { buildDropdownChevron, buttonMarkup, dropdownItem, buildListRow, buildChoice } from "./style-central.js";
 
-import {promptTitle, clipTitle, mentionLink} from "./thread-title.js";
+import {editThreadTitle, promptTitle, clipTitle, mentionLink} from "./thread-title.js";
 
 export function createThreads({ storageKey, initialTabs = {} }) {
   let tabs = initialTabs && typeof initialTabs === "object" ? initialTabs : {};
@@ -448,31 +448,15 @@ export function createThreadStoredRename({ persistConversationName, renameStored
     if (!label || label.isContentEditable) return;
     const original = record.name;
     const renderTitle = (value) => label.matches(".local-ui-sidebar-suboption-label") ? displayTitle(value, label) : value;
-    label.textContent = original;
-    label.contentEditable = "plaintext-only";
-    label.spellcheck = spellCheckEnabled();
-    label.focus();
-    const selection = getSelection(); const range = document.createRange(); range.selectNodeContents(label); selection.removeAllRanges(); selection.addRange(range);
-    let finished = false;
-    const finish = async (save) => {
-      if (finished) return;
-      finished = true;
-      const next = label.textContent.replace(/\s+/g, " ").trim().slice(0, 200);
-      label.removeAttribute("contenteditable");
-      if (!save || !next || next === original) { label.textContent = renderTitle(original); return; }
+    editThreadTitle(label, original, spellCheckEnabled(), async next => {
+      if (!next) { label.textContent = renderTitle(original); return; }
       try {
         await persistConversationName(record.id, next);
         renameStoredRecord(record.id, next, record.metadata || {});
         renderSidebar();
         if (isOverviewVisible()) renderOverview();
       } catch (error) { label.textContent = renderTitle(original); await showAppMessage(error.message); }
-    };
-    label.addEventListener("keydown", (event) => {
-      event.stopPropagation();
-      if (event.key === "Enter") { event.preventDefault(); void finish(true); }
-      else if (event.key === "Escape") { event.preventDefault(); void finish(false); }
     });
-    label.addEventListener("blur", () => void finish(false), { once: true });
   };
   return Object.freeze({ beginStoredThreadRename });
 }

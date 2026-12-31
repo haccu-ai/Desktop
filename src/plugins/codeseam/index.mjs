@@ -51,7 +51,9 @@ function validate(state) {
   const workspaces=new Set(), tasks=new Map(), seams=new Set();
   for (const rows of [state.workspaces,state.tasks,state.seams]) if (!Array.isArray(rows)) fail();
   for (const row of state.workspaces) {
-    exact(row,row?.locationId===undefined?["id","name"]:["id","name","locationId","rootId"],true);
+    const fields=row?.locationId===undefined?["id","name"]:["id","name","locationId","rootId"];
+    if(row?.filed===false)fields.push("filed");
+    exact(row,fields,true);
     if(row.locationId!==undefined && (!id(row.locationId) || !/^[a-f0-9]{64}$/.test(row.rootId)))fail();
     if (!id(row.id) || workspaces.has(row.id) || !label(row.name)) fail();
     workspaces.add(row.id);
@@ -115,6 +117,18 @@ function apply(state,change) {
       if(task.workspaceId===workspaceId && task.filed===false && pending.delete(task.id))delete task.filed;
     }
     if(pending.size)fail();
+  }
+  else if(kind==="removeWorkspace"){
+    if(!state.workspaces.some(w=>w.id===workspaceId && w.filed!==false))fail();
+    state.workspaces=state.workspaces.filter(w=>w.id!==workspaceId);
+    // Keep the coding boundary for surviving tasks and seams. Never inherit
+    // a folder, merge with another workspace or change a conversation ID.
+    const children=[...state.tasks,...state.seams].filter(row=>row.workspaceId===workspaceId);
+    if(children.length){
+      const id=randomUUID();
+      state.workspaces.push({id,name:"Unfiled",filed:false});
+      for(const row of children)row.workspaceId=id;
+    }
   }
   else if(kind==="removeTask") {
     if (!state.tasks.some(t=>t.id===taskId && t.workspaceId===workspaceId)) fail();

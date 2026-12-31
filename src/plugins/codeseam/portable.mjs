@@ -26,7 +26,7 @@ export function restoreMembership(state,rows,uuid,validId,fail){
     if(linked.has(conversationId))continue;
     let root=roots.get(workspace.id);
     if(!root){
-      const entry=fresh(workspace);
+      const entry={...fresh(workspace),...(workspace.filed===false?{filed:false}:{})};
       state.workspaces.push(entry);
       root={id:entry.id,tasks:new Map()};
       roots.set(workspace.id,root);

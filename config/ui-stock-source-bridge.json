@@ -1,9 +1,9 @@
 {
-  "schema": "mira-stock-source-bridge-v28",
+  "schema": "mira-stock-source-bridge-v29",
   "vendorArtifact": "1f1a42e5a7260f936ff07c0d444333d8b26e7832ca4e4c2b90533c0734a77cee",
   "stockPath": "/_app/immutable/bundle.CyiVVdYB.js",
   "stockSha256": "f80a4011053a2d5abbe339c61a9e7508c12233c9ff2f71c7d4224e7a39c1d00c",
-  "servedSha256": "41fc35aa03089fde601f4ed3bbf97fb6c94f4e884b04d2e05868f6eda884af33",
+  "servedSha256": "e2f3ac29666a78a09a64613daca99a745c3b58e167568c0c05776af2282b7216",
   "replacements": [
     {
       "before": "function VWt(t){return e=>{Fh(e,\"element\",r=>{if(r.tagName===\"img\"&&r.properties?.src){",
@@ -273,6 +273,10 @@
     {
       "before": "return n.sort((o,l)=>o.role===Cr.SYSTEM&&l.role!==Cr.SYSTEM?-1:o.role!==Cr.SYSTEM&&l.role===Cr.SYSTEM?1:o.timestamp-l.timestamp),n}",
       "after": "return n.reverse(),n.sort((o,l)=>o.role===Cr.SYSTEM&&l.role!==Cr.SYSTEM?-1:o.role!==Cr.SYSTEM&&l.role===Cr.SYSTEM?1:o.timestamp-l.timestamp),n}"
+    },
+    {
+      "before": "an.initialize(),c2.initialize(),qn.initialize()",
+      "after": "an.initialize(),c2.initialize(),qn.initialize(),globalThis.__miraSeedBrowserTools(qn,Mi,c2)"
     }
   ],
   "rootSha256": "66908d5e58b869a72e35f7d4b70fd4be29f88774659e1f6220037eb4cf1f4efa",

@@ -142,6 +142,26 @@ export function mountCodeSeam({page,confirmManagedDeletion,api,ui,uiHtml,catalog
       }
     });
   }
+  function deleteAction(item,id){
+    const task=item==="task";
+    return {label:ui("common.delete"),run:run(async()=>{
+      const state=catalog.current(), current=intent;
+      const record=(task?state.tasks:state.workspaces).find(row=>row.id===id);
+      if(!record||!await confirmManagedDeletion(record.name)||intent!==current)return;
+      const workspaceId=task?record.workspaceId:id;
+      const change=task?{kind:"removeTask",workspaceId,taskId:id}:{kind:"removeWorkspace",workspaceId};
+      await catalog.change(change,undefined,state.revision);
+      if(intent!==current||page.hidden)return;
+      const {seamKind:kind,seamId:shown}=page.dataset;
+      if(kind==="all"&&task)return showTasks();
+      if(task && (kind==="tasks"&&shown===id || kind==="workspaces"&&shown===workspaceId)){
+        if(state.workspaces.some(w=>w.id===workspaceId&&w.filed!==false))openWorkspace(workspaceId);
+        else showTasks();
+      }else if(!task && (shown===id || kind==="tasks"&&state.tasks.some(t=>t.id===shown&&t.workspaceId===id))){
+        showTasks();
+      }
+    })};
+  }
   function openRecord(kind,record,composer=false){
     if(!record)return;
     const task=kind==="tasks";
@@ -149,15 +169,9 @@ export function mountCodeSeam({page,confirmManagedDeletion,api,ui,uiHtml,catalog
     const start=()=>creation.start(id,task?record.id:null);
     const create=()=>newTask(id);
     const folder=()=>creation.chooseFolder(id);
-    const removeTask=async()=>{
-      const revision=catalog.current().revision, current=intent;
-      if(!await confirmManagedDeletion(record.name)||intent!==current||page.hidden)return;
-      await catalog.change({kind:"removeTask",workspaceId:id,taskId:record.id},undefined,revision);
-      if(intent===current&&!page.hidden)openWorkspace(id);
-    };
     present(kind,record.id,record.name,[[task?ui("navigation.newSeam"):"New task",task?start:create],
       ...(task?[["Import coding threads",()=>creation.importThreads(gear,record.id)]]:[]),
-      ["Choose workspace folder",folder],...(task?[[ui("common.delete"),removeTask]]:[])],record,composer);
+      ["Choose workspace folder",folder],[ui("common.delete"),deleteAction(task?"task":"workspace",record.id).run]],record,composer);
     const main=panel(),sources=panel(),add=panel();
     if(task)seamList(main,record);
     else tasksList(main,catalog.current().tasks.filter(t=>t.workspaceId===id&&t.filed!==false));
@@ -296,7 +310,7 @@ export function mountCodeSeam({page,confirmManagedDeletion,api,ui,uiHtml,catalog
     if(kind==="workspaces")return openWorkspace(id);
   }
   const hasSource=()=>inConversation()&&Boolean(coding.active?.())&&coding.hasFolder?.()!==false;
-  const navigation=mountSeamNavigation({sidebarProjects,navigationUi,catalog,openWorkspace,createWorkspace:creation.createWorkspace,
+  const navigation=mountSeamNavigation({deleteAction,sidebarProjects,navigationUi,catalog,openWorkspace,createWorkspace:creation.createWorkspace,
     importTask:creation.importThreads,openTask,createTask:run(()=>newTask()),showTasks:run(async()=>{await catalog.refresh();showTasks()}),
     options:[
       {label:ui("navigation.newSeam"),run:()=>creation.start()},

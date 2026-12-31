@@ -1,3 +1,4 @@
+import { markSettingsTooltip } from "./control-tooltip.js";
 import { buildCardGroup, buildDropdown } from "./style-central.js";
 import { modelSettingsGear } from "./model-settings.js";
 
@@ -10,9 +11,7 @@ export function localProviderGroup({localChoices, api, ui, providerRow, provider
   const parent = providerRow(ui("modelProviders.local"));
   parent.heading.classList.add("local-ui-provider-group");
   function hint(control, key) {
-    control.classList.add("mira-tooltip--below");
-    control.dataset.localUiSettingsTooltip = "true";
-    control.dataset.localUiFloatingItem = ui(key);
+    markSettingsTooltip(control, ui(key));
   }
   hint(parent.name,"modelProviders.localHint");
   const register = path => async () => {

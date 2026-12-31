@@ -1,3 +1,4 @@
+import { editThreadTitle } from "./thread-title.js";
 import { annotateHeading } from "./annotation-hosts.js";
 import { followRoute } from "./page-history.js";
 import { buildTab } from "./control-tab.js";
@@ -198,23 +199,8 @@ export function createThreadTabs({ state, vendorDom, projects, chatTabs, ui, uiH
     if (!label || label.isContentEditable) return;
     const original = label.textContent.trim();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    label.contentEditable = "plaintext-only";
-    label.spellcheck = spellCheckEnabled();
-    label.setAttribute("aria-label", ui("threads.rename"));
-    label.focus();
-    const selection = getSelection(); const range = document.createRange(); range.selectNodeContents(label); selection.removeAllRanges(); selection.addRange(range);
-    let finished = false;
-    const controller = new AbortController();
-    const finish = async (save) => {
-      if (finished) return;
-      finished = true;
-      controller.abort();
-      const next = label.textContent.replace(/\s+/g, " ").trim().slice(0, 200);
-      label.contentEditable = "false";
-      label.removeAttribute("contenteditable");
-      label.removeAttribute("aria-label");
-      if (!save || !next || next === original) { label.textContent = original; return; }
-      label.textContent = next;
+    editThreadTitle(label, original, spellCheckEnabled(), async next => {
+      if (!next) return;
       try {
         await persistConversationName(row.dataset.conversationRow, next);
         row.title = next;
@@ -225,14 +211,7 @@ export function createThreadTabs({ state, vendorDom, projects, chatTabs, ui, uiH
         state.clearRenderedSignature();
         renderChatTabs();
       } catch (error) { label.textContent = original; await showAppMessage(error.message); }
-    };
-    label.addEventListener("click", (event) => event.stopPropagation(), { signal: controller.signal });
-    label.addEventListener("blur", () => finish(false), { once: true, signal: controller.signal });
-    label.addEventListener("keydown", (event) => {
-      event.stopPropagation();
-      if (event.key === "Enter") { event.preventDefault(); finish(true); }
-      else if (event.key === "Escape") { event.preventDefault(); finish(false); }
-    }, { signal: controller.signal });
+    }, ui("threads.rename"));
   };
   return Object.freeze({ tabRecords, titleFor, activeConversationRow, openConversationRow, openConversationId, rememberChatTab, renderChatTabs, persistConversationName, beginInlineRename });
 }

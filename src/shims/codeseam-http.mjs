@@ -7,7 +7,7 @@ const actions=new Map([
   ["fileSeams",["workspaceId","taskId","conversationIds"]],
   ["fileTasks",["workspaceId","taskIds"]],
   ["link",["conversationId","workspaceId","taskId"]],
-  ["unlink",["conversationId"]],["removeTask",["workspaceId","taskId"]]
+  ["unlink",["conversationId"]],["removeWorkspace",["workspaceId"]],["removeTask",["workspaceId","taskId"]]
 ]);
 
 export function handleCodeSeam(req,res,context){

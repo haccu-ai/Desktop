@@ -75,9 +75,12 @@ export function createPreferences({ googleSignin, api, ui, uiHtml, createHouseSe
   const contextBudgetSettings = document.createElement("form");
   contextBudgetSettings.className = "mira-form--packed";
   contextBudgetSettings.id = "local-ui-context-budget-settings";
-  contextBudgetSettings.innerHTML = `${buildChoice({surface:"native", row:true, attributes:{"name":"automatic", "checked":""}}).outerHTML}<span class="mira-form__hint local-ui-context-estimate" hidden>${uiHtml("preferences.hostedContextEstimate")}</span><fieldset><label><span>${uiHtml("preferences.maximumOutputTokens")}</span>${textFieldMarkup({type:"number"}, {"name":"maximumOutputTokens","min":"1","step":"1","required":""})}</label><label><span>${uiHtml("preferences.compactionHeadroomTokens")}</span>${textFieldMarkup({type:"number"}, {"name":"compactionHeadroomTokens","min":"1","step":"1","required":""})}</label></fieldset><div>${buildStatus({tag:"span",collapse:true}).outerHTML}</div>`;
+  contextBudgetSettings.innerHTML = `${buildChoice({surface:"native", row:true, attributes:{"name":"automatic", "checked":""}}).outerHTML}<fieldset><label><span>${uiHtml("preferences.maximumOutputTokens")}</span>${textFieldMarkup({type:"number"}, {"name":"maximumOutputTokens","min":"1","step":"1","required":""})}</label><label><span>${uiHtml("preferences.compactionHeadroomTokens")}</span>${textFieldMarkup({type:"number"}, {"name":"compactionHeadroomTokens","min":"1","step":"1","required":""})}</label></fieldset><div>${buildStatus({tag:"span",collapse:true}).outerHTML}</div>`;
   styleForm(contextBudgetSettings);
-  contextBudgetSettings.querySelector(".mira-choice-row").append(" ", ui("preferences.automaticContextBudgeting"));
+  const budgetLabel = document.createElement("span");
+  budgetLabel.className = "mira-card__label";
+  budgetLabel.innerHTML = `${uiHtml("preferences.automaticContextBudgeting")} <span class="local-ui-context-estimate" hidden>${uiHtml("preferences.hostedContextEstimate")}</span>`;
+  contextBudgetSettings.querySelector(".mira-choice-row").append(budgetLabel);
   let budgetTimer = null, budgetVersion = 0, budgetEditVersion = 0, budgetRequest = null, budgetTarget;
   let budgetSaving = false, budgetDirty = false, budgetSavePending = false;
   const applyTheme = () => {
@@ -301,6 +304,8 @@ export function createPreferences({ googleSignin, api, ui, uiHtml, createHouseSe
     if (floating) return { element: floating, category: floating.dataset.localUiSettingsTooltip === "true" ? "settings" : "item" };
     const clipped = target?.closest?.(".mira-card--line .mira-card__label,.mira-card--line .mira-card__meta");
     if (clipped && clipped.scrollWidth > clipped.clientWidth) return {element:clipped, category:"item", text:clipped.textContent};
+    const primary = target?.closest?.("aside[data-local-ui-expanded='true'] [data-local-ui-sidebar-hint]");
+    if (primary) return { element: primary, category: "main", text: ui(primary.dataset.localUiSidebarHint) };
     const control = target?.closest?.("aside[data-local-ui-expanded='false'] [data-local-ui-sidebar-main-tooltip='true']");
     if (control?.dataset.localUiTooltip) return { element: control, category: "main" };
     const item = target?.closest?.("aside[data-local-ui-expanded='true'] [data-local-ui-sidebar-floating-tooltip='true']");

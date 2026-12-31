@@ -90,7 +90,7 @@ export function mountSeamActions({catalog,ui,api,prepareNewThread,openCodingImpo
     return added[0].id;
   }
   async function selectWorkspace(explicit=false){
-    const {workspaces}=await catalog.refresh();
+    const workspaces=(await catalog.refresh()).workspaces.filter(w=>w.filed!==false);
     if(!workspaces.length)return create();
     if(!explicit&&workspaces.length===1)return workspaces[0].id;
     return pickRecord(ui,"Choose workspace",workspaces);
