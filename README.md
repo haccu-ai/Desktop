@@ -1,24 +1,150 @@
 # HACCU Desktop
 
-## What is HACCU Desktop?
-
-HACCU Desktop is a workspace for working with AI models, your conversations and your documents. You can run models locally on your own computer, connect to online AI services, or use a combination of both.
-
-## What can I do with it?
-
-- **Work with different AI models** — switch between local models and connected AI services within the same application.
-- **Organise your work** — bring conversations, documents and other reference material together in projects and portfolios.
-- **Create specialist AI personas** — give each persona its own instructions, model and reference library.
-- **Hold roundtable discussions** — bring several personas together to examine a question from different perspectives.
-- **Work with your documents** — search indexed material and ask questions about its contents.
-- **Keep track of useful information** — tag and annotate individual prompts, responses and other material.
-- **Create reports** — turn selected material into reports that you can edit, save and share.
-- **Bring your existing conversations with you** — import from Claude, ChatGPT, AnythingLLM and Open WebUI.
-- **Control access to your computer** — choose what AI agents are permitted to access and do.
+HACCU brings AI conversations, reference material and software development into a single desktop application. Its most distinctive feature is the **roundtable**: you can give several AI participants different responsibilities, evidence and models, then have them question one another’s conclusions in the same conversation.
 
 HACCU Desktop is available for Windows, Linux and Apple Silicon Macs. Its official GitHub repository is [haccu-ai/Desktop](https://github.com/haccu-ai/Desktop).
 
 **[Download the latest published installers and checksums](https://github.com/haccu-ai/Desktop/releases/latest)**
+
+[Install](#choose-an-installer) · [Organising work](#how-haccu-organises-work) · [Personas](#personas-defining-a-professional-remit) · [Roundtable](#the-roundtable-testing-a-decision) · [CodeSeam](#codeseam-conversations-tied-to-source-files) · [Reports and privacy](#evidence-reports-and-operating-limits) · [Version pins](#pinned-dependencies) · [User manual](USER-MANUAL.md)
+
+## What is HACCU Desktop?
+
+Use a model running on your computer, connect to an online AI provider, or combine both in the same conversation. HACCU keeps the brief, supporting material and discussion together as you change models.
+
+Consider a supplier who promises to migrate a system over a weekend. A delivery manager might judge the timetable feasible. An operations lead might accept the timetable but reject the proposed rollback procedure. In HACCU you can put that objection back to the delivery manager, change one assumption and ask which part of the recommendation still stands. The exchange remains available alongside the documents behind it.
+
+### Take a conversation from one model to another
+
+Import your existing conversations from a ChatGPT or Claude export through **Settings → Import/export → Import → From another app**. Sign in to your subscription under **Settings → Models**, open an imported thread and pick up where you left off. HACCU also supports imports from AnythingLLM and Open WebUI.
+
+The conversation stays with you. You can outline a proposal in ChatGPT, continue the same thread with a different model through another subscription, then ask a local model to critique the revised draft. You can change who does the work without rebuilding the brief.
+
+### Make a subscription go further
+
+With **Local Model Assistance**, a frontier model can direct the work and make the final judgement while a model on your computer handles routine analysis. For example, the local model can extract deadlines and exceptions from authorised project sources. The frontier model can then assess the commercial risk from those findings rather than processing every passage itself.
+
+That division of labour can substantially reduce the number of tokens the frontier model processes, making your subscription allowance last longer. It also leaves more of the frontier model’s working context available for your decisions, constraints and reasoning. A long thread can go further before older exchanges need to be condensed. The benefit depends on how much work can be delegated and how much checking the results require.
+
+### What can I do with it?
+
+| Work | What you can do |
+| --- | --- |
+| Procurement | Compare tenders against a common brief. Keep commercial qualifications separate from the technical assessment. |
+| Research | Trace a disputed claim to a passage, annotate the exchange and assemble the relevant passages into a briefing. |
+| Development | Work on source files, test a change and commission a separate review of the proposed fix. |
+
+## How HACCU organises work
+
+There are two parallel structures. In general work, a **portfolio** groups **projects**, and a project brings together **threads** and their supporting material. In CodeSeam, a **workspace** groups related **tasks**, and a task groups **seams**. The levels correspond, but they serve different purposes.
+
+| Scope | General work | CodeSeam |
+| --- | --- | --- |
+| Area of work | Portfolio — a set of related projects, such as the engagements for one client. | Workspace — a set of related tasks linked to a source folder, such as a local copy of a GitHub repository. |
+| Objective | Project — a brief, conversations and evidence for a defined outcome, such as a supplier assessment. | Task — a development objective, such as replacing the portal’s authentication mechanism. |
+| Conversation | Thread — a continuing exchange with the model or selected personas. | Seam — a coding conversation in which an agent can work on the actual files, subject to permission. |
+
+### Filing and context are different
+
+A thread can stand alone or belong to several projects. A seam can exist without a task. There is no minimum number of conversations: a project with one thread is useful if the brief or evidence matters. A portfolio groups projects rather than individual threads.
+
+**What carries forward.** A project’s description and its saved instructions, decisions and assumptions accompany conversations in that project. Relevant standing guidance from the portfolio or an attached shared collection can also apply. Put a binding constraint here rather than leaving it buried in an earlier answer.
+
+**What is looked up.** Sources are the reference material: specifications, minutes, estimates and other documents. HACCU searches indexed material and notes for relevant passages. It does not insert the entire collection or every previous conversation into each request. Link **Shared Sources** explicitly to reuse a reference collection across projects.
+
+### Working with an existing thread
+
+Use **… → Add to Project…** to file a thread. In the project, click its row for a read-only preview or **Open** to continue it. Use the project’s prompt to start a separate line of enquiry under the same brief. **Remove** detaches an item from that list; **Delete** can affect every place it appears.
+
+## Personas: defining a professional remit
+
+A **persona** is a reusable set of instructions for an AI participant. It can have its own reference library and model. A project defines the matter under consideration; a persona defines the responsibilities and evidence a particular participant brings to it. The same commercial reviewer can work across several projects without your having to restate the review method each time.
+
+### Specify the judgement you want
+
+> “Act as an experienced consultant” says little about what the participant should examine. A more useful remit states what the reviewer must establish, which evidence counts and what to do if it is absent. For a commercial reviewer, for example:
+
+> “Compare each commitment with the signed schedule. Distinguish contractual obligations from estimates. Cite the relevant clause and identify who bears the cost if the assumption proves false. Where the schedule is silent, leave the issue open.”
+
+In **Personas**, create or edit the role, enter its instructions and add reference files under **Sources**. Leave **Select model** at its default to use the chat model, or select a model from a named connection. The role is reusable; each chat has its own conversational context.
+
+### Decide who should have which evidence
+
+**Common evidence** belongs with the project. If everyone must use the same cutover schedule, put it there. **Specialist evidence** can travel with the persona. A service manager might draw on an internal recovery standard across several assignments.
+
+Other participants cannot search that persona’s library directly. They can, however, read what the persona quotes in the discussion. If a hosted participant joins, relevant public contributions may go to its provider. A private library is therefore not a guarantee that its contents will remain local.
+
+### Choose whether to vary the role or the model
+
+Using the same model for two roles helps expose differences in priorities. Using different models can also expose differences in interpretation. Neither arrangement guarantees independent judgement. Local participants share the currently loaded local model; you can combine them with hosted participants.
+
+A persona’s **Threads** list records conversations it contributed to. That gives you a way to revisit a specialist’s advice across assignments without treating the persona as a repository of everything previously discussed.
+
+### Participant or assistant?
+
+Invite a local persona to the roundtable when you want a named opinion you can question directly. Enable **Local Model Assistance** when you want the lead model to delegate work behind the scenes and give you one answer. In **Settings → Models → Advanced**, turn assistance on separately for **Chats** and **CodeSeam**. A local participant alone does not reduce the lead model’s workload.
+
+## The roundtable: testing a decision
+
+In a roundtable the participants can respond to one another. You can direct a follow-up to a particular speaker, bring the group back in, or ask one person to reconcile two positions. This makes it possible to find out **why** recommendations differ and what evidence would change them.
+
+### How a discussion can change the question
+
+Suppose the client requires service by 06:00. The supplier expects migration to finish at 04:00. A delivery persona sees two hours of contingency. An operations persona points out that validation takes an hour and restoring the old system takes two. A commercial persona asks whether “service restored” means a running server or a service the client has accepted.
+
+If validation finishes at 05:00 and fails, rollback finishes at 07:00. To guarantee restoration by 06:00 on those figures, the rollback decision must be taken by 04:00. If the full validation must precede that decision, migration must finish by 03:00. The original plan is an hour short.
+
+The useful outcome is a precise question for the supplier: can validation start earlier, can rollback be shortened, or will the client accept a different service window? The figures are illustrative. The point is that no participant needed to dispute the migration estimate to undermine the plan.
+
+### How to chair the exchange
+
+**Convene.** Open **Persona** beside the prompt, select the participants and choose **OK**. With two or more selected, sending a message starts the discussion. The arrow lets you change the roster and speaking order. Put the proposal first if you want the others to challenge it.
+
+**Direct.** Each coloured dot represents a speaker. A white ring marks those included in the next exchange. Select just operations to establish the latest rollback time, then invite delivery back to revise the schedule. Use **More detail** to examine the basis for a summary.
+
+**Conclude.** Speakers can respond to one another more than once. The Quick, Medium and Detailed settings limit how much each can contribute to the round. Use **Stop** to end the round yourself. Ask for the agreed facts, remaining objections and the evidence needed to resolve each one. Retain the dissenting replies alongside any final recommendation.
+
+An open discussion can influence later speakers. For separate assessments of the same technical evidence, use **Independent review** in CodeSeam instead.
+
+## CodeSeam: conversations tied to source files
+
+A seam records a development conversation. The files are the work product. This distinction matters when you reopen a seam, move it to another computer or want to undo a change. An answer describing a patch, a saved edit and a passing test are three different results.
+
+### Establish the working area
+
+A workspace groups related tasks around a common set of files. Choose **New workspace** and link the local copy of a GitHub repository or an ordinary folder. Linking a folder does not grant unrestricted access. Use **New task** to group related seams around an outcome. A defect investigation and its implementation can be separate seams under the same task.
+
+Use **View code** to open the code pane. The file browser lets you navigate the source and jump to a definition. **Save changes** writes your edits. **Revert changes** discards unsaved edits but leaves the pane open. **Cancel** discards them and closes it. For recorded changes already made, inspect **Workspace history** before using **Undo selected**. This history does not replace version control.
+
+### Check a change from two directions
+
+**Execution.** Use **Run tests** to check the behaviour. Inspect the command, its output and what it actually exercised. A successful run tells you only about the cases covered. A claim in the conversation that a fix should work is not a test result.
+
+**Independent assessment.** Open **Independent review**, choose **Plan**, **Changes** or **Diagnosis**, check the evidence and select up to three models. Each receives the same material without the other reviewers’ answers. Include the requirement as well as the proposed solution: a reviewer cannot assess a constraint you have omitted. A hosted reviewer receives that evidence.
+
+### Continuing work from another tool
+
+Use **Import coding threads** in a task to select conversations from Codex or Claude Code. A transcript can explain a design decision, but it does not recreate the original source tree, run the old commands or transfer permissions. Even if a HACCU backup restores workspace and task names, you may need to associate the local folder again.
+
+Before asking the agent to continue, compare the present files with the state described in the seam. Another developer may have changed them since the last recorded exchange.
+
+## Evidence, reports and operating limits
+
+### Turn an exchange into a defensible record
+
+**Check the evidence.** Use the attachment control for a document relevant to one question. For material you expect to consult repeatedly, add it to the project’s **Sources**. Ask for the passage supporting a claim. Open the source to check its context; **… → Properties** shows indexing status where available.
+
+**Mark the record.** The note icon under a message lets you add your own interpretation. Use the tag icon to label related material, such as “acceptance criteria” or “unresolved”. In **Tags**, filter by a saved label to bring relevant contributions together across conversations.
+
+**Produce a report.** Tick the relevant prompts and replies to open **Report Builder**. Choose **Build report**, specify the audience and purpose, and select **Include notes** if your annotations matter. Use **Preview** to check the draft, then **Save changes → Create report → Save/Share**. A persona report draws on that speaker’s contributions. For a disputed decision, select the opposing replies as well as the conclusion in a combined report.
+
+### Decide what may leave the machine
+
+**Model choice.** Local inference uses your hardware. Hosted services receive the material needed for their part of the work. Even with local chat, a hosted transcriber can receive a recording or a hosted reviewer can receive a code extract. Several speakers and follow-up rounds can consume more of a subscription allowance than a single reply.
+
+**File access.** The shield setting applies across chats and survives a restart. **Chat Only** prevents direct access to computer files. **Ask** requires approval for file operations and does not permit shell commands. **Full Access** permits commands under your account. File exclusions alone cannot contain a command. Select access for the work you are authorising.
+
+**Continuity.** The saved transcript can exceed what a model can consider in one request. Preserve decisions in the project brief and verify older details against the original. A generated report is a selection, not a backup. Use **Settings → Import/export → Export** for a backup. Sign-ins, keys and local models must be provided separately.
 
 HACCU Desktop first-party code is licensed under Apache 2.0; third-party components retain their own licences.
 
@@ -37,6 +163,8 @@ For published builds, use the **Releases** section of the HACCU Desktop GitHub r
 No model is bundled. You can use an existing GGUF file or connect a provider. Before updating, [back up your work](USER-MANUAL.md#backups-and-imports).
 
 **Corresponding source:** You do not need source archives to install HACCU. For Windows and Linux, use `HACCU-Sources`. For Mac, use `HACCU-Apple-Sources`. Download every part of the relevant set from the same release, verify the hashes and open its `.7z.001` file with 7-Zip alongside the other parts. See the [source guide](legal/SOURCE-GUIDE.md). GitHub’s automatic source archive alone is not the full companion.
+
+## Pinned dependencies
 
 **Development source:** Pi **1.11.0** and llama.cpp **v1.2.0-dev** (b13583, [commit `3432cc9a`](https://github.com/ggml-org/llama.cpp/commit/3432cc9afa7624e8ce6bf6d6da65f7cf05a40f41)).
 
