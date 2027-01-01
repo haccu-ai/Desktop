@@ -1,3 +1,4 @@
+import {portableSummary} from "../../lib/portable-summary.mjs";
 // The common model every adapter produces (plan section 5, `model.mjs`).
 // A source is { app, chats[], projects[], files[], memory[] }; this module
 // checks that shape and fills the optional fields, so that `records.mjs` and
@@ -54,6 +55,7 @@ export function checkMessage(value, path = "message") {
     sourceId: optionalId(value.sourceId, path + ".sourceId"),
     parentSourceId: optionalId(value.parentSourceId, path + ".parentSourceId"),
     role: value.role,
+    ...(portableSummary(value.miraHandover) ? {miraHandover:value.miraHandover} : {}),
     text: text(value.text, path + ".text"),
     reasoning: text(value.reasoning, path + ".reasoning"),
     model: text(value.model, path + ".model"),

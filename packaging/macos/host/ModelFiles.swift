@@ -21,7 +21,7 @@ struct ModelFiles {
         guard path.hasPrefix(Self.mount), path.lowercased().hasSuffix(".gguf"),
               !path.contains(where: { $0.isNewline || $0 == "\0" }) else {throw POSIXError(.EINVAL)}
         let parts = path.dropFirst(Self.mount.count).split(separator:"/",omittingEmptySubsequences:false)
-        guard (2...3).contains(parts.count), parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }), UUID(uuidString:String(parts[0])) != nil else { throw POSIXError(.EINVAL) }
+        guard parts.count >= 2, parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }), UUID(uuidString:String(parts[0])) != nil else { throw POSIXError(.EINVAL) }
         var result = directory
         for (index,name) in parts.enumerated() {
             result.appendPathComponent(String(name))

@@ -107,12 +107,13 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
       const measured = Object.freeze({ context: candidate, fitted: fitResult, rows: estimated.rows, available: fitsBudgets(estimated.rows, before.budgets) && fitsBudgets(estimated.rows, after.budgets) });
       cache.set(candidate, measured); return measured;
     };
+    const sizes = contextMenuProfiles(cap).map(item => item.context);
     let maximum;
     for (;;) {
       const measured = await measureContext(context, current);
       if (measured.available) { maximum = measured; break; }
       if (context === floor) break;
-      context = Math.max(floor, Math.floor(context / 2 / 256) * 256); current = undefined;
+      context = sizes.findLast(size => size < context) ?? floor; current = undefined;
     }
     if (!maximum) throw Object.assign(new Error("LOCAL_MODEL_CONTEXT_UNAVAILABLE"), { code: "LOCAL_MODEL_MEMORY_INSUFFICIENT" });
     // Native AUTO can stop at the context floor to keep layers on the GPU.
@@ -120,8 +121,8 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
     // layer counts or credit RAM without measuring both budgets.
     const hybrid = rows => selectedDeviceIds.length > 0 &&
       rows.some(row => row.name === "Host" && row.contextMiB > 0 && row.modelMiB > 0);
-    // Try the model limit first, then bisect in the native 256-token
-    // quantum. Reuse earlier measurements, including failed larger fits.
+    // Keep the native Auto fit. Only probe larger menu sizes, never
+    // chase a slightly larger non-standard fit in 256-token increments.
     // A failed optional probe cannot invalidate an already measured fit.
     // With no layers placed on a single GPU, ask llama.cpp for memory
     // estimates using its original placement. Probes are not load receipts.
@@ -143,21 +144,14 @@ export function createCapacityFit({ runFit, valid, track, assertConfig, snapshot
         return { available: false };
       }
     };
-    let upper = cap;
-    for (const measured of cache.values()) {
-      if (!measured.available && measured.context > maximum.context)
-        upper = Math.min(upper, measured.context - 256);
-    }
-    if (maximum.context < upper) {
-      const largest = await probe(upper);
-      if (largest.available) maximum = largest;
-      else upper -= 256;
-      while (maximum.context < upper) {
-        const middle = maximum.context + Math.ceil((upper - maximum.context) / 512) * 256;
-        const measured = await probe(middle);
-        if (measured.available) maximum = measured;
-        else upper = middle - 256;
-      }
+    const rejected = Math.min(Infinity, ...[...cache.values()].filter(item => !item.available).map(item => item.context));
+    const larger = sizes.filter(size => size > maximum.context && size < rejected);
+    let low = 0, high = larger.length - 1;
+    while (low <= high) {
+      const index = larger[high] === cap ? high : Math.ceil((low + high) / 2);
+      const measured = await probe(larger[index]);
+      if (measured.available) low = index + 1;
+      else high = index - 1;
     }
     // Refit the winning estimate, never publish a speculative placement.
     // If placement changed or failed, retain fully verified smaller fits.

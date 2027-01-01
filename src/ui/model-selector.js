@@ -86,9 +86,19 @@ export function createModelSelector({
   let draftModelLease = null;
   let mountedExplicitIdentity = null;
   const pendingModelKey = id => "mira.pendingChatModel." + id;
+  // An imported thread has no qualified reply yet. Keep the user's choice
+  // across browser restarts until a reply records it in the transcript.
+  function pendingThreadChoice(id, value) {
+    const key = pendingModelKey(id);
+    try {
+      if (value === undefined) return localStorage.getItem(key);
+      if (value) localStorage.setItem(key, value);
+      else localStorage.removeItem(key);
+    } catch { return null; } // In-memory selection still works without storage.
+  }
   function rememberMountedChoice(identity) {
     mountedExplicitIdentity = identity;
-    if (resolvedActiveId) sessionStorage.setItem(pendingModelKey(resolvedActiveId), identity);
+    if (resolvedActiveId) pendingThreadChoice(resolvedActiveId, identity);
   }
   // UI remount receipts only: preferences and executable authority stay with
   // their server owners. Keep exact known transitions across Settings navigation.
@@ -169,6 +179,15 @@ export function createModelSelector({
   function resolveComposerModel(activeConversationId, messages) {
     const activeId = String(activeConversationId || "");
     if (mountedExplicitIdentity && selectableByIdentity.has(mountedExplicitIdentity)) return ready(mountedExplicitIdentity);
+    // A pending local choice is not consent to use the hosted default.
+    if (activeId && activeId === resolvedActiveId && isLocalIdentity(mountedExplicitIdentity)) {
+      const binding = resolveLocalExecutionBinding(mountedExplicitIdentity, {
+        bindings:executionBindings, file:runtimeInfo?.model?.file, selectableByIdentity
+      });
+      if (!binding) return {state:"unconfigured", identity:null, target:null, metadata:null, reason:"unavailable"};
+      rememberMountedChoice(binding.identity);
+      return ready(binding.identity);
+    }
     if (activeId && Array.isArray(messages) && messages.length) {
       // Only a selected conversational model or the runtime default may
       // replace unavailable history, never an inferred first cloud entry.
@@ -235,7 +254,7 @@ export function createModelSelector({
   }
   function reconcile({ activeId = "", messages = null } = {}) {
     const activeChanged = activeId !== resolvedActiveId;
-    if (activeChanged) { resolvedActiveId = activeId; mountedExplicitIdentity = activeId ? sessionStorage.getItem(pendingModelKey(activeId)) : null; }
+    if (activeChanged) { resolvedActiveId = activeId; mountedExplicitIdentity = activeId ? pendingThreadChoice(activeId) : null; }
     if (mountedExplicitIdentity || messages !== null || activeChanged || !activeId) resolved = resolveComposerModel(activeId, messages);
     // Once history has resolved, a stale pending choice must not force the
     // next layout to discard that result while it has no message snapshot.
@@ -262,7 +281,10 @@ export function createModelSelector({
       const local = [...selectableByIdentity.values()].filter(row => row.target.provider === "local-runtime");
       if (local.length !== 1 || local[0].identity === before.identity) return;
       rememberExecutionBinding(before.identity, local[0].identity, file);
-      if (activeId) mountedExplicitIdentity = local[0].identity;
+      if (activeId) {
+        if (pendingThreadChoice(activeId) === before.identity) rememberMountedChoice(local[0].identity);
+        else mountedExplicitIdentity = local[0].identity;
+      }
       else if (draftModelLease) updateDraftModelLease(local[0].identity);
       else armDraftModelLease(local[0].identity);
       reconcile({ activeId });
@@ -291,11 +313,13 @@ export function createModelSelector({
     else armDraftModelLease(identity);
     reconcile();
   }
-  function clearMountedIdentity(identity = null) {
-    if (!identity || mountedExplicitIdentity === identity) {
-      if (resolvedActiveId) sessionStorage.removeItem(pendingModelKey(resolvedActiveId));
-      mountedExplicitIdentity = null;
-    }
+  // Only a verified same-file execution change can stand for the submitted choice.
+  const sameChoice = (value, identity) => value === identity ||
+    Boolean(value) && executionBindings.get(identity)?.identity === value;
+  function holdsChoice(identity) { return sameChoice(mountedExplicitIdentity, identity); }
+  function clearMountedIdentity(identity = null, id = resolvedActiveId) {
+    if (id && (!identity || sameChoice(pendingThreadChoice(id), identity))) pendingThreadChoice(id, null);
+    if (id === resolvedActiveId && (!identity || holdsChoice(identity))) mountedExplicitIdentity = null;
   }
   function mountedIdentity() { return mountedExplicitIdentity; }
   function choiceChat() {
@@ -304,7 +328,7 @@ export function createModelSelector({
   function applyProviderChoice(identity, chatId = choiceChat()) {
     pendingLocalChoice = null;
     rememberDraftDefault(identity);
-    if (chatId) sessionStorage.setItem(pendingModelKey(chatId), identity);
+    if (chatId) pendingThreadChoice(chatId, identity);
     if (chatId && chatId === resolvedActiveId) mountedExplicitIdentity = identity;
     if (draftModelLease) updateDraftModelLease(identity);
     else armDraftModelLease(identity);
@@ -422,7 +446,7 @@ export function createModelSelector({
     try { await refreshTargets(); } catch {}
     finally { onBootstrapProgress("model-targets"); }
     // D4 (E19) — the incarnation-scoped hosted selection survives a reload: re-arm the composer resolution from the runtime state.
-    try { const effective = hydratedActiveModel?.effective; if (effective?.kind === "hosted" && effective.profileId && effective.modelId) { const record = [...selectableByIdentity.values()].find((row) => row.target?.provider === effective.profileId && row.target?.model === effective.modelId); if (record?.identity) { if (resolvedActiveId) mountedExplicitIdentity = record.identity; else if (draftModelLease) updateDraftModelLease(record.identity); else armDraftModelLease(record.identity); } } } catch {}
+    try { const effective = hydratedActiveModel?.effective; if (effective?.kind === "hosted" && effective.profileId && effective.modelId) { const record = [...selectableByIdentity.values()].find((row) => row.target?.provider === effective.profileId && row.target?.model === effective.modelId); if (record?.identity) { if (resolvedActiveId) mountedExplicitIdentity ||= record.identity; else if (draftModelLease) updateDraftModelLease(record.identity); else armDraftModelLease(record.identity); } } } catch {}
     const preferred = selectableByIdentity.get(draftDefaultIdentity);
     if (runtimeInfo?.model?.state === "loading" && hydratedActiveModel?.effective?.kind !== "hosted" &&
         (runtimeInfo.model.startup || !preferred || preferred.target.provider === "local-runtime")) {
@@ -586,18 +610,15 @@ export function createModelSelector({
   }
   function usePrimaryModel(id) {
     clearDraftModelLease();
-    if (id) {
-      if (draftDefaultIdentity) sessionStorage.setItem(pendingModelKey(id), draftDefaultIdentity);
-      else sessionStorage.removeItem(pendingModelKey(id));
-    }
+    if (id) pendingThreadChoice(id, draftDefaultIdentity || null);
     mountedExplicitIdentity = draftDefaultIdentity;
     reconcile({activeId:id, messages:[]});
   }
   function replaceChatModel(id, identity) {
     if (!id || !ready(identity)) throw new Error("The selected model is unavailable.");
-    sessionStorage.setItem(pendingModelKey(id), identity);
+    pendingThreadChoice(id, identity);
     if (id === resolvedActiveId) { rememberMountedChoice(identity); reconcile({activeId:id}); }
   }
   connectModelCatalogue(personaChoices);
-  return { showModelSetupRequiredMessage, capabilityKey: () => capabilityKey, bindingInfo, bindingInfoForProvider, describeBinding, choosePersonaLocal, primaryIdentity: () => draftDefaultIdentity, usePrimaryModel, replaceChatModel, modelMenu, modelSubmenu, modelDialog, modelLoading, showLoadingDialog, pickerStatus, hydrate, refreshTargets, refreshLocalExecutionBinding, prepareLocalExecutionChange, reconcile, resolveComposerModel, armDraftModelLease, updateDraftModelLease, clearDraftModelLease, currentResolution: () => resolved, clearMountedIdentity, mountedIdentity, hasConfiguredModel, modalities: () => resolved.metadata?.input?.includes("image") ? { vision: true, audio: false, video: false } : modelModalities, generationDefaults: () => modelGenerationDefaults, activeContext: () => resolved.metadata?.contextWindow || activeModelContext, activeModelName: () => activeModelFullName, responseModelNames: () => responseModelNames, modelFullName, compactModelName, openModelMenu, openModelProvidersPage, showModelSetupRequired, needsInitialModel, needsRestoreChoice, browseForModel, onHostedSelectionChanged };
+  return { showModelSetupRequiredMessage, capabilityKey: () => capabilityKey, currentCatalogue: () => runtimeInfo, bindingInfo, bindingInfoForProvider, describeBinding, choosePersonaLocal, primaryIdentity: () => draftDefaultIdentity, usePrimaryModel, replaceChatModel, modelMenu, modelSubmenu, modelDialog, modelLoading, showLoadingDialog, pickerStatus, hydrate, refreshTargets, refreshLocalExecutionBinding, prepareLocalExecutionChange, reconcile, resolveComposerModel, armDraftModelLease, updateDraftModelLease, clearDraftModelLease, currentResolution: () => resolved, clearMountedIdentity, holdsChoice, mountedIdentity, hasConfiguredModel, modalities: () => resolved.metadata?.input?.includes("image") ? { vision: true, audio: false, video: false } : modelModalities, generationDefaults: () => modelGenerationDefaults, activeContext: () => resolved.metadata?.contextWindow || activeModelContext, activeModelName: () => activeModelFullName, responseModelNames: () => responseModelNames, modelFullName, compactModelName, openModelMenu, openModelProvidersPage, showModelSetupRequired, needsInitialModel, needsRestoreChoice, browseForModel, onHostedSelectionChanged };
 }

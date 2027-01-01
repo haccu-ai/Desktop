@@ -1,5 +1,5 @@
 import {positionRowMenu} from "./control-action-menu.js";
-import { styleActionMenu, configureMenuButton, dropdownField, dropdownItem } from "./style-central.js";
+import { styleActionMenu, configureMenuButton, dropdownField, dropdownItem, dropdownCaption } from "./style-central.js";
 export function createMenus({ ui }) {
 // Legacy row/title menus use hidden for lifecycle. Mirror that one state
 // to the browser top layer; a page z-index cannot escape a clipping ancestor.
@@ -131,6 +131,10 @@ function createHouseSelect(select, variant = "card") {
       optionSignature = signature;
       menu.replaceChildren(...options.map((option) => {
         const item = dropdownItem(option.textContent);
+        if (select.hasAttribute("data-single-line-options")) {
+          item.replaceChildren(dropdownCaption(option.textContent));
+          item.title = option.textContent;
+        }
         item.dataset.value = option.value;
         item.disabled = option.disabled;
         if (option.title) item.title = option.title;

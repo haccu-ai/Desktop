@@ -63,3 +63,20 @@ export function showDialogConfirmation(dialog, message, finish) {
     dialog.replaceChildren(...children);
   };
 }
+
+// The asynchronous close event can fire after the old dialog has been
+// removed from the document. Listen to the owning element, not document.
+export function dialogGate(resume) {
+  let owner;
+  function cancel() {
+    owner?.removeEventListener("close",resume);
+    owner = null;
+  }
+  function busy() {
+    cancel();
+    owner = document.querySelector("dialog[open]");
+    owner?.addEventListener("close",resume,{once:true});
+    return Boolean(owner);
+  }
+  return {busy,cancel};
+}

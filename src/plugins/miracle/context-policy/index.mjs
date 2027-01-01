@@ -112,9 +112,10 @@ export function createContextPolicy({ assertIncarnation, piHelpers, recordReceip
       const E = piHelpers.estimateTokens({ role: "user", content: JSON.stringify(base), timestamp: 0 });
       if (!Number.isSafeInteger(E) || E < 0 || Math.min(entry.preferences.M, operation.model.maxTokens) < entry.Q) throw new ContextPolicyError("MIRA_OUTPUT_POLICY_UNFIT");
       const H = requestHeadroom({ preferences: entry.preferences, operationClass: "semantic" });
-      const providedContinuityAllowance = Math.min(16000, Math.floor(.12 * entry.preferences.C), Math.max(0, entry.preferences.C - H - entry.Q - E));
+      const remaining = entry.preferences.C - H - entry.Q - E;
+      const providedContinuityAllowance = Math.min(16000, Math.floor(.12 * entry.preferences.C), Math.max(0, remaining));
       resolveBinding(operation, signal);
-      return Object.freeze({ v: 1, operationId: entry.operationId, sessionGeneration: entry.sessionGeneration, targetRevision: entry.targetRevision, preferenceRevision: entry.preferenceRevision, estimateKind: "pi-preallocation", baseEstimateTokens: E, minimumOutputTokens: entry.Q, providedContinuityAllowance });
+      return Object.freeze({ v: 1, operationId: entry.operationId, sessionGeneration: entry.sessionGeneration, targetRevision: entry.targetRevision, preferenceRevision: entry.preferenceRevision, estimateKind: "pi-preallocation", baseEstimateTokens: E, baseFits: remaining >= 0, minimumOutputTokens: entry.Q, providedContinuityAllowance });
     },
     // The MIRACLE-owned semantic output floor (Qc) as the frozen public
     // owner method: the same request-envelope law the bound operation uses,

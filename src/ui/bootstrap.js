@@ -245,7 +245,18 @@
       return { id, parentId, role: record.type === "root" ? "structural-root" : record.role, requestIndex, requestMessageSha256: requestIndex === null ? null : await browserPathSha256(browserPathCanonical(body.messages[requestIndex])) };
     }));
     const snapshot = { version: 3, snapshotId: browserPathSnapshotId(), conversationId, currNodeId: encodeBrowserPathId(conversation.currNode), nodes, requestOnlyIndexes: body.messages.map((_, index) => index).filter((index) => !claimed.has(index)), messagesSha256: await browserPathSha256(browserPathCanonical(body.messages)), outputAssistantId: encodeBrowserPathId(pendingAssistant.id), receiptParentId: encodeBrowserPathId(receiptParent.id), triggerUserId: encodeBrowserPathId(triggerUser.id), triggerParentId: triggerUser.parent === null || triggerUser.parent === undefined ? null : (structuralRoot !== null && triggerUser.parent === structuralRoot.id ? null : encodeBrowserPathId(triggerUser.parent)) };
-    if (browserPathUtf8Length(JSON.stringify(snapshot)) > 1_048_576) throw browserPathError("browser_path_too_large");
+    // Keep the latest readable checkpoint on this exact history path.
+    // It is not a chat turn and never enters the stock message payload.
+    const bytes = browserPathUtf8Length(JSON.stringify(snapshot));
+    if (bytes > 1_048_576) throw browserPathError("browser_path_too_large");
+    for (let i = messagePath.indexOf(triggerUser) - 1; i >= 0; --i) {
+      const value = messagePath[i].miraHandover;
+      if (!["assistant","user"].includes(nodes[i].role) || typeof value !== "string" || !value.trim() ||
+          value.includes("\0") || browserPathUtf8Length(value) > 65536) continue;
+      if (bytes + browserPathUtf8Length(JSON.stringify({miraHandover:value})) <= 1_048_576)
+        nodes[i].miraHandover = value;
+      break;
+    }
     return snapshot;
   }
 
@@ -496,6 +507,9 @@
       signal.addEventListener("abort", cancelCompletion, { once: true });
       if (signal.aborted) cancelCompletion();
     }
+    const preflight = completionConversationId && parsedBody?.__mira_browser_path_v1 ? new AbortController() : null;
+    if (preflight) void import("/_runtime/ui/completion-status.js").then(module => module.watchPreflight({ fetch: originalFetch, wireId: completionConversationId,
+      conversationId: completionBrowserId, signal: AbortSignal.any([preflight.signal, ...(signal ? [signal] : [])]) })).catch(() => {});
     let response;
     try { response = await originalFetch(input, init); }
     catch (error) {
@@ -503,7 +517,7 @@
       if (cancellationRequest) cancellations.finish(cancellationRequest);
       if (completionConversationId) modelCompletionObserver?.({ conversationId: completionBrowserId, submittedIdentity, finished: false, modelMatched: false, preModelFailure: true });
       throw error;
-    }
+    } finally { preflight?.abort(); }
     if (sameOrigin && requestUrl.pathname === "/v1/stream" && response.ok) {
       const resumedConversationId = requestHeaders(input, init).get("x-mira-browser-conversation-id") || requestUrl.searchParams.get("conv_id");
       if (resumedConversationId) {

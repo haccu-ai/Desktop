@@ -17,7 +17,7 @@ export function localProviderGroup({localChoices, api, ui, providerRow, provider
   const register = path => async () => {
     const result = await api("/_runtime/models/" + path, {method:"POST"});
     if (result.cancelled) return;
-    if (result.id) localChoices.editor = result.id;
+    if (result.id) localChoices.editor = localChoices.load = result.id;
     const models = await refresh();
     if (result.id && models?.some(item => item.id === result.id && item.tooLarge)) {
       await chooseLocal(null, null, "LOCAL_MODEL_TOO_LARGE");
@@ -35,7 +35,7 @@ export function localProviderGroup({localChoices, api, ui, providerRow, provider
   if (!remembered.length) return group;
   const find = id => remembered.find(row => row.id === id);
   const pickerFor = (label, initial) => {
-    const picker = buildDropdown(createHouseSelect, {label, options:remembered.map(item => [item.name,item.id])});
+    const picker = buildDropdown(createHouseSelect, {label, attributes:{"data-single-line-options":""}, options:remembered.map(item => [item.name,item.id])});
     for (const option of picker.select.options) {
       if (!find(option.value)?.tooLarge || option.value === connected?.id) continue;
       option.disabled = true;

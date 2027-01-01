@@ -266,7 +266,7 @@ export function createConversationHttp({ conversation, continuity, hostShield, a
     // capability and aborts the existing run through its normal path.
     await attachAndStart(req, res, prepared);
   };
-  const OWNED = new Set(["/v1/chat/completions", "/chat/completions", "/v1/stream", "/v1/streams/lookup", "/_runtime/turns/cancel", "/_runtime/browser/pi-correlation/receipt"]);
+  const OWNED = new Set(["/v1/chat/completions", "/chat/completions", "/v1/stream", "/v1/streams/lookup", "/_runtime/turns/cancel", "/_runtime/turns/preflight-status", "/_runtime/browser/pi-correlation/receipt"]);
   const handle = async (req, res, url) => {
     if (!OWNED.has(url.pathname)) return false;
     const method = req.method;
@@ -324,10 +324,20 @@ export function createConversationHttp({ conversation, continuity, hostShield, a
         await conversation.cancel({ wireId, turnToken, reason: body.reason });
         res.writeHead(204, { "cache-control": "no-store" });
         res.end();
+      } else if (url.pathname === "/_runtime/turns/preflight-status") {
+        const body = await decodeJsonBody(req, MAX_SMALL_BODY_BYTES, ["browser_conversation_id", "conversation_id"]);
+        if (!bounded(body.conversation_id, MAX_WIRE_ID_BYTES) || !bounded(body.browser_conversation_id))
+          throw fail("MIRA_CONVERSATION_IDENTITY_INVALID", 400);
+        jsonReply(res, 200, { compacting: conversation.isCompacting({ wireId: body.conversation_id, conversationId: body.browser_conversation_id }) });
       } else {
         const body = await decodeJsonBody(req, MAX_SMALL_BODY_BYTES, RECEIPT_FIELDS);
         if (body.version !== 1) throw fail("MIRA_RECEIPT_INVALID", 400);
-        await conversation.acknowledge(body); // retained 204/409/404 result
+        const receipt = await conversation.acknowledge(body);
+        if (receipt?.summary && req.headers.accept === "application/vnd.haccu.checkpoint+json") {
+          res.writeHead(200,{"cache-control":"no-store","content-type":"application/json"});
+          res.end(JSON.stringify({summary:receipt.summary}));
+          return true;
+        }
         res.writeHead(204, { "cache-control": "no-store" });
         res.end();
       }

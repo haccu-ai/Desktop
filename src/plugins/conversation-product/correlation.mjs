@@ -1,3 +1,4 @@
+import { portableSummary } from "../../lib/portable-summary.mjs";
 import { canonicalizeRfc8785 } from "./browser-path.mjs";
 
 const customType = "mira.browser.correlation.v1";
@@ -24,11 +25,12 @@ export function validateCorrelationData(data) {
   }
   if (Object.hasOwn(data, "importProvenance")) {
     const p = data.importProvenance;
-    if (!p || Object.keys(p).sort().join(",") !== "originalModelLabel,originalTimestamp,usage" ||
+    if (!p || Object.keys(p).filter(k => k !== "summary").sort().join(",") !== "originalModelLabel,originalTimestamp,usage" ||
+      (Object.hasOwn(p,"summary") && (data.kind === "tool" || !portableSummary(p.summary))) ||
       !(p.originalTimestamp === null || typeof p.originalTimestamp === "number" && Number.isFinite(p.originalTimestamp) && p.originalTimestamp >= 0) ||
       !(p.originalModelLabel === null || bounded(p.originalModelLabel, 4096)) ||
       p.usage !== (data.kind === "assistant" ? "unavailable-browser-import" : null)) fail();
-    result.importProvenance = Object.freeze({ originalTimestamp: p.originalTimestamp, originalModelLabel: p.originalModelLabel, usage: p.usage });
+    result.importProvenance = Object.freeze({ originalTimestamp: p.originalTimestamp, originalModelLabel: p.originalModelLabel, usage: p.usage, ...(p.summary ? {summary:p.summary} : {}) });
   }
   if (Object.hasOwn(data, "continuationOf")) {
     if (data.kind !== "assistant" || Object.hasOwn(data, "importProvenance") || !bounded(data.continuationOf)) fail();
@@ -160,7 +162,7 @@ export function createReceiptTombstones({ readCompletedProjection } = {}) {
     const entry = entries.get(value?.snapshotId);
     if (!entry) return { status: 404 };
     if (receiptFields.some(key => value[key] !== entry[key])) return { status: 409 };
-    return entry.received ? { status: 204, duplicate: true } : { status: 204, entry };
+    return entry.received ? { status: 204, duplicate: true, ...(entry.summary ? {summary: entry.summary} : {}) } : { status: 204, entry };
   }
   return Object.freeze({
     create(value, completed, now = Date.now()) {
@@ -193,7 +195,11 @@ export function createReceiptTombstones({ readCompletedProjection } = {}) {
         if (data.kind !== "assistant" || data.importProvenance || data.personaId !== personaId || data.browserConversationId !== receipt.conversationId || data.browserAnchorId !== receipt.outputAssistantId || data.snapshotId !== receipt.snapshotId) fail();
       }
       // Assistant append triggers Pi's native initial flush; successful custom append precedes this call.
-      entries.set(receipt.snapshotId, { ...receipt, expiresAt: now + 30000, received: false });
+      // A completed single-person conversation is the only portable scope.
+      // Never mix a private roundtable participant's history into a public turn.
+      const witness = completed.length === 1 && completed[0].personaId === null ? completed[0] : null;
+      const summary = witness && checkpointForExport(witness);
+      entries.set(receipt.snapshotId, { ...receipt, expiresAt: now + 30000, received: false, ...(summary ? {summary} : {}) });
     },
     validate,
     commit(snapshotId) { const entry = entries.get(snapshotId); if (entry) entry.received = true; },
@@ -205,4 +211,20 @@ export function createReceiptTombstones({ readCompletedProjection } = {}) {
     },
     clear() { entries.clear(); },
   });
+}
+
+// Stop at the previous completed turn, not the beginning of a long thread.
+// A failed optional projection must never change acknowledgement semantics.
+function checkpointForExport({manager,projectionEntryId,correlationEntryId}) {
+  try {
+    const seen = new Set();
+    let id = manager.getEntry(projectionEntryId ?? correlationEntryId)?.parentId;
+    while (id && !seen.has(id)) {
+      seen.add(id);
+      const entry = manager.getEntry(id);
+      if (!entry || entry.type === "branch_summary" || entry.customType === completedProjectionType) return;
+      if (entry.type === "compaction") return entry.details?.recentImport ? undefined : portableSummary(entry.summary);
+      id = entry.parentId;
+    }
+  } catch { /* Transcript and native backup are unaffected. */ }
 }

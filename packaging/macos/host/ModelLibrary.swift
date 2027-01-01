@@ -95,17 +95,24 @@ extension ModelFiles {
                 guard !name.hasPrefix("."), !name.contains(where:{$0.isNewline || $0 == "/"}) else {continue}
                 var s = stat()
                 guard fstatat(parent,name,&s,AT_SYMLINK_NOFOLLOW) == 0 else {throw POSIXError(.ESTALE)}
-                if prefix.isEmpty && s.st_mode & S_IFMT == S_IFDIR {
+                if s.st_mode & S_IFMT == S_IFDIR {
                     let child = openat(parent,name,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC)
-                    guard child >= 0 else {continue}
+                    guard child >= 0 else {
+                        if errno == EACCES || errno == EPERM {continue}
+                        throw POSIXError(.EIO)
+                    }
                     defer {close(child)}
-                    try scan(child,name+"/")
+                    try scan(child,prefix+name+"/")
                     continue
                 }
                 guard name.lowercased().hasSuffix(".gguf"), s.st_mode & S_IFMT == S_IFREG, s.st_nlink == 1 else {continue}
                 let relative = prefix+name
                 let target = root.appendingPathComponent(relative)
-                if !prefix.isEmpty {try ensure(target.deletingLastPathComponent())}
+                var parentDir = root
+                for part in prefix.split(separator:"/") {
+                    parentDir.appendPathComponent(String(part))
+                    try ensure(parentDir)
+                }
                 let mark = stamp(s)
                 if grant.entries[relative] == mark && fm.fileExists(atPath:target.path) {
                     next[relative] = mark
@@ -131,8 +138,8 @@ extension ModelFiles {
                 let name = old.lastPathComponent
                 var s = stat()
                 guard lstat(old.path,&s) == 0 else {throw POSIXError(.ESTALE)}
-                if prefix.isEmpty && s.st_mode & S_IFMT == S_IFDIR {
-                    try prune(old,name+"/")
+                if s.st_mode & S_IFMT == S_IFDIR {
+                    try prune(old,prefix+name+"/")
                 } else if s.st_mode & S_IFMT == S_IFREG && name.lowercased().hasSuffix(".gguf")
                             && next[prefix+name] == nil {
                     guard unlink(old.path) == 0 || errno == ENOENT else {throw POSIXError(.EIO)}

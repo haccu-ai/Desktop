@@ -84,8 +84,10 @@ export function createResponseView({ ui, chatTabs, getActiveConversationId, cost
     generationProgress = value;
     syncResponseAnchor();
   });
+  globalThis.addEventListener("mira-preflight-status", () => syncResponseAnchor());
   function resumeResponseAnchor(id) {
     beginResponseAnchor();
+    responseAnchorRequest.resumed = true;
     const live = globalThis.__miraActiveProgress?.(id);
     if (!live) return;
     generationProgress = live;
@@ -94,13 +96,14 @@ export function createResponseView({ ui, chatTabs, getActiveConversationId, cost
     if (live.phase === "retrying") retryingSpeakers.set(live.position ?? 0, live);
   }
   function progressText() {
+    if (globalThis.__miraPreflightCompacting?.(responseAnchorRequest?.conversationId)) return ui("messages.compactingHistory");
     const retry = retryingSpeakers.values().next().value;
     if (retry) {
       const status = ui("messages.retrying", retry);
       return retry.speaker ? retry.speaker + ": " + status : status;
     }
-    if (generationProgress?.speaker) return ui("messages.conferenceProgress", generationProgress);
     if (generationProgress?.phase === "compacting") return ui("messages.compactingHistory");
+    if (generationProgress?.speaker) return ui("messages.conferenceProgress", generationProgress);
     if (!generationProgress || generationProgress.tokens === 0) return "";
     return ui("messages.generatedTokens", { count: `${generationProgress.estimated ? "~" : ""}${generationProgress.tokens.toLocaleString()}` });
   }
@@ -246,6 +249,8 @@ export function createResponseView({ ui, chatTabs, getActiveConversationId, cost
     if (!responseAnchorRequest && generationStopButton()) resumeResponseAnchor(id);
     const request = responseAnchorRequest;
     if (!request || document.querySelector('.chat-message-user textarea[placeholder="Edit your message..."]')) return;
+    // A chat reopened during preflight has no progress yet to tell its pending row from a prior reply.
+    if (request.resumed && globalThis.__miraPreflightCompacting?.(id)) request.priorAssistant = null;
     const assistant = latestAssistant();
     const isGenerating = generationStopButton();
     const native = syncNativeProgress(assistant, isGenerating);

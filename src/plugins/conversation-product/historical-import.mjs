@@ -1,3 +1,4 @@
+import { portableSummary } from "../../lib/portable-summary.mjs";
 import { matchesTruncatedDelivery } from "./truncated-delivery.mjs";
 import { interruptedGroups } from "./interrupted-tool-history.mjs";
 import { importPublicRound } from "./conference-context.mjs";
@@ -60,6 +61,7 @@ function convert(nodes, messages, importedAt, allowFinalTool = false, preparedUs
   let previous = followsToolGroup ? "tool" : null, interruptedTail = false;
   for (const node of nodes) {
     const source = messages[node.requestIndex], kind = source.role, p = provenance(source, kind);
+    if (kind !== "tool" && portableSummary(node.miraHandover)) p.summary = node.miraHandover;
     const timestamp = p.originalTimestamp ?? importedAt;
     let message;
     if (kind === "user") {

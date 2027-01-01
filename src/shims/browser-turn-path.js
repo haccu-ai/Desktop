@@ -223,9 +223,14 @@
       }));
       const response = await fetch(RECEIPT_PATH, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", accept:"application/vnd.haccu.checkpoint+json" },
         body,
-      });
+      }).catch(() => null);
+      if (!response) return null; // lost acknowledgement: retry within the window
+      if (response.status === 200) {
+        const saved = await globalThis.__miraPersistedBrowserReceipt?.saveCheckpoint?.(path,response);
+        return saved === false ? 200 : 204;
+      }
       await response.body?.cancel?.();
       return response.status;
     };

@@ -1,4 +1,4 @@
-import { assistanceSettings } from "./local-assistance.js";
+import { assistanceSettings, assistanceOffer } from "./local-assistance.js";
 import { createExtensionSettings } from "./extensions.js";
 import { createPreferences } from "./preferences.js";
 import { createStyleCentral } from "./style-central.js";
@@ -67,7 +67,9 @@ export function createSettingsPages({
     getPrimaryIdentity: () => { const resolution = modelSelectorUi.currentResolution(); return resolution.state === "ready" ? resolution.identity : null; },
     onLocalExecutionChanged: () => modelSelectorUi.prepareLocalExecutionChange()
   });
-  modelProvidersUi.advanced.append(roleManager.element, assistanceSettings(ui, createRightPaneElement, createHouseSelect));
+  const assistance = assistanceSettings(ui, createRightPaneElement, createHouseSelect);
+  const offerAssistance = assistanceOffer(ui,createRightPaneElement,createHouseSelect,assistance);
+  modelProvidersUi.advanced.append(roleManager.element, assistance);
   modelProvidersUi.advanced.addEventListener("toggle", () => {
     if (modelProvidersUi.advanced.open) void roleManager.refresh();
   });
@@ -100,6 +102,7 @@ export function createSettingsPages({
       modelProvidersUi.syncModels(model?.target);
     }
     roleManager.targetChanged(modelSelectorUi.capabilityKey());
+    offerAssistance(modelSelectorUi.currentCatalogue());
   }
   function openSpeechSettings() {
     focusSpeech = true;

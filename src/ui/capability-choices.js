@@ -1,3 +1,4 @@
+import { dialogGate } from "./control-dialog.js";
 import { buildStatus, buildChoice, buildDialog, buildDialogActions, buildDropdown, buildHeading, buildLineItemCard } from "./style-central.js";
 
 const preferenceKey = "mira-helper-choices-v1", connectionKey = "mira-provider-changes-v1";
@@ -22,17 +23,18 @@ export function capabilityChoices({ui,api,createRightPaneElement,createHouseSele
   const copy = (key,values) => ui("roleManager." + key,values);
   function forget() {
     pending = null;
-    document.removeEventListener("close",resume,true);
+    gate.cancel();
     writing?.abort();
     writing = null;
     dialog?.close();
     dialog = null;
   }
+  const gate = dialogGate(resume);
   function resume() {
-    if (!pending || dialog || document.querySelector("dialog[open]")) return;
+    if (!pending || dialog || gate.busy()) return;
     const {snapshot,manual} = pending;
     pending = null;
-    document.removeEventListener("close",resume,true);
+    gate.cancel();
     if (current() === snapshot.rows[0].primary.identity) show(snapshot,manual);
   }
   function offer(snapshot, manual = false) {
@@ -43,7 +45,6 @@ export function capabilityChoices({ui,api,createRightPaneElement,createHouseSele
     forget();
     if (!proposal) return;
     pending = {snapshot:{...snapshot,proposal,additionalProposals:remaining},manual};
-    document.addEventListener("close",resume,true);
     resume();
   }
   function show(snapshot,manual) {

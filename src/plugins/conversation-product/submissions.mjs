@@ -512,6 +512,14 @@ export function createSubmissions({ dataRoot, repoRoot, incarnation, assertIncar
       cancel: (reason) => cancelCoordinator(aggregate, reason),
     });
   }
+  // Read-only: Pi's own flag, visible only while this exact request is still preparing.
+  function isCompacting(request) {
+    admissionOpen();
+    const entry = ledger.get(request?.wireId);
+    if (!entry || entry.intake.conversationId !== request.conversationId) return false;
+    const { committed, cancelling, finished, records } = entry.aggregate;
+    return !committed && !cancelling && !finished && records.some((record) => record.session?.session?.isCompacting === true);
+  }
   // C-R6 stream cancel: the handoff onCancel delegates by RunRef to the shared
   // coordinator the run was registered under; unknown runs are idempotent.
   function cancelRun(ref) {
@@ -537,7 +545,8 @@ export function createSubmissions({ dataRoot, repoRoot, incarnation, assertIncar
     if (result.status === 404) throw Object.assign(new Error("MIRA_SUBMISSION_RECEIPT_UNKNOWN"), { code: "MIRA_SUBMISSION_RECEIPT_UNKNOWN", status: 404 });
     if (result.status === 409) throw fail("MIRA_SUBMISSION_RECEIPT_MISMATCH");
     tombstones.commit(body.snapshotId);
-    return Object.freeze({ acknowledged: true, duplicate: Boolean(result.duplicate) });
+    const summary = result.entry?.summary ?? result.summary;
+    return Object.freeze({ acknowledged: true, duplicate: Boolean(result.duplicate), ...(summary ? {summary} : {}) });
   }
 
   // ---- C-R12 exact cross-owner parent resolution ----
@@ -610,7 +619,7 @@ export function createSubmissions({ dataRoot, repoRoot, incarnation, assertIncar
   return Object.freeze({
     initialize, activate,
     validateFresh, discardFresh, submit,
-    prepareContinuation, cancel, cancelRun, acknowledge,
+    prepareContinuation, cancel, cancelRun, acknowledge, isCompacting,
     resolveLiveRun, resolveHostRun, resolveProjectRun, resolveSpecialistContext,
     recordContextReceipt, observeNativeRequest, verifyManagedArtifacts,
     invalidatePrepared, invalidateProjectContributions,

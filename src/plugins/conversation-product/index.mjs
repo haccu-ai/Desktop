@@ -201,6 +201,7 @@ export function createConversationProduct({ dataRoot, repoRoot, incarnation, ass
     executeManaged: (request) => toolEffects.executeManaged(request),
     cancel: (request) => submissions.cancel(request),
     acknowledge: (body) => submissions.acknowledge(body),
+    isCompacting: (request) => submissions.isCompacting(request),
   });
 
   return Object.freeze({

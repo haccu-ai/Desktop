@@ -1,6 +1,8 @@
 // Coding transcripts are historical conversation data, never runnable sessions.
-// Only visible text crosses the boundary. No tools, permissions, workspace
+// Only visible turns and explicitly identified plaintext summaries cross. No tools, permissions, workspace
 // paths, environment, reasoning, attachments or saved agent instructions.
+import { portableSummary } from "../../../lib/portable-summary.mjs";
+import { attachClaudeSummaries } from "../coding-compaction.mjs";
 import { createHash } from "node:crypto";
 import { checkChat, validSourceId } from "../model.mjs";
 import { inputResult } from "../job.mjs";
@@ -89,7 +91,7 @@ function connectClaude(messages, links, sessionId) {
 
 async function transcript(app, entries, signal, titles) {
   const messages = [], links = new Map();
-  let sourceId, sidechain, mainLeaf, mixedAgents = false;
+  let handover, sourceId, sidechain, mainLeaf, mixedAgents = false;
   for (const entry of entries) {
     signal?.throwIfAborted();
     const row = await readRow(entry);
@@ -106,6 +108,10 @@ async function transcript(app, entries, signal, titles) {
       }
     }
     const codex = app === "codex";
+    if (codex && row.type === "compacted") {
+      handover = portableSummary(row.payload?.message);
+      continue;
+    }
     // Codex event_msg duplicates response_item text. Only take the latter.
     if (codex && (row.type !== "response_item" || row.payload?.type !== "message")) continue;
     const message = codex ? row.payload : row.message;
@@ -116,18 +122,24 @@ async function transcript(app, entries, signal, titles) {
     if (!codex) {
       if (links.has(id)) return null;
       const boundary = row.type === "system" && row.subtype === "compact_boundary";
-      links.set(id, {sessionId:row.sessionId, agent:row.agentId, sidechain:Boolean(row.isSidechain), parent:row.parentUuid ?? (boundary ? row.logicalParentUuid : null)});
+      const summary = row.isCompactSummary === true && row.type === "user" && role === "user"
+        ? portableSummary(content(message.content,["text"])) : undefined;
+      links.set(id, {boundary,summary,sessionId:row.sessionId, agent:row.agentId, sidechain:Boolean(row.isSidechain), parent:row.parentUuid ?? (boundary ? row.logicalParentUuid : null)});
     }
     if (!visible(role) || (!codex && (row.type !== role || row.isMeta || row.isCompactSummary))) continue;
     const text = visibleText(message,codex);
     if (!text.trim()) continue;
     if (!codex && identity && !row.isSidechain && !row.agentId) mainLeaf = id;
     const time = Date.parse(row.timestamp);
-    messages.push({ sourceId:id, parentSourceId:parent ?? null, role, text,
+    messages.push({ ...(handover ? {miraHandover:handover} : {}), sourceId:id, parentSourceId:parent ?? null, role, text,
       time:time >= 0 ? time : null, model:typeof message.model === "string" ? message.model : "" });
+    handover = undefined;
   }
   if (!sourceId || !messages.length) return null;
-  if (app === "claudecode") connectClaude(messages, links, sourceId);
+  if (app === "claudecode") {
+    connectClaude(messages, links, sourceId);
+    attachClaudeSummaries(messages,links,sourceId);
+  } else if (handover) messages.at(-1).miraHandover = handover;
   if (!mainLeaf && mixedAgents) return null;
   if (!mainLeaf && sidechain) sourceId = "subagent:" + createHash("sha256").update(JSON.stringify([sourceId, sidechain])).digest("hex");
   const main = mainLeaf && sidechain ? messages.filter(m => {

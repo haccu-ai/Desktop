@@ -57,7 +57,7 @@ function admitted(current) {
 }
 
 // Permission/claim consumption precedes this pure, session-bound effect.
-export function recallHistory({ input, readCurrent, signal }) {
+export function recallHistory({ input, readCurrent, signal, includeEntry }) {
   signal?.throwIfAborted();
   if (!input || Object.getPrototypeOf(input) !== Object.prototype || Object.keys(input).some((key) => !["exactEntryId", "query", "maxResults", "role"].includes(key))) fail("MIRACLE_RECALL_INPUT_INVALID");
   const exact = Object.hasOwn(input, "exactEntryId"), queryPresent = Object.hasOwn(input, "query");
@@ -79,7 +79,9 @@ export function recallHistory({ input, readCurrent, signal }) {
   const matches = [];
   for (let index = current.entries.length - 1; index >= 0; index--) {
     signal?.throwIfAborted();
-    const entry = current.entries[index], text = recallText(entry);
+    const entry = current.entries[index];
+    if (includeEntry && !includeEntry(entry.id)) continue;
+    const text = recallText(entry);
     if (text === null || !text.length) continue;
     if (examined === 10000) { searchComplete = false; break; }
     examined++;

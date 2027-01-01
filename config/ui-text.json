@@ -140,8 +140,8 @@
     "selectedLoadFailed": "The selected model could not be loaded. {error}",
     "stateUnavailable": "Model unavailable",
     "notConfigured": "Model…",
-    "firstRunTitle": "Model setup",
-    "firstRunHosted": "Use your Anthropic, OpenAI, or other supported subscription.",
+    "firstRunTitle": "Model Setup",
+    "firstRunHosted": "Choose a hosted provider or local model to continue.",
     "firstRunConnect": "Subscription",
     "firstRunLocal": "Local model",
     "selectRequired": "Please select a model to continue.",
@@ -593,7 +593,7 @@
     "file": "file",
     "files": "files",
     "responseInProgress": "Response in progress",
-    "compactingHistory": "Compacting history…",
+    "compactingHistory": "Context is being compacted. This may take a few minutes.",
     "generatedTokens": "{count} tokens"
   },
   "mcp": {

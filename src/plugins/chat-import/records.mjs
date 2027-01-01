@@ -262,6 +262,7 @@ function foreignRecords(chat, settings, limits) {
       if (parent.children.length === 1) {
         const a = parent.data, b = node.data;
         const earlierModel = a.model && b.model && a.model !== b.model ? a.model : "";
+        if (b.miraHandover) a.miraHandover = b.miraHandover;
         a.text = joinText(a.text, b.text);
         a.reasoning = joinText(a.reasoning, b.reasoning);
         a.toolText = joinText(a.toolText, b.toolText);
@@ -359,6 +360,7 @@ function foreignRecords(chat, settings, limits) {
     const content = [data.text, data.modelNote, ...tools, toolText, lines.join("\n")].filter(part => part && part.trim()).join("\n\n");
     const parentId = node.parentKey === ROOT ? (systemId ?? ids.get(ROOT)) : ids.get(node.parentKey);
     const record = { id, convId, type: "text", role: node.role, content, parent: parentId, children: node.children.map(child => ids.get(child)), timestamp, toolCalls: "" };
+    if (data.miraHandover) record.miraHandover = data.miraHandover;
     if (data.model) record.model = data.model;
     if (data.reasoning.trim()) record.reasoningContent = data.reasoning;
     if (extra.length) record.extra = extra;

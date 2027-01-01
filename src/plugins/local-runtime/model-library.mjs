@@ -3,12 +3,12 @@
 import { randomUUID } from "node:crypto";
 import { access, mkdir, readlink, realpath, rename, stat, symlink, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
-import { join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { libraryRefresh } from "./library-refresh.mjs";
 import { modelMembers } from "./model-facts.mjs";
 import { createWeightHints } from "./weight-limit.mjs";
 import { modelId } from "./remembered-models.mjs";
-import { createModelRegistration } from "./model-registration.mjs";
+import { canonicalModelFile, createModelRegistration } from "./model-registration.mjs";
 
 const unavailablePath = error => ["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes(error.code);
 const linkPath = root => join(root, "local-runtime", "library-directory");
@@ -49,11 +49,28 @@ const option = (args, flag) => {
 };
 export function createModelLibrary({ dataRoot, router, pickDirectory, capacity, runFacts, ram, syncFolder }) {
   const preference = () => target(preferencePath(dataRoot), null);
-  const refresh = libraryRefresh({router, capacity, preference, syncFolder});
+  let supplement;
+  async function onScan(root, paths) {
+    const models = [];
+    for (const file of paths) {
+      const name = basename(file);
+      // Same sidecar exclusions as pinned common/preset.cpp. Only the
+      // first shard is selectable, via the existing explicit-file route.
+      if (/mmproj|^(mtp|dspark|dflash)-|-(?!00001)\d{5}-of-\d{5}\.gguf$/i.test(name)) continue;
+      try {
+        if (await canonicalModelFile(file) !== file) continue;
+        await modelMembers(file);
+        models.push({id:modelId(file),name,file});
+      } catch { /* A partial or inaccessible set is not a selectable model. */ }
+    }
+    supplement = {root,models};
+  }
+  const refresh = libraryRefresh({router, capacity, preference, syncFolder, onScan});
   const annotate = createWeightHints({runFacts,ram});
   async function entries(rows) {
     const root = dataRoot && await preference();
-    const inside = file => !root || file.startsWith(root.endsWith("/") ? root : root+"/");
+    const inside = file => !root || (file.startsWith(root.endsWith("/") ? root : root+"/") &&
+      !relative(root,file).split("/").some(part => part.startsWith(".")));
     const items = [];
     for (const row of rows) {
       if (row.source !== "models_dir") continue;
@@ -76,6 +93,10 @@ export function createModelLibrary({ dataRoot, router, pickDirectory, capacity, 
         }
         items.push({ id:modelId(file), name:row.id, file, projector });
       } catch (error) { if (!unavailablePath(error)) throw error; }
+    }
+    if (root && supplement?.root === root) {
+      const routed = new Set(items.map(item => item.id));
+      for (const model of supplement.models) if (!routed.has(model.id)) items.push(model);
     }
     return items;
   }
@@ -126,6 +147,19 @@ export function createModelLibrary({ dataRoot, router, pickDirectory, capacity, 
       const prior = new Map(remembered.map(item => [item.id,item]));
       for (const {id,name,file} of await inventory()) result.set(id,{...prior.get(id),id,name,file});
       const rows = [...result.values()].map(row => ({...row}));
+      // Resolve collisions after merging explicit picks and vendor discoveries.
+      // Keep paths relative to the authorised directory; never expose its prefix.
+      if (folder) {
+        const names = new Set(), duplicates = new Set();
+        for (const {name} of rows) {
+          if (names.has(name)) duplicates.add(name);
+          names.add(name);
+        }
+        for (const row of rows) if (duplicates.has(row.name) && row.file) {
+          const path = relative(folder,row.file);
+          if (!path.startsWith("../")) row.name = path === row.name ? "./" + path : path;
+        }
+      }
       await annotate(rows);
       return rows.map(({file,...item}) => item);
     },

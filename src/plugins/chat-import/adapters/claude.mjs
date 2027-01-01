@@ -4,6 +4,7 @@
 // A chat names no project in Claude's export; its project comes from the map,
 // matched only by ids. Recorded text writes on the current branch use O13;
 // finding missing attachments belongs to O14.
+import { portableSummary } from "../../../lib/portable-summary.mjs";
 import { createHash } from "node:crypto";
 import { isChat, isProject, isMemories, isAccount, isManifest, sameManifest } from "./claude-export.mjs";
 import { rebuild } from "../rebuild.mjs";
@@ -154,6 +155,11 @@ function chatOf(raw, projectRef, budget) {
     if (time >= latest) { latest = time; end = node; }
   }
   const leaf = end && known.get(resolve(end.key));
+  // Claude chat exports can carry a conversation-wide summary but no
+  // summary branch ID. Only an unbranched transcript has a unique scope.
+  if (leaf && portableSummary(raw.summary) && [...tree.nodes.values()].every(node=>node.children.length <= 1)) {
+    messages.find(message=>message.sourceId===leaf.sourceId).miraHandover = raw.summary;
+  }
   if (leaf) {
     const branch = [];
     for (let node = end; node.key !== tree.ROOT; node = tree.nodes.get(node.parentKey)) {

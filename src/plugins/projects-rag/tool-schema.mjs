@@ -3,7 +3,7 @@ const freeze = (value) => { if (value && typeof value === "object") for (const c
 export const projectSearchToolDefinition = freeze({
   name: "search_project_sources",
   title: "Search project sources",
-  description: "Search the active project's private sources plus explicitly attached shared sources and portfolio memory. Set scope to threads to search earlier discussions in other general chats or within the current project. For documents, returns provenance-labelled cited passages; it never searches another project's private material.",
+  description: "Search the active project's private sources plus explicitly attached shared sources and portfolio memory. Search other conversations only when the user asks you to. A request to remember something or recall this conversation is not a request to search other chats. Set scope to threads to search earlier discussions in other general chats or within the current project. For documents, returns provenance-labelled cited passages; it never searches another project's private material.",
   inputSchema: {
     type: "object", additionalProperties: false,
     properties: {

@@ -1,4 +1,5 @@
-import { recentImport, recentRecallHint } from "./recent-import.mjs";
+import { importWindow } from "./import-window.mjs";
+import { importedSummary, importReceipt, recentMarker, recentImport, recentRecallHint, recallHint } from "./recent-import.mjs";
 import { capturePredecessor, resolveNewNativeCompaction, resolveSnapshot } from "./snapshot.mjs";
 import { createCandidateValidator } from "./schema.mjs";
 import { createSnapshotDataValidator } from "./snapshot-data.mjs";
@@ -48,14 +49,17 @@ export function createMiracleSessionBinding({ getSession, getStreamCapability, o
     if (!enabled() || readIntent().revision !== revision ||
       ["incarnation", "sessionKey", "sessionGeneration", "targetIdentity", "targetRevision", "preferenceRevision"].some((key) => identity[key] !== operation[key])) throw stale();
   }
-  function allowance(operation, messages, signal) {
+  function preallocation(operation, messages, signal) {
     operation.assertCurrent(); signal?.throwIfAborted();
     // This synchronous owner join assembles the COMPLETE mandatory base, including tools/system.
     const value = getContinuityAllowance({ operation, messages: strip(messages), signal });
     if (!value || value.v !== 1 || value.estimateKind !== "pi-preallocation" ||
       ["operationId", "sessionGeneration", "targetRevision", "preferenceRevision"].some((key) => value[key] !== operation[key]) ||
       !Number.isSafeInteger(value.providedContinuityAllowance) || value.providedContinuityAllowance < 0) throw new Error("MIRACLE_BUDGET_UNAVAILABLE");
-    return Math.min(16000, Math.floor(.12 * operation.C), value.providedContinuityAllowance);
+    return { baseFits: value.baseFits, limit: Math.min(16000, Math.floor(.12 * operation.C), value.providedContinuityAllowance) };
+  }
+  function allowance(operation, messages, signal) {
+    return preallocation(operation, messages, signal).limit;
   }
   function before(event) {
     if (retired) return;
@@ -72,7 +76,19 @@ export function createMiracleSessionBinding({ getSession, getStreamCapability, o
       const signal = AbortSignal.any([event.signal, operation.signal, optional.signal]);
       assertIdentity(operation, revision, signal);
       const current = readCurrent();
-      capture = { operation, revision, signal, reason: event.reason,
+      // Pi 1.11 passes this preparation to compact() on both manual and
+      // automatic cuts. Supply historical data, not custom instructions.
+      const p = event.preparation;
+      let forwardedImport = false;
+      if (operation.kind === "semantic" && p.messagesToSummarize?.length &&
+          (!p.previousSummary || p.previousSummary === recentMarker)) {
+        const prior = importedSummary(current.entries);
+        if (prior && estimateTokens({role:"user",content:prior}) <= allowance(operation,p.messagesToSummarize,signal)) {
+          p.previousSummary = prior;
+          forwardedImport = true;
+        }
+      }
+      capture = { operation, revision, signal, forwardedImport, reason: event.reason,
         expectedFirstKeptEntryId: event.preparation.firstKeptEntryId,
         predecessor: capturePredecessor({ readCurrent, validateSnapshotData, signal }),
         compactedSources: captureSources(event.preparation, current.entries, convertToLlm) };
@@ -142,6 +158,13 @@ export function createMiracleSessionBinding({ getSession, getStreamCapability, o
     getStreamCapability().setNativeCompactionActive(false);
     const saved = capture; capture = null; // Consume synchronously, including duplicate hook delivery.
     if (!saved || event.fromExtension !== false) return;
+    if (saved.forwardedImport) {
+      try {
+        const linked = resolveNewNativeCompaction({capture:saved.predecessor, readCurrent,
+          expectedFirstKeptEntryId:saved.expectedFirstKeptEntryId, fromExtension:false, signal:saved.signal});
+        if (linked) api.appendEntry(importReceipt, {compactionId:linked.compaction.id});
+      } catch { diagnostic("persistence_failed"); }
+    }
     // Automatic recovery is latency-critical. Pi's committed summary is the
     // supported fallback; optional structured enrichment must not hold a reply.
     // Pi also labels MIRA pre-send compaction as manual. It is still part
@@ -165,26 +188,47 @@ export function createMiracleSessionBinding({ getSession, getStreamCapability, o
       const operation = operationAccess.requireCurrent(), revision = readIntent().revision;
       const signal = AbortSignal.any([operation.signal, optional.signal]);
       assertIdentity(operation, revision, signal);
-      const hint = recentRecallHint(messages, readCurrent);
-      if (hint && estimateTokens({ role: "user", content: hint }) <= allowance(operation, messages, signal)) {
-        assertIdentity(operation, revision, signal);
-        return { messages: [{ role: "custom", customType: marker, content: hint, display: false, timestamp: Date.now() }, ...messages] };
+      let full, projected;
+      const window = messages[1]?.provider === "browser-import" && getSession().getActiveToolNames?.().includes("mira_context_recall")
+        ? importWindow(messages, operation, readCurrent, estimateTokens, signal,
+          getSession().settingsManager?.getCompactionSettings(operation.model),
+          () => (full = preallocation(operation, messages, signal)).baseFits === false,
+          rows => (projected = preallocation(operation, rows, signal)).baseFits === true) : undefined;
+      const base = window?.messages ?? messages;
+      const branchId = window?.branchId ?? readCurrent().branchId;
+      const recall = window ? recallHint : recentRecallHint(messages, readCurrent);
+      const imported = operation.kind === "semantic" ? importedSummary(readCurrent().entries) : undefined;
+      let limit = window ? projected.limit : full?.limit;
+      const budget = () => limit ??= allowance(operation, base, signal);
+      const cost = (content) => estimateTokens({ role: "user", content });
+      const fits = (content) => cost(content) <= budget();
+      const hint = recall && fits(recall) ? recall : undefined;
+      // A recall hint without an import stays hint-only, as before.
+      const snapshot = hint && !imported ? undefined : resolveSnapshot({ readCurrent, validateSnapshotData, signal });
+      let block;
+      if (snapshot) {
+        // The snapshot gets room first; the import only uses what remains.
+        const room = Math.max(0, budget() - (hint ? cost(hint) + 1 : 0));
+        const entries = readCurrent().entries;
+        const resolvedAnchors = selectAnchors({ entries, retained: snapshot.data.anchors,
+          tailEntryIds: matchingEntryIds(base, entries), anchorAllowance: room, estimateTokens, signal });
+        block = renderContinuity({ canonicalState: snapshot.data.canonicalState, resolvedAnchors,
+          C: operation.C, allowance: room, estimateTokens, signal }).block?.text;
       }
-      const snapshot = resolveSnapshot({ readCurrent, validateSnapshotData, signal });
-      if (!snapshot) { report("no_snapshot"); return { messages }; }
-      const branchId = readCurrent().branchId, budget = allowance(operation, messages, signal);
-      const entries = readCurrent().entries;
-      const resolvedAnchors = selectAnchors({ entries, retained: snapshot.data.anchors,
-        tailEntryIds: matchingEntryIds(messages, entries), anchorAllowance: budget, estimateTokens, signal });
-      const rendered = renderContinuity({ canonicalState: snapshot.data.canonicalState, resolvedAnchors,
-        C: operation.C, allowance: budget, estimateTokens, signal });
+      const content = [[hint, imported, block], [hint, block], [block]]
+        .map((parts) => parts.filter(Boolean).join("\n"))
+        .find((text) => text && fits(text));
       assertIdentity(operation, revision, signal);
       if (readCurrent().branchId !== branchId) throw stale();
-      if (!rendered.block) { report("budget_unavailable"); return { messages }; }
-      increment("injections");
+      if (snapshot && !block) report("budget_unavailable");
+      if (!content) {
+        if (!snapshot) report("no_snapshot");
+        return { messages: base };
+      }
+      if (block) increment("injections");
       // Public CustomMessage shape; ephemeral only, never appendMessage/sendMessage.
-      return { messages: [{ role: "custom", customType: marker, content: rendered.block.text,
-        display: false, timestamp: Date.now() }, ...messages] };
+      return { messages: [{ role: "custom", customType: marker, content,
+        display: false, timestamp: Date.now() }, ...base] };
     } catch { report("context_hook_failed"); return { messages }; }
   }
   const binding = {

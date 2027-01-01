@@ -36,19 +36,29 @@ export function bindTurnObservers({
     }
   });
   earlyBridge?.setModelCompletionObserver(async ({ conversationId, submittedIdentity, finished, modelMatched, preModelFailure }) => {
-    if (!submittedIdentity || threadsUi.activeId() !== conversationId) return;
+    if (!submittedIdentity) return;
+    if (threadsUi.activeId() !== conversationId) {
+      if (finished && modelMatched) model()?.clearMountedIdentity(submittedIdentity, conversationId);
+      return;
+    }
     if (finished) await model()?.refreshLocalExecutionBinding();
-    if (preModelFailure || finished && !modelMatched) {
-      model()?.clearMountedIdentity(submittedIdentity);
+    // Admission failures never ran the selected model, so a retry still needs it.
+    if (preModelFailure) { requestReconcile(); return; }
+    if (finished && !modelMatched) {
+      model()?.clearMountedIdentity(submittedIdentity, conversationId);
       requestReconcile();
       return;
     }
     for (const delay of [25, 50, 100, 200, 400, 800, 1000]) {
       await new Promise((resolve) => setTimeout(resolve, delay));
-      if (threadsUi.activeId() !== conversationId || model()?.mountedIdentity() !== submittedIdentity) return;
+      if (threadsUi.activeId() !== conversationId) {
+        if (finished && modelMatched) model()?.clearMountedIdentity(submittedIdentity, conversationId);
+        return;
+      }
+      if (!model()?.holdsChoice(submittedIdentity)) return;
       const messages = await threadsUi.readConversationMessages(conversationId);
       if (messages.some((message) => message?.role === "assistant" && message?.model === submittedIdentity)) {
-        model().clearMountedIdentity(submittedIdentity);
+        model().clearMountedIdentity(submittedIdentity, conversationId);
         requestReconcile();
         return;
       }
